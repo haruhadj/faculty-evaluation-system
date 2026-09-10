@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<system_specification name="Faculty Evaluation System" source="BSCS Thesis - OLAC">
+
+  <meta>
+    <original_title>Web-Based Faculty Performance Monitoring and Evaluation System for Our Lady of Assumption College Inc.</original_title>
+    <purpose>
+      Replace manual/paper-based faculty evaluation with a web platform where students rate
+      faculty against structured criteria, and admins manage records and generate reports.
+      Faculty can view their own summarized results.
+    </purpose>
+    <scope>
+      Limited to the college department. Evaluation focuses on three criteria categories:
+      academic performance, learning experience, and student attitude. Excludes payroll,
+      recruitment, and promotion workflows.
+    </scope>
+    <note>
+      The thesis specifies PHP/MySQL/Bootstrap/Apache. This spec re-targets the same
+      functional requirements to the stack below. Divergences from the thesis's literal
+      design (e.g., normalized auth) are marked with rationale="adapted".
+    </note>
+  </meta>
+
+  <tech_stack>
+    <language>TypeScript</language>
+    <framework>Next.js (App Router)</framework>
+    <ui>React + Tailwind CSS</ui>
+    <api_layer>Hono (mounted as Next.js route handler, e.g. /api/[[...route]]/route.ts)</api_layer>
+    <validation>Zod (shared schemas between client forms, Hono routes, and Drizzle insert/select types)</validation>
+    <orm>Drizzle ORM</orm>
+    <database>PostgreSQL (via Supabase)</database>
+    <backend_platform>Supabase (Postgres hosting, Auth, Row Level Security, Storage for exported report files)</backend_platform>
+  </tech_stack>
+
+  <user_roles>
+    <role id="student">
+      <capabilities>Login; view assigned faculty to evaluate; view evaluation criteria; submit one evaluation per faculty per period; view own submission history.</capabilities>
+    </role>
+    <role id="faculty">
+      <capabilities>Login; view own summarized evaluation results/reports (read-only). Present in thesis narrative ("Faculty members may also view summarized evaluation results") though absent from the formal use-case diagrams — include as a real role.</capabilities>
+    </role>
+    <role id="admin">
+      <capabilities>Login; manage faculty records; manage student records; manage evaluation criteria/questionnaires; monitor submitted evaluations; generate/export reports; view dashboard stats; manage system/user accounts.</capabilities>
+    </role>
+    <auth_strategy rationale="adapted">
+      Use Supabase Auth for all three roles instead of a separate Admins table with a
+      hand-rolled password hash (as in the thesis ERD). Role is stored on a `profiles` row
+      keyed to `auth.users.id`. Enforce access with Supabase Row Level Security policies
+      keyed off `profiles.role`, plus a Hono middleware that re-checks role server-side
+      before mutating routes.
+    </auth_strategy>
+  </user_roles>
+
+  <database_schema orm="drizzle-orm/pg-core">
+    <table name="profiles" rationale="adapted">
+      <column name="id" type="uuid" note="PK, references auth.users.id" />
+      <column name="full_name" type="text" />
+      <column name="role" type="enum" values="student,faculty,admin" />
+      <column name="created_at" type="timestamptz" default="now()" />
+    </table>
+
+    <table name="students" source="thesis: Students(StudentID, Name, Course, YearLevel)">
+      <column name="id" type="uuid" note="PK, references profiles.id" />
+      <column name="student_number" type="text" note="unique" />
+      <column name="course" type="text" />
+      <column name="year_level" type="smallint" />
+    </table>
+
+    <table name="faculty" source="thesis: Faculty(FacultyID, Name, Department, Position)">
+      <column name="id" type="uuid" note="PK, references profiles.id" />
+      <column name="employee_number" type="text" note="unique" />
+      <column name="department" type="text" />
+      <column name="position" type="text" />
+    </table>
+
+    <table name="criteria_categories" rationale="adapted" note="Groups criteria per the study's three evaluation dimensions.">
+      <column name="id" type="uuid" default="gen_random_uuid()" />
+      <column name="name" type="text" note="e.g. Academic Performance, Learning Experience, Student Attitude" />
+      <column name="order_index" type="smallint" />
+    </table>
+
+    <table name="criteria" source="thesis: Criteria(CriteriaID, Description, Weight)">
+      <column name="id" type="uuid" default="gen_random_uuid()" />
+      <column name="category_id" type="uuid" note="FK -> criteria_categories.id" />
+      <column name="description" type="text" />
+      <column name="weight" type="numeric(5,2)" note="used in weighted score computation" />
+      <column name="is_active" type="boolean" default="true" />
+    </table>
+
+    <table name="evaluation_periods" rationale="adapted" note="Not explicit in thesis, but DateSubmitted implies a term; needed so a student can re-evaluate next semester without a unique-constraint conflict.">
+      <column name="id" type="uuid" default="gen_random_uuid()" />
+      <column name="school_year" type="text" note="e.g. 2026-2027" />
+      <column name="semester" type="text" />
+      <column name="is_active" type="boolean" default="true" />
+    </table>
+
+    <table name="evaluation_forms" source="thesis: EvaluationForms(FormID, FacultyID, StudentID, DateSubmitted)">
+      <column name="id" type="uuid" default="gen_random_uuid()" />
+      <column name="faculty_id" type="uuid" note="FK -> faculty.id" />
+      <column name="student_id" type="uuid" note="FK -> students.id" />
+      <column name="period_id" type="uuid" note="FK -> evaluation_periods.id" />
+      <column name="overall_comment" type="text" note="nullable, matches 'comments section' in Fig.2" />
+      <column name="submitted_at" type="timestamptz" default="now()" />
+      <constraint>UNIQUE(faculty_id, student_id, period_id) — a student evaluates a given faculty once per period</constraint>
+    </table>
+
+    <table name="evaluation_scores" source="thesis: Scores(ScoreID, FormID, CriteriaID, Rating)">
+      <column name="id" type="uuid" default="gen_random_uuid()" />
+      <column name="form_id" type="uuid" note="FK -> evaluation_forms.id, cascade delete" />
+      <column name="criteria_id" type="uuid" note="FK -> criteria.id" />
+      <column name="rating" type="smallint" note="1-4, matches the study's 4-point Likert scale" />
+      <constraint>CHECK (rating BETWEEN 1 AND 4)</constraint>
+    </table>
+  </database_schema>
+
+  <business_rules>
+    <rule id="likert_scale" source="thesis Table 9">
+      4 = Strongly Agree (3.25-4.00), 3 = Agree (2.50-3.24), 2 = Disagree (1.75-2.49), 1 = Strongly Disagree (1.00-1.74).
+      Apply this interpretation band whenever displaying a computed average rating.
+    </rule>
+    <rule id="form_score">
+      Per evaluation_form: weighted_score = SUM(rating * criteria.weight) / SUM(criteria.weight) across its evaluation_scores rows.
+    </rule>
+    <rule id="faculty_score">
+      Per faculty (optionally scoped to a period): average the weighted_score across all their evaluation_forms to get the faculty's overall performance rating; also compute a per-criterion average for breakdown views.
+    </rule>
+    <rule id="one_evaluation_per_pair">
+      Enforced at the DB level via the UNIQUE constraint on evaluation_forms; the submit-evaluation API must pre-check and return a clear "already evaluated" error rather than relying solely on the DB error.
+    </rule>
+    <rule id="submission_atomicity">
+      Creating an evaluation_form and its evaluation_scores rows must happen in a single DB transaction (Drizzle `db.transaction`).
+    </rule>
+  </business_rules>
+
+  <api_layer framework="hono" mount="/api/[[...route]]">
+    <middleware>
+      <item>authMiddleware — reads Supabase session, attaches user + role to context</item>
+      <item>requireRole(role[]) — 403s if profile.role not in list</item>
+      <item>zValidator — validates body/query against Zod schemas per route</item>
+    </middleware>
+    <group prefix="/api/faculty">
+      <route method="GET" path="/">list faculty (all roles, filtered by department query param)</route>
+      <route method="POST" path="/">admin only — create faculty (creates auth user + profiles + faculty row)</route>
+      <route method="PATCH" path="/:id">admin only — update faculty record</route>
+      <route method="DELETE" path="/:id">admin only</route>
+    </group>
+    <group prefix="/api/students">
+      <route method="GET" path="/">admin only — list/search students</route>
+      <route method="POST" path="/">admin only — create student (single or bulk import)</route>
+      <route method="PATCH" path="/:id">admin only</route>
+    </group>
+    <group prefix="/api/criteria">
+      <route method="GET" path="/">list active criteria grouped by category (all roles)</route>
+      <route method="POST" path="/">admin only — create criterion</route>
+      <route method="PATCH" path="/:id">admin only — edit description/weight/active status</route>
+      <route method="GET" path="/categories">list categories</route>
+      <route method="POST" path="/categories">admin only</route>
+    </group>
+    <group prefix="/api/evaluations">
+      <route method="GET" path="/pending">student only — faculty this student has not yet evaluated in the active period</route>
+      <route method="POST" path="/">student only — submit form: { facultyId, scores: [{criteriaId, rating}], overallComment }, Zod-validated, wrapped in a transaction</route>
+      <route method="GET" path="/mine">student only — this student's submission history</route>
+      <route method="GET" path="/faculty/:facultyId/summary">faculty (own id only) or admin — weighted score, per-criteria breakdown, Likert interpretation</route>
+    </group>
+    <group prefix="/api/reports">
+      <route method="GET" path="/faculty-performance">admin only — all faculty ranked by score, filterable by department/period</route>
+      <route method="GET" path="/faculty-performance/export">admin only — CSV/PDF export, streamed or stored in Supabase Storage</route>
+    </group>
+    <group prefix="/api/dashboard">
+      <route method="GET" path="/admin-stats">admin only — counts (faculty, students, evaluations submitted this period) + recent activity feed, matching Fig.2 layout</route>
+    </group>
+  </api_layer>
+
+  <ui_pages router="next-app-router">
+    <page path="/login">Single login page; redirect by role after Supabase auth.</page>
+    <page path="/admin/dashboard" source="thesis Figure 2">
+      Sidebar: Dashboard, Faculty, Students, Evaluation Forms, Reports, Logout.
+      Main: stat cards (Faculty count, Students count, Evaluations count), Recent Activity list.
+    </page>
+    <page path="/admin/faculty">CRUD table for faculty records.</page>
+    <page path="/admin/students">CRUD table for student records, bulk import.</page>
+    <page path="/admin/criteria">Manage categories + weighted criteria (the "Manage Questionnaires" use case).</page>
+    <page path="/admin/evaluation-forms">Monitor submitted forms, flag incomplete/late.</page>
+    <page path="/admin/reports">Faculty performance table/charts, export buttons.</page>
+    <page path="/student/dashboard">List of faculty pending evaluation.</page>
+    <page path="/student/evaluate/[facultyId]" source="thesis Figure 2 / Table 7">
+      Evaluation form: faculty info header, criteria grouped by category with 4-point rating
+      inputs, overall comment textarea, review-before-submit step, submit button.
+    </page>
+    <page path="/student/history">Past submissions (read-only, no re-edit — evaluations are final once submitted).</page>
+    <page path="/faculty/dashboard">Own performance summary: overall weighted score, Likert interpretation, per-criteria breakdown chart.</page>
+  </ui_pages>
+
+  <shared_validation layer="zod">
+    <note>Define Zod schemas once (e.g. in a /lib/schemas directory) and reuse for: React Hook Form resolvers on the client, Hono zValidator on the server, and to derive Drizzle insert/select TypeScript types — avoids duplicating the same shape three times.</note>
+    <schema name="submitEvaluationSchema">facultyId: uuid; scores: array of {criteriaId: uuid, rating: 1|2|3|4}, min length = active criteria count; overallComment: optional string.</schema>
+    <schema name="createFacultySchema">fullName, employeeNumber, department, position, email (for Supabase auth invite).</schema>
+    <schema name="createStudentSchema">fullName, studentNumber, course, yearLevel, email.</schema>
+    <schema name="criterionSchema">categoryId, description (min 1 char), weight (positive number).</schema>
+  </shared_validation>
+
+  <non_functional_requirements source="thesis ISO 9126 evaluation criteria (Table 11)">
+    <requirement dimension="functionality">All CRUD + evaluation submission + report generation must work exactly as specified; Zod validation on every write path.</requirement>
+    <requirement dimension="reliability">DB transactions for multi-row writes (evaluation submission); handle concurrent submissions without duplicate/partial rows.</requirement>
+    <requirement dimension="usability">Responsive Tailwind UI; the evaluation form must be navigable and clear per Fig.2's stated goals (validation, organized layout).</requirement>
+    <requirement dimension="security">Supabase Auth + RLS policies scoping students/faculty to their own rows; admin-only routes double-checked in Hono middleware, not just RLS; passwords never touched directly (delegated to Supabase Auth).</requirement>
+    <requirement dimension="maintainability">Drizzle schema as single source of truth with migrations; typed API client shared between Next.js frontend and Hono backend.</requirement>
+    <requirement dimension="portability">Deployed as a standard Next.js app — works on any device/browser via responsive Tailwind layout; no platform-specific dependencies beyond Supabase.</requirement>
+  </non_functional_requirements>
+
+  <out_of_scope>
+    <item>Payroll, faculty recruitment, or promotion workflows (explicitly excluded in thesis Scope and Limitation).</item>
+    <item>Peer evaluation / self-assessment / 360-degree feedback — thesis scope is student-to-faculty evaluation only.</item>
+  </out_of_scope>
+
+</system_specification>

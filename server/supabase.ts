@@ -1,0 +1,48 @@
+import {
+  createClient,
+  type SupabaseClient,
+  type User,
+} from "@supabase/supabase-js";
+import type { Role } from "@shared/schemas";
+
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
+
+export type AuthProfile = { id: string; full_name: string; role: Role };
+
+function assertSupabaseConfig() {
+  if (!url || !publishableKey)
+    throw new Error("Supabase configuration is missing");
+}
+
+export function createUserClient(accessToken: string) {
+  assertSupabaseConfig();
+  return createClient(url, publishableKey, {
+    global: { headers: { Authorization: `Bearer ${accessToken}` } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+export function createAdminClient() {
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceRoleKey) return null;
+  return createClient(url, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+export async function authenticate(
+  accessToken: string
+): Promise<{ user: User; profile: AuthProfile; supabase: SupabaseClient }> {
+  const supabase = createUserClient(accessToken);
+  const { data: auth, error: authError } =
+    await supabase.auth.getUser(accessToken);
+  if (authError || !auth.user) throw new Error("UNAUTHENTICATED");
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("id, full_name, role")
+    .eq("id", auth.user.id)
+    .single();
+  if (profileError || !profile) throw new Error("PROFILE_NOT_FOUND");
+  return { user: auth.user, profile: profile as AuthProfile, supabase };
+}

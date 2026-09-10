@@ -1,0 +1,169 @@
+import {
+  boolean,
+  check,
+  index,
+  numeric,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+
+export const profileRole = pgEnum("profile_role", [
+  "student",
+  "faculty",
+  "admin",
+]);
+
+export const profiles = pgTable("profiles", {
+  id: uuid("id").primaryKey(),
+  fullName: text("full_name").notNull(),
+  role: profileRole("role").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+export const students = pgTable(
+  "students",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    studentNumber: text("student_number").notNull(),
+    course: text("course").notNull(),
+    yearLevel: smallint("year_level").notNull(),
+  },
+  table => [uniqueIndex("students_student_number_key").on(table.studentNumber)]
+);
+
+export const faculty = pgTable(
+  "faculty",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    employeeNumber: text("employee_number").notNull(),
+    department: text("department").notNull(),
+    position: text("position").notNull(),
+  },
+  table => [
+    uniqueIndex("faculty_employee_number_key").on(table.employeeNumber),
+    index("faculty_department_idx").on(table.department),
+  ]
+);
+
+export const criteriaCategories = pgTable("criteria_categories", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  name: text("name").notNull(),
+  orderIndex: smallint("order_index").notNull(),
+});
+
+export const criteria = pgTable(
+  "criteria",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    categoryId: uuid("category_id")
+      .notNull()
+      .references(() => criteriaCategories.id, { onDelete: "restrict" }),
+    description: text("description").notNull(),
+    weight: numeric("weight", { precision: 5, scale: 2 }).notNull(),
+    isActive: boolean("is_active").default(true).notNull(),
+  },
+  table => [
+    index("criteria_category_idx").on(table.categoryId),
+    check("criteria_weight_positive", sql`${table.weight} > 0`),
+  ]
+);
+
+export const evaluationPeriods = pgTable(
+  "evaluation_periods",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    schoolYear: text("school_year").notNull(),
+    semester: text("semester").notNull(),
+    isActive: boolean("is_active").default(true).notNull(),
+  },
+  table => [
+    uniqueIndex("one_active_evaluation_period")
+      .on(table.isActive)
+      .where(sql`${table.isActive} = true`),
+  ]
+);
+
+export const facultyAssignments = pgTable(
+  "faculty_assignments",
+  {
+    facultyId: uuid("faculty_id")
+      .notNull()
+      .references(() => faculty.id, { onDelete: "cascade" }),
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => students.id, { onDelete: "cascade" }),
+    periodId: uuid("period_id")
+      .notNull()
+      .references(() => evaluationPeriods.id, { onDelete: "cascade" }),
+    courseCode: text("course_code"),
+  },
+  table => [
+    primaryKey({ columns: [table.facultyId, table.studentId, table.periodId] }),
+  ]
+);
+
+export const evaluationForms = pgTable(
+  "evaluation_forms",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    facultyId: uuid("faculty_id")
+      .notNull()
+      .references(() => faculty.id, { onDelete: "restrict" }),
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => students.id, { onDelete: "restrict" }),
+    periodId: uuid("period_id")
+      .notNull()
+      .references(() => evaluationPeriods.id, { onDelete: "restrict" }),
+    overallComment: text("overall_comment"),
+    submittedAt: timestamp("submitted_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  table => [
+    uniqueIndex("evaluation_once_per_period_key").on(
+      table.facultyId,
+      table.studentId,
+      table.periodId
+    ),
+  ]
+);
+
+export const evaluationScores = pgTable(
+  "evaluation_scores",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    formId: uuid("form_id")
+      .notNull()
+      .references(() => evaluationForms.id, { onDelete: "cascade" }),
+    criteriaId: uuid("criteria_id")
+      .notNull()
+      .references(() => criteria.id, { onDelete: "restrict" }),
+    rating: smallint("rating").notNull(),
+  },
+  table => [
+    uniqueIndex("evaluation_score_criterion_key").on(
+      table.formId,
+      table.criteriaId
+    ),
+    check("rating_between_one_and_four", sql`${table.rating} between 1 and 4`),
+  ]
+);
+
+export type Profile = typeof profiles.$inferSelect;
+export type Faculty = typeof faculty.$inferSelect;
+export type Student = typeof students.$inferSelect;
+export type Criterion = typeof criteria.$inferSelect;

@@ -1,0 +1,91 @@
+import { z } from "zod";
+
+export const roleSchema = z.enum(["student", "faculty", "admin"]);
+export type Role = z.infer<typeof roleSchema>;
+
+export const profileUpdateSchema = z.object({
+  fullName: z.string().trim().min(2).max(120),
+});
+
+export const createFacultySchema = z.object({
+  fullName: z.string().trim().min(2).max(120),
+  employeeNumber: z.string().trim().min(1).max(40),
+  department: z.string().trim().min(1).max(120),
+  position: z.string().trim().min(1).max(120),
+  email: z.email(),
+});
+
+export const updateFacultySchema = createFacultySchema
+  .omit({ email: true })
+  .partial()
+  .refine(
+    value => Object.keys(value).length > 0,
+    "At least one field is required"
+  );
+
+export const createStudentSchema = z.object({
+  fullName: z.string().trim().min(2).max(120),
+  studentNumber: z.string().trim().min(1).max(40),
+  course: z.string().trim().min(1).max(120),
+  yearLevel: z.coerce.number().int().min(1).max(6),
+  email: z.email(),
+});
+
+export const updateStudentSchema = createStudentSchema
+  .omit({ email: true })
+  .partial()
+  .refine(
+    value => Object.keys(value).length > 0,
+    "At least one field is required"
+  );
+
+export const criterionSchema = z.object({
+  categoryId: z.uuid(),
+  description: z.string().trim().min(1).max(500),
+  weight: z.coerce.number().positive().max(100),
+  isActive: z.boolean().optional(),
+});
+
+export const categorySchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  orderIndex: z.coerce.number().int().min(0).max(100),
+});
+
+export const submitEvaluationSchema = z
+  .object({
+    facultyId: z.uuid(),
+    scores: z
+      .array(
+        z.object({
+          criteriaId: z.uuid(),
+          rating: z.union([
+            z.literal(1),
+            z.literal(2),
+            z.literal(3),
+            z.literal(4),
+          ]),
+        })
+      )
+      .min(1),
+    overallComment: z.string().trim().max(2000).optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (
+      new Set(value.scores.map(score => score.criteriaId)).size !==
+      value.scores.length
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["scores"],
+        message: "Each criterion may be rated only once",
+      });
+    }
+  });
+
+export const listQuerySchema = z.object({
+  search: z.string().trim().max(120).optional(),
+  department: z.string().trim().max(120).optional(),
+  periodId: z.uuid().optional(),
+});
+
+export type SubmitEvaluationInput = z.infer<typeof submitEvaluationSchema>;

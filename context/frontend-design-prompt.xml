@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<frontend_design_brief name="Faculty Evaluation System - UI/UX Design">
+
+  <meta>
+    <instruction_to_model>
+      This is a design brief, not a build spec. You are the design lead. Make deliberate,
+      opinionated choices about palette, typography, layout, and component style specific
+      to this brief - do not default to generic SaaS-dashboard or generic AI-design patterns.
+      Work in passes: (1) brainstorm a compact design plan - color tokens (4-6 named hex
+      values), type roles, a layout concept per key screen (prose + simple wireframe
+      sketches), and a short list of guiding principles; (2) review that plan against this
+      brief and against what a generic version of this app would look like, and revise
+      anything that reads as a default rather than a choice made for this subject; (3) then
+      build; (4) critique your own result before finalizing.
+    </instruction_to_model>
+    <avoid_these_generic_tells>
+      Do not default to: a warm cream background with a high-contrast serif and a
+      terracotta/clay accent; a near-black background with one bright acid-green or
+      vermilion accent; the "SaaS-card kit" (identical rounded cards, one border-radius on
+      everything, the same soft grey drop shadow under every card, gradient washes as
+      decoration); tracked-out ALL-CAPS eyebrow labels above every heading; meta strings
+      joined with middle dots; a monospace face for small data labels; arrows appended to
+      every button/link label; fade-and-slide-up entrance animation on every section.
+      These are fine if this specific brief calls for them, but they should never be the
+      unexamined default.
+    </avoid_these_generic_tells>
+    <output_format>
+      Production React components using Tailwind CSS utility classes, structured for a
+      Next.js App Router project. Component-per-file is preferred. Use realistic mock data
+      (see content_and_copy below) rather than lorem ipsum or "Faculty A / Criterion 1"
+      placeholders - the copy is part of the design.
+    </output_format>
+  </meta>
+
+  <product_context>
+    <what_it_is>
+      A faculty performance evaluation platform for a Philippine college (Our Lady of
+      Assumption College Inc., a Catholic institution). Students rate their instructors
+      against a structured set of weighted criteria each term; administrators manage the
+      criteria, monitor submissions, and generate performance reports; faculty view their
+      own results.
+    </what_it_is>
+    <tone>
+      Institutional but not cold - this is graded feedback about real instructors, filled
+      out by students who may feel some social weight doing it, and read by faculty who
+      care about the outcome. It should feel credible, orderly, and calm rather than
+      "startup dashboard" or "consumer survey app." Avoid anything playful or gamified;
+      avoid anything sterile/bureaucratic to the point of feeling punitive.
+    </tone>
+    <optional_brand_hint>
+      The institution's seal uses a blue and gold/yellow heraldic palette (visible on the
+      thesis cover pages) and the college was founded in 1989. Treat this as a data point,
+      not a mandate - use it only if it earns its place in your design plan.
+    </optional_brand_hint>
+  </product_context>
+
+  <users_and_primary_jobs>
+    <user role="student">
+      Primary job: quickly see which instructors still need to be evaluated this term, and
+      complete the rating form without friction or ambiguity about what each rating means.
+      Secondary: confirm past submissions were recorded.
+    </user>
+    <user role="faculty">
+      Primary job: understand, at a glance, how they are perceived this term and where -
+      which specific criteria are strong vs. weak - without it feeling like a report card
+      or a threat.
+    </user>
+    <user role="admin">
+      Primary job: keep the system's data (faculty, students, criteria) correct; see who
+      has and has not submitted; pull a defensible, exportable performance report per
+      faculty member or department. This user works in this tool for long stretches -
+      density and scanability matter more than delight here.
+    </user>
+  </users_and_primary_jobs>
+
+  <content_and_copy note="use content like this as real design content, not lorem ipsum">
+    <likert_scale source="4-point scale used throughout the app">
+      <band range="3.25-4.00" rating="4" label="Strongly Agree" />
+      <band range="2.50-3.24" rating="3" label="Agree" />
+      <band range="1.75-2.49" rating="2" label="Disagree" />
+      <band range="1.00-1.74" rating="1" label="Strongly Disagree" />
+    </likert_scale>
+    <criteria_categories>
+      <category name="Academic Performance">
+        <sample_criterion>Explains lessons clearly and thoroughly</sample_criterion>
+        <sample_criterion>Demonstrates strong command of the subject matter</sample_criterion>
+        <sample_criterion>Provides fair and accurate assessment of student work</sample_criterion>
+      </category>
+      <category name="Learning Experience">
+        <sample_criterion>Uses class time effectively</sample_criterion>
+        <sample_criterion>Encourages questions and class participation</sample_criterion>
+        <sample_criterion>Provides helpful feedback on assignments</sample_criterion>
+      </category>
+      <category name="Student Attitude">
+        <sample_criterion>Treats students with respect and fairness</sample_criterion>
+        <sample_criterion>Is approachable and available for consultation</sample_criterion>
+        <sample_criterion>Manages the classroom in a professional manner</sample_criterion>
+      </category>
+    </criteria_categories>
+    <sample_faculty>
+      <item name="Adrian Andrew Balita" department="BS Computer Science" position="Instructor I" />
+      <item name="Martin Bonifacio" department="BS Business Administration" position="Department Chair" />
+      <item name="Marion Acierto-Ringor" department="College of Arts and Sciences" position="Dean" />
+    </sample_faculty>
+    <admin_dashboard_labels source="thesis Figure 2">Faculty, Students, Evaluations, Recent Activity, Dashboard, Faculty, Students, Evaluation Forms, Reports, Logout</admin_dashboard_labels>
+    <voice_guidance>
+      Plain, active, sentence case. A submit button says "Submit Evaluation," not "Proceed."
+      Once submitted, the confirmation says "Evaluation submitted" - matching vocabulary,
+      not "Success!" An empty pending-list for a student says something like "You're all
+      caught up - no pending evaluations this term," not a bare "No data."
+    </voice_guidance>
+  </content_and_copy>
+
+  <screens>
+    <screen id="login">
+      <purpose>Single entry point for all three roles; redirect by role after auth.</purpose>
+      <key_content>Institution identity, email/password fields, error state for bad credentials.</key_content>
+    </screen>
+
+    <screen id="student-dashboard">
+      <purpose>Show which faculty still need evaluating this term, and confirm what's done.</purpose>
+      <key_content>List/grid of assigned faculty with a clear pending vs. submitted status; each pending item leads into the evaluation form.</key_content>
+      <states>Empty ("all caught up"), partially complete, fully complete.</states>
+    </screen>
+
+    <screen id="evaluation-form" priority="highest - this is the centerpiece screen">
+      <purpose>Let a student rate one faculty member against all active criteria, grouped by category, then submit.</purpose>
+      <key_content>
+        Faculty header (name, department, position). Criteria presented grouped by the
+        three categories above, each with a 4-point rating control that surfaces the
+        Likert label (not just a bare number) as the student selects it. An overall
+        comment textarea. A review step before final submission so nothing gets submitted
+        by accident. Progress indication if the form is long enough to warrant it.
+      </key_content>
+      <interaction_notes>
+        The rating control is the single most-repeated interactive element in the whole
+        app - it deserves real design attention rather than a generic radio-button row or
+        star rating (stars imply consumer-review context, which is the wrong register
+        here). Once submitted, a form cannot be edited again - the confirmation/success
+        state should make that finality clear without being alarming.
+      </interaction_notes>
+    </screen>
+
+    <screen id="student-history">
+      <purpose>Read-only list of past submissions this student has made.</purpose>
+      <key_content>Faculty evaluated, term, submission date. No scores shown back to the student (their own rating isn't the point once submitted - the aggregate faculty result is what matters, and that's a faculty/admin view).</key_content>
+    </screen>
+
+    <screen id="faculty-dashboard">
+      <purpose>A faculty member's private view of their own aggregate results.</purpose>
+      <key_content>
+        Overall weighted score with its Likert interpretation, a breakdown by the three
+        categories (and by individual criterion), and a way to see how this term compares
+        to the prior term if data exists. This is feedback, not a leaderboard - do not
+        show ranking against other faculty here.
+      </key_content>
+    </screen>
+
+    <screen id="admin-dashboard" source="thesis Figure 2">
+      <purpose>Landing screen for admins - orientation and a jump-off point.</purpose>
+      <key_content>
+        Persistent navigation (Dashboard, Faculty, Students, Evaluation Forms, Reports).
+        Stat summary (faculty count, student count, evaluations submitted this term) and a
+        recent-activity feed. This screen is read most often and used the least for direct
+        action - prioritize legibility of the numbers over decoration.
+      </key_content>
+    </screen>
+
+    <screen id="admin-faculty">
+      <purpose>Manage faculty records.</purpose>
+      <key_content>Searchable/sortable table (name, department, position, evaluation count); add/edit form, likely as a drawer or modal rather than a full page navigation given how frequently an admin moves in and out of it.</key_content>
+    </screen>
+
+    <screen id="admin-students">
+      <purpose>Manage student records, including bulk import.</purpose>
+      <key_content>Table similar to faculty; an import flow (e.g., CSV) with a clear preview/error state before committing.</key_content>
+    </screen>
+
+    <screen id="admin-criteria">
+      <purpose>Manage the evaluation questionnaire itself - categories and weighted criteria.</purpose>
+      <key_content>
+        Categories as sections, each containing its criteria with an editable weight and
+        an active/inactive toggle. The weight's effect (how it changes the computed score)
+        should be understandable at a glance, not buried.
+      </key_content>
+    </screen>
+
+    <screen id="admin-evaluation-monitor">
+      <purpose>See submission progress across the student body - who has and hasn't submitted.</purpose>
+      <key_content>A table or matrix view with clear status indicators; this is a scanning task for a data-dense audience, so favor a dense table over cards.</key_content>
+    </screen>
+
+    <screen id="admin-reports">
+      <purpose>The output the whole system exists to produce - defensible faculty performance reports.</purpose>
+      <key_content>
+        Faculty ranked by overall score with their Likert interpretation; ability to drill
+        into one faculty member's per-criteria breakdown; filter by department/term;
+        export action (CSV/PDF). Consider a simple chart (e.g., bar comparison across
+        faculty, or a small breakdown chart per faculty) where it clarifies rather than
+        decorates.
+      </key_content>
+    </screen>
+  </screens>
+
+  <shared_components>
+    <component name="app-shell">Role-aware persistent navigation (sidebar for admin's data-dense workflow; a simpler top nav may suit the student/faculty experience better - use your judgment per audience rather than reusing one shell everywhere).</component>
+    <component name="stat-card">For admin dashboard counts - should read instantly, not just decorate.</component>
+    <component name="data-table">Sortable, filterable, paginated; used across admin-faculty, admin-students, admin-evaluation-monitor.</component>
+    <component name="rating-input">The 4-point Likert control described in evaluation-form; used nowhere else, so it's worth a bespoke treatment.</component>
+    <component name="status-badge">Pending/Submitted, Active/Inactive, etc.</component>
+    <component name="crud-form">Add/edit pattern for faculty, students, and criteria - likely a shared modal/drawer pattern with per-entity field sets.</component>
+    <component name="empty-state">Used per-screen with copy specific to that screen's context (see voice_guidance above) - not one generic "No data" component reused everywhere.</component>
+  </shared_components>
+
+  <accessibility_and_responsiveness>
+    <item>Responsive down to mobile - students are very likely to fill out the evaluation form on a phone between classes.</item>
+    <item>Visible keyboard focus states throughout, especially on the rating control.</item>
+    <item>Sufficient color contrast; do not rely on color alone to convey rating value or status (pair with the Likert label / status text).</item>
+    <item>Respect prefers-reduced-motion.</item>
+  </accessibility_and_responsiveness>
+
+  <tech_constraints>
+    <item>React + Tailwind CSS, structured as Next.js App Router pages/components.</item>
+    <item>TypeScript for all components.</item>
+    <item>No localStorage/sessionStorage - use React state for any in-memory mock data since this brief covers UI only, not persistence.</item>
+    <item>Build with realistic mock data matching content_and_copy above so the design can be judged on real content, not placeholders.</item>
+  </tech_constraints>
+
+  <out_of_scope>
+    <item>No backend/API wiring, auth logic, or database work - that is handled separately. This brief is UI/UX and visual design only.</item>
+    <item>No need to solve routing/state-management architecture beyond what's needed to demo the screens - focus effort on layout, typography, color, and the rating-input component.</item>
+  </out_of_scope>
+
+</frontend_design_brief>
