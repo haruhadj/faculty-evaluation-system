@@ -5,6 +5,7 @@ import {
   createStudentSchema,
   criterionSchema,
   listQuerySchema,
+  passwordResetRequestSchema,
   profileUpdateSchema,
   submitEvaluationSchema,
   updateFacultySchema,
@@ -32,7 +33,37 @@ api.get("/health", c =>
   c.json({ ok: true, service: "faculty-evaluation-api" })
 );
 
+api.post(
+  "/auth/password-reset/check",
+  zValidator("json", passwordResetRequestSchema),
+  async c => {
+    const { email } = c.req.valid("json");
+    const admin = adminClientOrThrow();
+    const user = await findAuthUserByEmail(admin, email.trim());
+    if (!user) {
+      throw new HTTPException(404, {
+        message: "No configured account found for this email",
+      });
+    }
+    const profileResult = await admin
+      .from("profiles")
+      .select("id")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (profileResult.error || !profileResult.data) {
+      throw new HTTPException(404, {
+        message: "No configured account found for this email",
+      });
+    }
+    return c.json({ configured: true });
+  }
+);
+
 api.use("*", async (c, next) => {
+  if (c.req.path === "/health" || c.req.path === "/auth/password-reset/check") {
+    await next();
+    return;
+  }
   const token = c.req.header("Authorization")?.replace(/^Bearer\s+/i, "");
   if (!token) throw new HTTPException(401, { message: "Sign in to continue" });
   let auth: Awaited<ReturnType<typeof authenticate>>;
@@ -200,6 +231,22 @@ function adminClientOrThrow() {
       message: "User administration requires SUPABASE_SERVICE_ROLE_KEY",
     });
   return client;
+}
+
+async function findAuthUserByEmail(
+  admin: SupabaseClient,
+  email: string
+) {
+  const normalizedEmail = email.toLowerCase();
+  for (let page = 1; ; page += 1) {
+    const result = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+    if (result.error) return null;
+    const user = result.data.users.find(
+      candidate => candidate.email?.toLowerCase() === normalizedEmail
+    );
+    if (user) return user;
+    if (result.data.users.length < 1000) return null;
+  }
 }
 
 async function listFaculty(c: any) {
