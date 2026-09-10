@@ -1,6 +1,4 @@
 {
-  "framework": "vite",
-  "buildCommand": "bun run build:client",
-  "outputDirectory": "dist/public",
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "framework": "nextjs",
+  "installCommand": "bun install"
 }

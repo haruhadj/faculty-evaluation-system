@@ -39,7 +39,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Link, useLocation } from "wouter";
+import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useTheme } from "../contexts/ThemeContext";
 
@@ -2288,14 +2288,15 @@ function LoginPage() {
 }
 
 export default function Home() {
-  const [location, setLocation] = useLocation();
+  const location = usePathname() ?? "/";
+  const router = useRouter();
   const { session, profile, loading } = useAuth();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const firstName = profile?.full_name.trim().split(/\s+/)[0] ?? "there";
   const activeRole = profile?.role ?? "student";
   const setRole = () =>
     toast("Your workspace is determined by your account role.");
-  const navigate = (href: string) => setLocation(href);
+  const navigate = (href: string) => router.push(href);
 
   useEffect(() => {
     if (
@@ -2304,9 +2305,9 @@ export default function Home() {
         location === "/login" ||
         !location.startsWith(`/${profile.role}`))
     ) {
-      setLocation(roleRoutes[profile.role], { replace: true });
+      router.replace(roleRoutes[profile.role]);
     }
-  }, [location, profile, setLocation]);
+  }, [location, profile, router]);
 
   if (loading)
     return (
