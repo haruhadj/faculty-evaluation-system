@@ -1,0 +1,7 @@
+{
+  "framework": "vite",
+  "buildCommand": "bun run build:client",
+  "installCommand": "bun install --frozen-lockfile",
+  "outputDirectory": "dist/public",
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+}

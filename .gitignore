@@ -118,3 +118,5 @@ client/public/__manus__/version.json
 .claude/
 .codex/
 .impeccable/
+.vercel
+.env*
