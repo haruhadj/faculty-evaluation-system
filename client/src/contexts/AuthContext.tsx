@@ -18,8 +18,10 @@ type AuthContextValue = {
   profile: ClientProfile | null;
   loading: boolean;
   error: string | null;
+  recoveryMode: boolean;
   signIn: (email: string, password: string) => Promise<void>;
-  signInWithGoogle: () => Promise<void>;
+  sendPasswordReset: (email: string) => Promise<void>;
+  updatePassword: (password: string) => Promise<void>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 };
@@ -31,6 +33,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<ClientProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [recoveryMode, setRecoveryMode] = useState(false);
 
   const loadProfile = useCallback(async (nextSession: Session | null) => {
     setSession(nextSession);
@@ -56,8 +59,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.hash.slice(1)).get("type") ===
+        "recovery"
+    ) {
+      setRecoveryMode(true);
+    }
     supabase.auth.getSession().then(({ data }) => loadProfile(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === "PASSWORD_RECOVERY") setRecoveryMode(true);
       queueMicrotask(() => loadProfile(nextSession));
     });
     return () => data.subscription.unsubscribe();
@@ -67,6 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (email: string, password: string) => {
       setLoading(true);
       setError(null);
+      setRecoveryMode(false);
       const { data, error: signInError } =
         await supabase.auth.signInWithPassword({ email, password });
       if (signInError) {
@@ -79,26 +91,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [loadProfile]
   );
 
-  const signInWithGoogle = useCallback(async () => {
+  const sendPasswordReset = useCallback(async (email: string) => {
+    setLoading(true);
     setError(null);
     const redirectTo =
       typeof window === "undefined"
         ? undefined
         : `${window.location.origin}/login`;
-    const { error: signInError } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo },
-    });
-    if (signInError) {
-      setError(signInError.message);
-      throw signInError;
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(
+      email,
+      { redirectTo }
+    );
+    setLoading(false);
+    if (resetError) {
+      setError(resetError.message);
+      throw resetError;
     }
+  }, []);
+
+  const updatePassword = useCallback(async (password: string) => {
+    setLoading(true);
+    setError(null);
+    const { error: updateError } = await supabase.auth.updateUser({ password });
+    setLoading(false);
+    if (updateError) {
+      setError(updateError.message);
+      throw updateError;
+    }
+    setRecoveryMode(false);
   }, []);
 
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
     setSession(null);
     setProfile(null);
+    setRecoveryMode(false);
   }, []);
 
   const refreshProfile = useCallback(async () => {
@@ -113,8 +140,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profile,
       loading,
       error,
+      recoveryMode,
       signIn,
-      signInWithGoogle,
+      sendPasswordReset,
+      updatePassword,
       signOut,
       refreshProfile,
     }),
@@ -123,8 +152,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profile,
       loading,
       error,
+      recoveryMode,
       signIn,
-      signInWithGoogle,
+      sendPasswordReset,
+      updatePassword,
       signOut,
       refreshProfile,
     ]

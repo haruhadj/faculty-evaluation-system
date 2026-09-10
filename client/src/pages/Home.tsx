@@ -2180,33 +2180,44 @@ function FacultyDashboard() {
 }
 
 function LoginPage() {
-  const { signIn, signInWithGoogle, loading, error } = useAuth();
+  const { signIn, sendPasswordReset, loading, error } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
-  const [googleLoading, setGoogleLoading] = useState(false);
+  const [forgotMode, setForgotMode] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormError(null);
     try {
-      await signIn(email, password);
+      if (forgotMode) {
+        await sendPasswordReset(email);
+        setResetSent(true);
+      } else {
+        await signIn(email, password);
+      }
     } catch (cause) {
-      setFormError(cause instanceof Error ? cause.message : "Sign in failed");
+      setFormError(
+        cause instanceof Error
+          ? cause.message
+          : forgotMode
+            ? "Password reset could not be requested"
+            : "Sign in failed"
+      );
     }
   };
 
-  const signInWithGoogleAccount = async () => {
+  const showForgotPassword = () => {
+    setForgotMode(true);
+    setResetSent(false);
     setFormError(null);
-    setGoogleLoading(true);
-    try {
-      await signInWithGoogle();
-    } catch (cause) {
-      setGoogleLoading(false);
-      setFormError(
-        cause instanceof Error ? cause.message : "Google sign in failed"
-      );
-    }
+  };
+
+  const showSignIn = () => {
+    setForgotMode(false);
+    setResetSent(false);
+    setFormError(null);
   };
 
   return (
@@ -2236,10 +2247,13 @@ function LoginPage() {
             onSubmit={submit}
             className="border-t-4 border-[#d2ad45] bg-white p-6 shadow-[0_18px_40px_rgba(32,61,64,0.08)] sm:p-8"
           >
-            <h2 className="font-display text-[29px]">Sign in to continue</h2>
+            <h2 className="font-display text-[29px]">
+              {forgotMode ? "Reset your password" : "Sign in to continue"}
+            </h2>
             <p className="mt-2 text-[12px] leading-5 text-[#70817f]">
-              Use the email address assigned to your student, faculty, or
-              administrator account.
+              {forgotMode
+                ? "Enter your account email and we’ll send a secure reset link."
+                : "Use the email address assigned to your student, faculty, or administrator account."}
             </p>
             <label
               className="mt-7 block text-[11px] font-bold text-[#526664]"
@@ -2257,21 +2271,31 @@ function LoginPage() {
               className="mt-2 h-11 w-full border border-[#d9e1e8] bg-[#f8fafc] px-3 text-[13px] outline-none focus:border-[#4f82a8] focus:ring-2 focus:ring-[#dce8f2]"
               placeholder="name@olac.edu.ph"
             />
-            <label
-              className="mt-5 block text-[11px] font-bold text-[#526664]"
-              htmlFor="password"
-            >
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={event => setPassword(event.target.value)}
-              className="mt-2 h-11 w-full border border-[#d9e1e8] bg-[#f8fafc] px-3 text-[13px] outline-none focus:border-[#4f82a8] focus:ring-2 focus:ring-[#dce8f2]"
-            />
+            {!forgotMode && (
+              <>
+                <label
+                  className="mt-5 block text-[11px] font-bold text-[#526664]"
+                  htmlFor="password"
+                >
+                  Password
+                </label>
+                <input
+                  id="password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={event => setPassword(event.target.value)}
+                  className="mt-2 h-11 w-full border border-[#d9e1e8] bg-[#f8fafc] px-3 text-[13px] outline-none focus:border-[#4f82a8] focus:ring-2 focus:ring-[#dce8f2]"
+                />
+              </>
+            )}
+            {forgotMode && resetSent && (
+              <p className="mt-4 border-l-2 border-[#2c9992] bg-[#edf9f7] px-3 py-2 text-[11px] font-semibold text-[#276e6a]">
+                If an account exists for that email, a password reset link is
+                on its way.
+              </p>
+            )}
             {(formError || error) && (
               <p
                 role="alert"
@@ -2282,31 +2306,24 @@ function LoginPage() {
             )}
             <Button
               type="submit"
-              disabled={loading || googleLoading}
+              disabled={loading || resetSent}
               className="mt-6 h-11 w-full bg-[#163b5c] text-[12px] font-extrabold text-white hover:bg-[#234e73] disabled:opacity-60"
             >
-              {loading ? "Signing in…" : "Sign in"}
+              {loading
+                ? forgotMode
+                  ? "Sending reset link…"
+                  : "Signing in…"
+                : forgotMode
+                  ? "Send reset link"
+                  : "Sign in"}
             </Button>
-            <div className="my-5 flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.16em] text-[#a2aeab]">
-              <span className="h-px flex-1 bg-[#e7edf2]" />
-              <span>or</span>
-              <span className="h-px flex-1 bg-[#e7edf2]" />
-            </div>
-            <Button
+            <button
               type="button"
-              variant="outline"
-              onClick={signInWithGoogleAccount}
-              disabled={loading || googleLoading}
-              className="h-11 w-full border-[#cbd8df] bg-white text-[12px] font-extrabold text-[#163b5c] hover:bg-[#f5f8fa] disabled:opacity-60"
+              onClick={forgotMode ? showSignIn : showForgotPassword}
+              className="mt-4 w-full text-center text-[11px] font-bold text-[#2c9992] hover:text-[#247c77]"
             >
-              <span
-                aria-hidden="true"
-                className="mr-2 grid h-5 w-5 place-items-center rounded-full border border-[#d9e1e8] text-[13px] font-bold text-[#4285f4]"
-              >
-                G
-              </span>
-              {googleLoading ? "Connecting to Google…" : "Continue with Google"}
-            </Button>
+              {forgotMode ? "Back to sign in" : "Forgot your password?"}
+            </button>
             <p className="mt-5 text-center text-[10px] leading-5 text-[#899794]">
               Access is role-based and evaluation responses are confidential.
             </p>
@@ -2321,10 +2338,117 @@ function LoginPage() {
   );
 }
 
+function ResetPasswordPage() {
+  const { updatePassword, loading, error } = useAuth();
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
+  const [updated, setUpdated] = useState(false);
+
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setFormError(null);
+    if (password.length < 8) {
+      setFormError("Use a password with at least 8 characters.");
+      return;
+    }
+    if (password !== confirmation) {
+      setFormError("Passwords do not match.");
+      return;
+    }
+    try {
+      await updatePassword(password);
+      setUpdated(true);
+    } catch (cause) {
+      setFormError(
+        cause instanceof Error ? cause.message : "Password update failed"
+      );
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#163b5c] p-4 text-white sm:p-8">
+      <div className="mx-auto flex min-h-[calc(100vh-32px)] max-w-xl flex-col justify-center bg-[#f8fafc] p-6 text-[#163b5c] shadow-[0_24px_80px_rgba(0,0,0,0.2)] sm:min-h-[calc(100vh-64px)] sm:p-10">
+        <Logo />
+        <div className="mt-10 border-t-4 border-[#d2ad45] bg-white p-6 shadow-[0_18px_40px_rgba(32,61,64,0.08)] sm:p-8">
+          <h1 className="font-display text-[29px]">Choose a new password</h1>
+          {updated ? (
+            <>
+              <p className="mt-3 text-[13px] leading-6 text-[#607370]">
+                Your password has been updated. You can continue to your
+                workspace.
+              </p>
+              <a
+                href="/login"
+                className="mt-6 inline-flex h-11 w-full items-center justify-center bg-[#163b5c] text-[12px] font-extrabold text-white hover:bg-[#234e73]"
+              >
+                Return to sign in
+              </a>
+            </>
+          ) : (
+            <form onSubmit={submit}>
+              <p className="mt-3 text-[13px] leading-6 text-[#607370]">
+                Set a new password for your faculty evaluation account.
+              </p>
+              <label
+                className="mt-7 block text-[11px] font-bold text-[#526664]"
+                htmlFor="new-password"
+              >
+                New password
+              </label>
+              <input
+                id="new-password"
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={8}
+                value={password}
+                onChange={event => setPassword(event.target.value)}
+                className="mt-2 h-11 w-full border border-[#d9e1e8] bg-[#f8fafc] px-3 text-[13px] outline-none focus:border-[#4f82a8] focus:ring-2 focus:ring-[#dce8f2]"
+              />
+              <label
+                className="mt-5 block text-[11px] font-bold text-[#526664]"
+                htmlFor="confirm-password"
+              >
+                Confirm new password
+              </label>
+              <input
+                id="confirm-password"
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={8}
+                value={confirmation}
+                onChange={event => setConfirmation(event.target.value)}
+                className="mt-2 h-11 w-full border border-[#d9e1e8] bg-[#f8fafc] px-3 text-[13px] outline-none focus:border-[#4f82a8] focus:ring-2 focus:ring-[#dce8f2]"
+              />
+              {(formError || error) && (
+                <p
+                  role="alert"
+                  className="mt-4 border-l-2 border-[#b05248] bg-[#fff0ed] px-3 py-2 text-[11px] font-semibold text-[#875143]"
+                >
+                  {formError || error}
+                </p>
+              )}
+              <Button
+                type="submit"
+                disabled={loading}
+                className="mt-6 h-11 w-full bg-[#163b5c] text-[12px] font-extrabold text-white hover:bg-[#234e73] disabled:opacity-60"
+              >
+                {loading ? "Updating password…" : "Update password"}
+              </Button>
+            </form>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function Home() {
   const location = usePathname() ?? "/";
   const router = useRouter();
-  const { session, profile, loading } = useAuth();
+  const { session, profile, loading, recoveryMode } = useAuth();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const firstName = profile?.full_name.trim().split(/\s+/)[0] ?? "there";
   const activeRole = profile?.role ?? "student";
@@ -2334,6 +2458,7 @@ export default function Home() {
 
   useEffect(() => {
     if (
+      !recoveryMode &&
       profile &&
       (location === "/" ||
         location === "/login" ||
@@ -2341,7 +2466,7 @@ export default function Home() {
     ) {
       router.replace(roleRoutes[profile.role]);
     }
-  }, [location, profile, router]);
+  }, [location, profile, recoveryMode, router]);
 
   if (loading)
     return (
@@ -2349,6 +2474,7 @@ export default function Home() {
         Opening your workspace…
       </div>
     );
+  if (recoveryMode) return <ResetPasswordPage />;
   if (!session || !profile) return <LoginPage />;
 
   const currentKey: RouteKey = location.includes("/evaluate/")
