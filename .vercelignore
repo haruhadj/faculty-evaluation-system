@@ -1,0 +1,11 @@
+.env*
+.vercel/
+dist/
+node_modules/
+.agents/
+.claude/
+.codex/
+.impeccable/
+coverage/
+tmp/
+temp/
