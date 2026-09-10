@@ -19,6 +19,7 @@ type AuthContextValue = {
   loading: boolean;
   error: string | null;
   signIn: (email: string, password: string) => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 };
@@ -78,6 +79,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [loadProfile]
   );
 
+  const signInWithGoogle = useCallback(async () => {
+    setError(null);
+    const redirectTo =
+      typeof window === "undefined"
+        ? undefined
+        : `${window.location.origin}/login`;
+    const { error: signInError } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo },
+    });
+    if (signInError) {
+      setError(signInError.message);
+      throw signInError;
+    }
+  }, []);
+
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
     setSession(null);
@@ -97,10 +114,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       error,
       signIn,
+      signInWithGoogle,
       signOut,
       refreshProfile,
     }),
-    [session, profile, loading, error, signIn, signOut, refreshProfile]
+    [
+      session,
+      profile,
+      loading,
+      error,
+      signIn,
+      signInWithGoogle,
+      signOut,
+      refreshProfile,
+    ]
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

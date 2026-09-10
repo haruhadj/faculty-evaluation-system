@@ -2180,10 +2180,11 @@ function FacultyDashboard() {
 }
 
 function LoginPage() {
-  const { signIn, loading, error } = useAuth();
+  const { signIn, signInWithGoogle, loading, error } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -2192,6 +2193,19 @@ function LoginPage() {
       await signIn(email, password);
     } catch (cause) {
       setFormError(cause instanceof Error ? cause.message : "Sign in failed");
+    }
+  };
+
+  const signInWithGoogleAccount = async () => {
+    setFormError(null);
+    setGoogleLoading(true);
+    try {
+      await signInWithGoogle();
+    } catch (cause) {
+      setGoogleLoading(false);
+      setFormError(
+        cause instanceof Error ? cause.message : "Google sign in failed"
+      );
     }
   };
 
@@ -2268,10 +2282,30 @@ function LoginPage() {
             )}
             <Button
               type="submit"
-              disabled={loading}
+              disabled={loading || googleLoading}
               className="mt-6 h-11 w-full bg-[#163b5c] text-[12px] font-extrabold text-white hover:bg-[#234e73] disabled:opacity-60"
             >
               {loading ? "Signing in…" : "Sign in"}
+            </Button>
+            <div className="my-5 flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.16em] text-[#a2aeab]">
+              <span className="h-px flex-1 bg-[#e7edf2]" />
+              <span>or</span>
+              <span className="h-px flex-1 bg-[#e7edf2]" />
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={signInWithGoogleAccount}
+              disabled={loading || googleLoading}
+              className="h-11 w-full border-[#cbd8df] bg-white text-[12px] font-extrabold text-[#163b5c] hover:bg-[#f5f8fa] disabled:opacity-60"
+            >
+              <span
+                aria-hidden="true"
+                className="mr-2 grid h-5 w-5 place-items-center rounded-full border border-[#d9e1e8] text-[13px] font-bold text-[#4285f4]"
+              >
+                G
+              </span>
+              {googleLoading ? "Connecting to Google…" : "Continue with Google"}
             </Button>
             <p className="mt-5 text-center text-[10px] leading-5 text-[#899794]">
               Access is role-based and evaluation responses are confidential.
