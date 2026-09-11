@@ -38,12 +38,17 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useGSAP } from "@gsap/react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useTheme } from "../contexts/ThemeContext";
+
+gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 type Role = "admin" | "student" | "faculty";
 type RouteKey =
@@ -2769,6 +2774,42 @@ function LoginPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [forgotMode, setForgotMode] = useState(false);
   const [resetSent, setResetSent] = useState(false);
+  const loginRoot = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+        return;
+
+      const timeline = gsap.timeline({ defaults: { ease: "power3.out" } });
+      timeline
+        .from(".login-nav", { y: -18, opacity: 0, duration: 0.65 })
+        .from(
+          ".login-title-word",
+          { yPercent: 110, opacity: 0, stagger: 0.1, duration: 0.8 },
+          "-=0.25"
+        )
+        .from(".login-copy, .login-actions", { y: 18, opacity: 0, duration: 0.6 }, "-=0.4")
+        .from(".login-form", { x: 30, opacity: 0, duration: 0.75 }, "-=0.5");
+
+      gsap.fromTo(
+        ".login-media",
+        { scale: 0.86, opacity: 0.3 },
+        {
+          scale: 1,
+          opacity: 1,
+          ease: "none",
+          scrollTrigger: {
+            trigger: ".login-media",
+            start: "top bottom",
+            end: "bottom top",
+            scrub: true,
+          },
+        }
+      );
+    },
+    { scope: loginRoot, dependencies: [forgotMode] }
+  );
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -2804,120 +2845,174 @@ function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#163b5c] p-4 text-white sm:p-8">
-      <div className="mx-auto flex min-h-[calc(100vh-32px)] max-w-6xl flex-col justify-between bg-[#f8fafc] p-6 text-[#163b5c] shadow-[0_24px_80px_rgba(0,0,0,0.2)] sm:min-h-[calc(100vh-64px)] sm:p-10 lg:p-14">
-        <div className="flex items-center justify-between">
+    <main
+      ref={loginRoot}
+      className="login-page min-h-screen w-full max-w-full overflow-x-hidden bg-[#0a1d31] text-white"
+    >
+      <div className="relative min-h-screen overflow-hidden bg-[radial-gradient(circle_at_18%_14%,rgba(56,109,146,0.42),transparent_32%),radial-gradient(circle_at_78%_86%,rgba(205,169,69,0.18),transparent_26%)]">
+        <div className="login-nav absolute inset-x-0 top-0 z-20 flex items-center justify-between px-6 py-6 sm:px-10 lg:px-14">
           <Logo />
-          <span className="flex items-center gap-2 text-[10px] font-bold text-[#275b83]">
-            <ShieldCheck size={14} /> Secure faculty portal
+          <span className="hidden items-center gap-2 text-[11px] font-semibold text-white/70 sm:flex">
+            <ShieldCheck size={15} className="text-[#f1cf67]" /> Protected access
           </span>
         </div>
-        <div className="grid gap-12 py-12 lg:grid-cols-[1fr_0.82fr] lg:items-center lg:gap-24">
-          <div>
-            <SectionEyebrow color="saffron">
-              Faculty evaluation system
-            </SectionEyebrow>
-            <h1 className="max-w-xl font-display text-[44px] leading-[1.04] tracking-[-0.035em] sm:text-[62px]">
-              Better teaching begins with clear feedback.
-            </h1>
-            <p className="mt-6 max-w-md text-[14px] leading-7 text-[#607370]">
-              A confidential space for student voice, faculty growth, and
-              stronger learning experiences at Our Lady of Assumption College
-              Inc.
-            </p>
-          </div>
-          <form
-            onSubmit={submit}
-            className="border-t-4 border-[#d2ad45] bg-white p-6 shadow-[0_18px_40px_rgba(32,61,64,0.08)] sm:p-8"
-          >
-            <h2 className="font-display text-[29px]">
-              {forgotMode ? "Reset your password" : "Sign in to continue"}
-            </h2>
-            <p className="mt-2 text-[12px] leading-5 text-[#70817f]">
-              {forgotMode
-                ? "Enter your account email and we’ll send a secure reset link."
-                : "Use the email address assigned to your student, faculty, or administrator account."}
-            </p>
-            <label
-              className="mt-7 block text-[11px] font-bold text-[#526664]"
-              htmlFor="email"
-            >
-              Email address
-            </label>
-            <input
-              id="email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={event => setEmail(event.target.value)}
-              className="mt-2 h-11 w-full border border-[#d9e1e8] bg-[#f8fafc] px-3 text-[13px] outline-none focus:border-[#4f82a8] focus:ring-2 focus:ring-[#dce8f2]"
-              placeholder="name@olac.edu.ph"
+
+        <div className="mx-auto grid min-h-screen max-w-[1600px] grid-flow-dense lg:grid-cols-12">
+          <section className="relative flex min-h-[660px] flex-col justify-end overflow-hidden px-6 pb-12 pt-32 sm:px-10 sm:pb-16 lg:col-span-7 lg:min-h-screen lg:px-14 lg:pb-20">
+            <div
+              className="login-media absolute inset-0 bg-cover bg-center opacity-60 grayscale contrast-125"
+              style={{
+                backgroundImage:
+                  "linear-gradient(90deg, rgba(7, 24, 41, 0.97) 0%, rgba(7, 24, 41, 0.82) 49%, rgba(7, 24, 41, 0.32) 100%), url('https://picsum.photos/seed/olac-learning-community/1920/1280')",
+              }}
+              aria-hidden="true"
             />
-            {!forgotMode && (
-              <>
-                <label
-                  className="mt-5 block text-[11px] font-bold text-[#526664]"
-                  htmlFor="password"
+            <div className="relative z-10 max-w-2xl">
+              <h1 className="login-display max-w-2xl text-[clamp(2.75rem,5vw,5rem)] font-bold leading-[0.92] tracking-[-0.065em] text-white">
+                <span className="login-title-word inline-block">Clear feedback</span>{" "}
+                <span className="login-title-word inline-block">builds a</span>{" "}
+                <span className="login-title-word inline-flex items-center gap-3">
+                  stronger
+                  <span
+                    className="inline-block h-9 w-20 rounded-full bg-cover bg-center sm:h-12 sm:w-28"
+                    style={{
+                      backgroundImage:
+                        "url('https://picsum.photos/seed/olac-classroom/480/240')",
+                    }}
+                    aria-hidden="true"
+                  />
+                </span>{" "}
+                <span className="login-title-word inline-block">college.</span>
+              </h1>
+              <p className="login-copy mt-7 max-w-xl text-[15px] leading-7 text-white/75 sm:text-[17px]">
+                A private workspace for thoughtful student feedback, faculty growth,
+                and a more responsive learning community at Our Lady of Assumption College.
+              </p>
+              <div className="login-actions mt-9 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={showSignIn}
+                  className="bg-[#f6f1e6] px-5 py-3 text-[12px] font-extrabold text-[#0a1d31] transition hover:bg-white"
                 >
-                  Password
-                </label>
-                <input
-                  id="password"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                  value={password}
-                  onChange={event => setPassword(event.target.value)}
-                  className="mt-2 h-11 w-full border border-[#d9e1e8] bg-[#f8fafc] px-3 text-[13px] outline-none focus:border-[#4f82a8] focus:ring-2 focus:ring-[#dce8f2]"
-                />
-              </>
-            )}
-            {forgotMode && resetSent && (
-              <p className="mt-4 border-l-2 border-[#2c9992] bg-[#edf9f7] px-3 py-2 text-[11px] font-semibold text-[#276e6a]">
-                If an account exists for that email, a password reset link is
-                on its way.
+                  Sign in
+                </button>
+                <button
+                  type="button"
+                  onClick={showForgotPassword}
+                  className="border border-white/35 bg-white/5 px-5 py-3 text-[12px] font-extrabold text-white transition hover:bg-white/15"
+                >
+                  Reset password
+                </button>
+              </div>
+            </div>
+            <div className="relative z-10 mt-12 grid grid-flow-dense divide-y divide-white/15 border-y border-white/15 text-white/70 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+              {[
+                ["Students", "Share experience with confidence."],
+                ["Faculty", "Understand patterns, not identities."],
+                ["Administrators", "Keep the evaluation cycle accountable."],
+              ].map(([title, detail]) => (
+                <div
+                  key={title}
+                  className="group min-h-24 px-0 py-4 first:pt-4 sm:px-5 sm:py-2 sm:first:pl-0"
+                >
+                  <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#f1cf67]">
+                    {title}
+                  </p>
+                  <p className="mt-2 max-w-[15rem] text-[11px] leading-5 text-white/60 transition duration-700 group-hover:text-white">
+                    {detail}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="relative flex items-center bg-[#f6f1e6] px-6 py-16 text-[#0a1d31] sm:px-10 lg:col-span-5 lg:px-14">
+            <form onSubmit={submit} className="login-form mx-auto w-full max-w-md">
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#526664]">
+                {forgotMode ? "Account recovery" : "Welcome back"}
               </p>
-            )}
-            {(formError || error) && (
-              <p
-                role="alert"
-                className="mt-4 border-l-2 border-[#b05248] bg-[#fff0ed] px-3 py-2 text-[11px] font-semibold text-[#875143]"
+              <h2 className="login-display mt-4 text-[clamp(2.35rem,4.2vw,4rem)] font-bold leading-[0.95] tracking-[-0.055em] text-[#0a1d31]">
+                {forgotMode ? "Choose a new path in." : "Enter your workspace."}
+              </h2>
+              <p className="mt-5 max-w-sm text-[13px] leading-6 text-[#526664]">
+                {forgotMode
+                  ? "Enter the email registered to your account and we will send a secure reset link."
+                  : "Use the email and password assigned to your student, faculty, or administrator account."}
+              </p>
+
+              <div className="mt-10 space-y-6">
+                <div>
+                  <label className="block text-[11px] font-extrabold text-[#163b5c]" htmlFor="email">
+                    Email address
+                  </label>
+                  <input
+                    id="email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    value={email}
+                    onChange={event => setEmail(event.target.value)}
+                    className="mt-2 h-13 w-full border-b-2 border-[#b9c7cf] bg-transparent px-0 text-[15px] text-[#0a1d31] outline-none placeholder:text-[#8a989f] focus:border-[#0a1d31]"
+                    placeholder="name@olac.edu.ph"
+                  />
+                </div>
+                {!forgotMode && (
+                  <div>
+                    <label className="block text-[11px] font-extrabold text-[#163b5c]" htmlFor="password">
+                      Password
+                    </label>
+                    <input
+                      id="password"
+                      type="password"
+                      autoComplete="current-password"
+                      required
+                      value={password}
+                      onChange={event => setPassword(event.target.value)}
+                      className="mt-2 h-13 w-full border-b-2 border-[#b9c7cf] bg-transparent px-0 text-[15px] text-[#0a1d31] outline-none focus:border-[#0a1d31]"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {forgotMode && resetSent && (
+                <p className="mt-6 border-l-2 border-[#2c9992] bg-[#e2f0ed] px-4 py-3 text-[12px] leading-5 text-[#175b59]">
+                  If this email belongs to a configured account, a password reset link is on its way.
+                </p>
+              )}
+              {(formError || error) && (
+                <p role="alert" className="mt-6 border-l-2 border-[#b05248] bg-[#f7e4df] px-4 py-3 text-[12px] leading-5 text-[#7c382e]">
+                  {formError || error}
+                </p>
+              )}
+
+              <Button
+                type="submit"
+                disabled={loading || resetSent}
+                className="mt-9 h-13 w-full bg-[#0a1d31] text-[12px] font-extrabold text-white hover:bg-[#163b5c] disabled:opacity-60"
               >
-                {formError || error}
+                {loading
+                  ? forgotMode
+                    ? "Sending reset link…"
+                    : "Signing in…"
+                  : forgotMode
+                    ? "Send reset link"
+                    : "Sign in securely"}
+              </Button>
+              <button
+                type="button"
+                onClick={forgotMode ? showSignIn : showForgotPassword}
+                className="mt-5 w-full text-center text-[12px] font-bold text-[#1d6980] underline decoration-[#1d6980]/35 underline-offset-4 hover:text-[#0a1d31]"
+              >
+                {forgotMode ? "Return to sign in" : "Forgot your password?"}
+              </button>
+              <p className="mt-9 border-t border-[#cfd8d7] pt-5 text-[10px] leading-5 text-[#70817f]">
+                Access is role-based. Individual evaluation responses remain confidential and are only presented in aggregate.
               </p>
-            )}
-            <Button
-              type="submit"
-              disabled={loading || resetSent}
-              className="mt-6 h-11 w-full bg-[#163b5c] text-[12px] font-extrabold text-white hover:bg-[#234e73] disabled:opacity-60"
-            >
-              {loading
-                ? forgotMode
-                  ? "Sending reset link…"
-                  : "Signing in…"
-                : forgotMode
-                  ? "Send reset link"
-                  : "Sign in"}
-            </Button>
-            <button
-              type="button"
-              onClick={forgotMode ? showSignIn : showForgotPassword}
-              className="mt-4 w-full text-center text-[11px] font-bold text-[#2c9992] hover:text-[#247c77]"
-            >
-              {forgotMode ? "Back to sign in" : "Forgot your password?"}
-            </button>
-            <p className="mt-5 text-center text-[10px] leading-5 text-[#899794]">
-              Access is role-based and evaluation responses are confidential.
-            </p>
-          </form>
-        </div>
-        <div className="flex flex-col justify-between gap-3 border-t border-[#d9e1e8] pt-5 text-[10px] font-semibold text-[#899794] sm:flex-row">
-          <span>© 2026 Our Lady of Assumption College Inc.</span>
-          <span>College department · Established 1989</span>
+            </form>
+          </section>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 

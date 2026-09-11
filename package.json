@@ -18,6 +18,7 @@
     "seed:test-accounts": "tsx scripts/seed-test-accounts.ts"
   },
   "dependencies": {
+    "@gsap/react": "^2.1.2",
     "@hono/node-server": "^1.19.9",
     "@hono/zod-validator": "^0.7.6",
     "@hookform/resolvers": "^5.2.2",
@@ -59,6 +60,7 @@
     "drizzle-orm": "^0.44.5",
     "embla-carousel-react": "^8.6.0",
     "framer-motion": "^12.23.22",
+    "gsap": "^3.15.0",
     "hono": "^4.9.12",
     "input-otp": "^1.4.2",
     "lucide-react": "^0.453.0",

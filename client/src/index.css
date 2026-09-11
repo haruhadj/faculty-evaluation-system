@@ -1,4 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&family=Public+Sans:wght@400;500;600;700;800&display=swap');
+@import url('https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@400,500,600,700,800&display=swap');
 @import "tailwindcss";
 @import "tw-animate-css";
 
@@ -102,6 +103,7 @@
   .container { width: 100%; margin-left: auto; margin-right: auto; padding-left: 1rem; padding-right: 1rem; }
   .flex { min-height: 0; min-width: 0; }
   .font-display { font-family: 'Libre Baskerville', Georgia, serif; }
+  .login-display { font-family: 'Cabinet Grotesk', 'Arial Narrow', sans-serif; }
   @media (min-width: 640px) { .container { padding-left: 1.5rem; padding-right: 1.5rem; } }
   @media (min-width: 1024px) { .container { padding-left: 2rem; padding-right: 2rem; max-width: 1280px; } }
 }
@@ -172,6 +174,19 @@ html { text-rendering: optimizeLegibility; }
 button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid #4f82a8; outline-offset: 3px; }
 .dark .bg-\[\#f4f7fa\] { background-color: #0c2439 !important; }
 .dark .bg-\[\#f4f7fa\] .border-\[\#d9e1e8\] { border-color: rgba(244,247,250,0.14) !important; }
+
+/* The authentication form is intentionally a light surface in both themes. */
+.dark .login-page .login-form label { color: #163b5c !important; }
+.dark .login-page .login-form p { color: #526664 !important; }
+.dark .login-page .login-form input {
+  background-color: transparent !important;
+  border-color: #b9c7cf !important;
+  color: #0a1d31 !important;
+}
+.dark .login-page .login-form input::placeholder { color: #8a989f !important; }
+.dark .login-page .login-form button { color: inherit; }
+.dark .login-page .login-form button[type="submit"] { color: white !important; }
+.dark .login-page .login-form button[type="button"] { color: #1d6980 !important; }
 
 .dark .dark-trend-badge { background-color: #396d84 !important; border-color: #6eabc2 !important; color: #f4f7fa !important; }
 
