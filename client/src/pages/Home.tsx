@@ -650,6 +650,7 @@ function Shell({
   action,
   onNavigate,
   onSettings,
+  hidePageHeader = false,
 }: {
   role: Role;
   setRole: (role: Role) => void;
@@ -660,6 +661,7 @@ function Shell({
   action?: React.ReactNode;
   onNavigate: (href: string) => void;
   onSettings: () => void;
+  hidePageHeader?: boolean;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -717,25 +719,27 @@ function Shell({
             onSettings={onSettings}
           />
           <main className="mx-auto max-w-[1480px] px-5 pb-12 pt-7 sm:px-8 lg:px-12">
-            <div className="mb-7 flex flex-col justify-between gap-4 border-b border-[#d9e1e8] pb-6 md:flex-row md:items-end">
-              <div>
-                <SectionEyebrow
-                  color={
-                    role === "student"
-                      ? "saffron"
-                      : role === "faculty"
-                        ? "teal"
-                        : "coral"
-                  }
-                >
-                  {eyebrow}
-                </SectionEyebrow>
-                <h1 className="font-display text-[36px] leading-[1.03] tracking-[-0.025em] text-[#163b5c] sm:text-[46px]">
-                  {title}
-                </h1>
+            {!hidePageHeader && (
+              <div className="mb-7 flex flex-col justify-between gap-4 border-b border-[#d9e1e8] pb-6 md:flex-row md:items-end">
+                <div>
+                  <SectionEyebrow
+                    color={
+                      role === "student"
+                        ? "saffron"
+                        : role === "faculty"
+                          ? "teal"
+                          : "coral"
+                    }
+                  >
+                    {eyebrow}
+                  </SectionEyebrow>
+                  <h1 className="font-display text-[36px] leading-[1.03] tracking-[-0.025em] text-[#163b5c] sm:text-[46px]">
+                    {title}
+                  </h1>
+                </div>
+                {action}
               </div>
-              {action}
-            </div>
+            )}
             {children}
           </main>
         </div>
@@ -769,6 +773,44 @@ function AdminDashboard({
     queryKey: ["dashboard", "admin-overview"],
     queryFn: () => api<{ data: AdminDashboardData }>("/dashboard/admin-overview"),
   });
+  const dashboardRoot = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      if (
+        !overview.data ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      )
+        return;
+
+      const timeline = gsap.timeline({ defaults: { ease: "power3.out" } });
+      timeline
+        .from(".admin-hero-copy", { y: 30, opacity: 0, duration: 0.7 })
+        .from(".admin-hero-panel", { x: 24, opacity: 0, duration: 0.65 }, "-=0.45")
+        .from(".admin-bento-card", { y: 22, opacity: 0, stagger: 0.1, duration: 0.55 }, "-=0.3");
+
+      const media = gsap.matchMedia();
+      media.add("(min-width: 1024px)", () =>
+        ScrollTrigger.create({
+          trigger: ".admin-workflow-section",
+          start: "top top+=110",
+          end: "bottom bottom-=120",
+          pin: ".admin-pinned-title",
+          pinSpacing: false,
+        })
+      );
+      gsap.utils.toArray<HTMLElement>(".admin-stack-card").forEach((card, index) => {
+        gsap.from(card, {
+          y: 34 + index * 12,
+          opacity: 0,
+          duration: 0.65,
+          scrollTrigger: { trigger: card, start: "top 84%" },
+        });
+      });
+      return () => media.revert();
+    },
+    { scope: dashboardRoot, dependencies: [overview.isSuccess] }
+  );
 
   if (overview.isLoading) {
     return (
@@ -792,178 +834,207 @@ function AdminDashboard({
   const activePeriodLabel = data.activePeriod
     ? `${data.activePeriod.semester} · ${data.activePeriod.school_year}`
     : "No active evaluation period";
-  const departmentColors = [
-    "bg-[#d2ad45]",
-    "bg-[#4f82a8]",
-    "bg-[#2c9992]",
-    "bg-[#c8685b]",
+  const departmentColors = ["#e6c95d", "#6aa6cf", "#55c0b7", "#d8897d"];
+  const workflowCards = [
+    {
+      title: "Faculty records",
+      detail: `${data.facultyCount} faculty record${data.facultyCount === 1 ? "" : "s"} in the directory`,
+      action: "Open faculty directory",
+      href: "/admin/faculty",
+      icon: GraduationCap,
+      color: "bg-[#dce8f2] text-[#163b5c]",
+    },
+    {
+      title: "Student records",
+      detail: `${data.studentCount} student record${data.studentCount === 1 ? "" : "s"} available to assign`,
+      action: "Open student directory",
+      href: "/admin/students",
+      icon: Users,
+      color: "bg-[#f2e6bd] text-[#163b5c]",
+    },
+    {
+      title: "Evaluation monitor",
+      detail: `${data.submittedEvaluations} of ${data.expectedEvaluations} assigned evaluation${data.expectedEvaluations === 1 ? "" : "s"} submitted`,
+      action: "Review assignments",
+      href: "/admin/evaluation-forms",
+      icon: ClipboardCheck,
+      color: "bg-[#e3e0ef] text-[#163b5c]",
+    },
+  ];
+  const marqueeItems = [
+    activePeriodLabel,
+    `${data.facultyCount} faculty records`,
+    `${data.studentCount} student records`,
+    `${data.submittedEvaluations}/${data.expectedEvaluations} evaluations submitted`,
   ];
 
   return (
-    <>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Faculty members"
-          value={String(data.facultyCount)}
-          note={
-            data.facultyCount
-              ? "Current faculty records"
-              : "No faculty records yet"
-          }
-          icon={GraduationCap}
-          tone="bg-[#f2e6bd]"
-        />
-        <StatCard
-          label="Active students"
-          value={String(data.studentCount)}
-          note={
-            data.studentCount
-              ? "Current student records"
-              : "No student records yet"
-          }
-          icon={Users}
-          tone="bg-[#dce8f2]"
-        />
-        <StatCard
-          label="Submitted evaluations"
-          value={`${data.submittedEvaluations}/${data.expectedEvaluations}`}
-          note={
-            data.expectedEvaluations
-              ? `${data.completionRate}% of assigned evaluations`
-              : "No evaluation assignments yet"
-          }
-          icon={ClipboardCheck}
-          tone="bg-[#ead9d0]"
-        />
-        <StatCard
-          label="Overall average"
-          value={data.overallAverage?.toFixed(2) ?? "—"}
-          note={
-            data.overallAverage === null
-              ? "No scored evaluations yet"
-              : "Weighted 4-point average"
-          }
-          icon={Star}
-          tone="bg-[#e3e0ef]"
-        />
-      </div>
-      <div className="mt-5 grid gap-5 xl:grid-cols-[1.55fr_1fr]">
-        <div className="border border-[#d9e1e8] bg-white p-5 shadow-[0_1px_2px_rgba(15,54,91,0.04)] sm:p-6">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+    <div ref={dashboardRoot} className="admin-dashboard overflow-x-hidden">
+      <section className="grid grid-flow-dense gap-4 lg:grid-cols-12">
+        <article className="admin-hero-copy relative overflow-hidden bg-[#0b263f] p-7 text-white sm:p-10 lg:col-span-7 lg:min-h-[390px]">
+          <div className="absolute -right-20 -top-20 h-80 w-80 rounded-full border border-white/15" />
+          <div className="absolute bottom-0 right-0 h-64 w-64 bg-[radial-gradient(circle_at_center,rgba(230,201,93,0.45),transparent_62%)]" />
+          <div className="relative flex h-full flex-col justify-between">
             <div>
-              <SectionEyebrow color="teal">Completion pulse</SectionEyebrow>
-              <h2 className="font-display text-[23px] text-[#163b5c]">
-                Evaluation progress
-              </h2>
-              <p className="mt-1 text-[11px] text-[#94a19e]">
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#e6c95d]">
+                Administration workspace
+              </p>
+              <h1 className="admin-display mt-6 max-w-5xl text-[clamp(2.75rem,5vw,5.5rem)] font-bold leading-[0.9] tracking-[-0.07em] text-white">
+                Keep the evaluation cycle moving with clarity.
+              </h1>
+              <p className="mt-6 max-w-xl text-[14px] leading-6 text-white/70 sm:text-[16px]">
+                See the active period, evaluate progress, and move directly into the records that need attention.
+              </p>
+            </div>
+            <div className="mt-10 flex flex-wrap gap-3">
+              <button
+                onClick={() => onNavigate("/admin/evaluation-forms")}
+                className="bg-[#f5f0e2] px-5 py-3 text-[11px] font-extrabold text-[#0b263f] transition hover:bg-white"
+              >
+                Open evaluation monitor
+              </button>
+              <button
+                onClick={() => onNavigate("/admin/reports")}
+                className="border border-white/30 bg-white/5 px-5 py-3 text-[11px] font-extrabold text-white transition hover:bg-white/15"
+              >
+                View performance reports
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <article className="admin-hero-panel relative overflow-hidden bg-[#e6c95d] p-7 text-[#0b263f] sm:p-9 lg:col-span-5">
+          <div className="absolute -right-14 -top-14 h-48 w-48 rounded-full border-[20px] border-[#0b263f]/10" />
+          <div className="relative flex h-full flex-col justify-between">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#0b263f]/65">
+                Active period
+              </p>
+              <p className="admin-display mt-4 max-w-sm text-[clamp(2rem,3.5vw,3.25rem)] font-bold leading-[0.94] tracking-[-0.06em]">
                 {activePeriodLabel}
               </p>
             </div>
-            <span className="border border-[#d9e1e8] px-3 py-2 text-[10px] font-bold text-[#526664]">
-              Live data
-            </span>
-          </div>
-          {data.activePeriod && data.departments.length > 0 ? (
-            <div className="mt-8 flex flex-col items-center gap-8 sm:flex-row">
-              <div
-                className="relative flex h-36 w-36 shrink-0 items-center justify-center rounded-full"
-                style={{
-                  background: `conic-gradient(#2c9992 0 ${data.completionRate}%, #e7efea ${data.completionRate}% 100%)`,
-                }}
-              >
-                <div className="flex h-28 w-28 flex-col items-center justify-center rounded-full bg-white">
-                  <span className="font-display text-[30px] text-[#163b5c]">
-                    {data.completionRate}%
-                  </span>
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-[#9aa6a3]">
-                    complete
-                  </span>
-                </div>
+            <div className="mt-12 border-t border-[#0b263f]/15 pt-5">
+              <p className="text-[11px] font-semibold text-[#0b263f]/70">
+                Evaluation completion
+              </p>
+              <div className="mt-3 flex items-end justify-between gap-4">
+                <span className="admin-display text-6xl font-bold leading-none tracking-[-0.07em]">
+                  {data.completionRate}%
+                </span>
+                <span className="pb-1 text-right text-[11px] font-bold text-[#0b263f]/70">
+                  {data.submittedEvaluations} of {data.expectedEvaluations} submitted
+                </span>
               </div>
-              <div className="min-w-0 w-full flex-1 space-y-5">
-                {data.departments.map((department, index) => (
-                  <div key={department.name}>
-                    <div className="mb-1.5 flex justify-between text-[11px] font-bold">
-                      <span className="text-[#607370]">{department.name}</span>
-                      <span className="text-[#163b5c]">
-                        {department.submittedEvaluations}/
-                        {department.expectedEvaluations} · {department.completionRate}%
-                      </span>
-                    </div>
-                    <div className="h-2 overflow-hidden bg-[#eef2ed]">
-                      <div
-                        className={`h-full ${departmentColors[index % departmentColors.length]}`}
-                        style={{ width: `${department.completionRate}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
+              <div className="mt-4 h-2 overflow-hidden bg-[#0b263f]/15">
+                <div className="h-full bg-[#0b263f]" style={{ width: `${data.completionRate}%` }} />
               </div>
             </div>
-          ) : (
-            <div className="mt-8 border border-dashed border-[#d9e1e8] bg-[#f8fafc] p-8 text-center text-[12px] font-semibold text-[#70817f]">
-              {data.activePeriod
-                ? "Create student-to-faculty assignments to track evaluation progress."
-                : "Create an active evaluation period before assigning evaluations."}
-            </div>
-          )}
-        </div>
-        <div className="border border-[#d9e1e8] bg-[#163b5c] p-5 text-white shadow-[0_4px_16px_rgba(15,54,91,0.12)] sm:p-6">
-          <SectionEyebrow color="saffron">At a glance</SectionEyebrow>
-          <h2 className="font-display text-[23px] text-white">Live status</h2>
-          <div className="mt-7 space-y-5">
-            <DashboardStatus
-              icon={ClipboardCheck}
-              label="Active period"
-              value={activePeriodLabel}
-            />
-            <DashboardStatus
-              icon={Users}
-              label="Evaluation assignments"
-              value={`${data.expectedEvaluations} assigned`}
-            />
-            <DashboardStatus
-              icon={Star}
-              label="Scored responses"
-              value={
-                data.overallAverage === null
-                  ? "No scores recorded"
-                  : `${data.overallAverage.toFixed(2)} / 4.00 average`
-              }
-            />
           </div>
-          <div className="mt-8 border-t border-white/10 pt-4">
-            <button
-              onClick={() => onNavigate("/admin/evaluation-forms")}
-              className="flex w-full items-center justify-between text-[11px] font-extrabold text-[#eab25f]"
-            >
-              Open evaluation monitor <ArrowUpRight size={14} />
-            </button>
-          </div>
-        </div>
-      </div>
-    </>
-  );
-}
+        </article>
 
-function DashboardStatus({
-  icon: Icon,
-  label,
-  value,
-}: {
-  icon: typeof ClipboardCheck;
-  label: string;
-  value: string;
-}) {
-  return (
-    <div className="flex gap-3">
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-white/10 text-[#eab25f]">
-        <Icon size={15} />
+        <article className="admin-bento-card border border-[#d9e1e8] bg-white p-6 lg:col-span-4">
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#70817f]">People</p>
+          <div className="mt-6 grid grid-cols-2 gap-4">
+            <div>
+              <p className="admin-display text-5xl font-bold leading-none tracking-[-0.06em] text-[#0b263f]">{data.facultyCount}</p>
+              <p className="mt-2 text-[11px] font-semibold text-[#607370]">Faculty records</p>
+            </div>
+            <div className="border-l border-[#d9e1e8] pl-4">
+              <p className="admin-display text-5xl font-bold leading-none tracking-[-0.06em] text-[#0b263f]">{data.studentCount}</p>
+              <p className="mt-2 text-[11px] font-semibold text-[#607370]">Student records</p>
+            </div>
+          </div>
+        </article>
+        <article className="admin-bento-card border border-[#d9e1e8] bg-[#eaf1f5] p-6 lg:col-span-4">
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#456b86]">Evaluation load</p>
+          <p className="admin-display mt-6 text-5xl font-bold leading-none tracking-[-0.06em] text-[#0b263f]">
+            {data.expectedEvaluations}
+          </p>
+          <p className="mt-2 text-[11px] font-semibold text-[#526664]">Assigned evaluations in the active period</p>
+        </article>
+        <article className="admin-bento-card border border-[#d9e1e8] bg-[#f4eee2] p-6 lg:col-span-4">
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#866a23]">Overall average</p>
+          <p className="admin-display mt-6 text-5xl font-bold leading-none tracking-[-0.06em] text-[#0b263f]">
+            {data.overallAverage?.toFixed(2) ?? "—"}
+          </p>
+          <p className="mt-2 text-[11px] font-semibold text-[#526664]">
+            {data.overallAverage === null ? "Awaiting scored evaluations" : "Weighted score on a four-point scale"}
+          </p>
+        </article>
+      </section>
+
+      <div className="mt-4 overflow-hidden border-y border-[#d9e1e8] bg-white py-3">
+        <div className="admin-marquee flex w-max items-center gap-8 whitespace-nowrap text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#607370]">
+          {[...marqueeItems, ...marqueeItems].map((item, index) => (
+            <span key={`${item}-${index}`} className="flex items-center gap-8">
+              {item}<span className="h-1.5 w-1.5 rounded-full bg-[#d2ad45]" />
+            </span>
+          ))}
+        </div>
       </div>
-      <div className="min-w-0">
-        <p className="text-[11px] font-bold text-white/90">{label}</p>
-        <p className="mt-1 text-[10px] text-white/55">{value}</p>
-      </div>
+
+      <section className="admin-workflow-section mt-12 grid gap-8 lg:grid-cols-12 lg:gap-12">
+        <div className="admin-pinned-title lg:col-span-4 lg:self-start">
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#b27135]">Operational flow</p>
+          <h2 className="admin-display mt-4 max-w-md text-[clamp(2.35rem,4vw,4.5rem)] font-bold leading-[0.92] tracking-[-0.065em] text-[#0b263f]">
+            Direct attention where the cycle needs it.
+          </h2>
+          <p className="mt-5 max-w-sm text-[13px] leading-6 text-[#607370]">
+            These routes use the current Supabase records, so the next step always reflects the current state of the evaluation period.
+          </p>
+        </div>
+        <div className="space-y-4 lg:col-span-8">
+          {workflowCards.map(({ title, detail, action, href, icon: Icon, color }, index) => (
+            <button
+              key={title}
+              onClick={() => onNavigate(href)}
+              className="admin-stack-card group grid w-full grid-cols-[auto_1fr_auto] items-center gap-4 overflow-hidden border border-[#d9e1e8] bg-white p-5 text-left transition duration-700 hover:-translate-y-1 hover:border-[#8cacbf] hover:shadow-[0_18px_45px_rgba(15,59,92,0.12)] sm:p-6"
+            >
+              <span className={`flex h-12 w-12 items-center justify-center ${color}`}><Icon size={20} /></span>
+              <span>
+                <span className="admin-display block text-[24px] font-bold tracking-[-0.04em] text-[#0b263f]">{title}</span>
+                <span className="mt-1 block text-[11px] font-semibold text-[#607370]">{detail}</span>
+              </span>
+              <span className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#1d6980]">
+                {action}<ArrowUpRight size={15} className="transition duration-700 group-hover:translate-x-1 group-hover:-translate-y-1" />
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-16 border-t border-[#d9e1e8] pt-8">
+        <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#1d6980]">Department pulse</p>
+            <h2 className="admin-display mt-3 text-[clamp(2rem,3.3vw,3.5rem)] font-bold leading-none tracking-[-0.06em] text-[#0b263f]">Live progress by department</h2>
+          </div>
+          <button onClick={() => onNavigate("/admin/evaluation-forms")} className="text-[11px] font-extrabold text-[#1d6980] hover:text-[#0b263f]">
+            Review every assignment <ArrowUpRight size={14} className="ml-1 inline" />
+          </button>
+        </div>
+        {data.activePeriod && data.departments.length > 0 ? (
+          <div className="mt-8 grid grid-flow-dense gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {data.departments.map((department, index) => (
+              <article key={department.name} className="group overflow-hidden border border-[#d9e1e8] bg-white p-6 transition duration-700 hover:-translate-y-1 hover:shadow-[0_18px_45px_rgba(15,59,92,0.1)]">
+                <div className="flex items-start justify-between gap-4">
+                  <h3 className="admin-display text-[24px] font-bold leading-none tracking-[-0.045em] text-[#0b263f]">{department.name}</h3>
+                  <span className="admin-display text-[32px] font-bold leading-none tracking-[-0.06em] text-[#0b263f]">{department.completionRate}%</span>
+                </div>
+                <p className="mt-5 text-[11px] font-semibold text-[#607370]">{department.submittedEvaluations} of {department.expectedEvaluations} evaluations submitted</p>
+                <div className="mt-5 h-2 overflow-hidden bg-[#eef2ed]">
+                  <div className="h-full transition-all duration-700 group-hover:brightness-110" style={{ width: `${department.completionRate}%`, backgroundColor: departmentColors[index % departmentColors.length] }} />
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="mt-8 border border-dashed border-[#d9e1e8] bg-white p-8 text-center text-[12px] font-semibold text-[#70817f]">
+            {data.activePeriod ? "Create student-to-faculty assignments to begin tracking progress." : "Create an active evaluation period before assigning evaluations."}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
@@ -3230,6 +3301,7 @@ export default function Home() {
         action={action}
         onNavigate={navigate}
         onSettings={() => setSettingsOpen(true)}
+        hidePageHeader={activeRole === "admin" && currentKey === "dashboard"}
       >
         {content}
       </Shell>
