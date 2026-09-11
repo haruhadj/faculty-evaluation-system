@@ -1,0 +1,11 @@
+{
+    "schema_version": 2,
+    "commit": "19403b65d8acc0a7c2aaa839207b4c8bbb0c67a2",
+    "indexed_at": "2026-09-11T01:12:44Z",
+    "project": "faculty-evaluation-system",
+    "nodes": 1280,
+    "edges": 3664,
+    "original_size": 5046272,
+    "compressed_size": 847010,
+    "compression_level": 9
+}
