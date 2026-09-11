@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&family=Outfit:wght@400;500;600;700;800&family=Public+Sans:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&family=Public+Sans:wght@400;500;600;700;800&display=swap');
 @import url('https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@400,500,600,700,800&display=swap');
 @import "tailwindcss";
 @import "tw-animate-css";
@@ -104,7 +104,6 @@
   .flex { min-height: 0; min-width: 0; }
   .font-display { font-family: 'Libre Baskerville', Georgia, serif; }
   .login-display { font-family: 'Cabinet Grotesk', 'Arial Narrow', sans-serif; }
-  .admin-display { font-family: 'Outfit', ui-sans-serif, system-ui, sans-serif; }
   @media (min-width: 640px) { .container { padding-left: 1.5rem; padding-right: 1.5rem; } }
   @media (min-width: 1024px) { .container { padding-left: 2rem; padding-right: 2rem; max-width: 1280px; } }
 }
@@ -112,14 +111,6 @@
 @media (prefers-reduced-motion: no-preference) {
   button, a, input, textarea, select { transition: color 180ms cubic-bezier(0.23, 1, 0.32, 1), background-color 180ms cubic-bezier(0.23, 1, 0.32, 1), border-color 180ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 180ms cubic-bezier(0.23, 1, 0.32, 1), transform 180ms cubic-bezier(0.23, 1, 0.32, 1); }
   button:active { transform: scale(0.97); }
-}
-
-@keyframes admin-marquee {
-  to { transform: translateX(-50%); }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .admin-marquee { animation: admin-marquee 24s linear infinite; }
 }
 
 /* Dark mode adapts the intentional light-mode surface tokens used by the editorial UI. */
