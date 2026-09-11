@@ -528,6 +528,24 @@ function Topbar({
   const [open, setOpen] = useState(false);
   const { theme, toggleTheme } = useTheme();
   const { profile } = useAuth();
+  const periods = useQuery({
+    queryKey: ["evaluation-periods"],
+    queryFn: () =>
+      api<{
+        data: Array<{
+          id: string;
+          school_year: string;
+          semester: string;
+          is_active: boolean;
+        }>;
+      }>("/evaluation-periods"),
+  });
+  const activePeriod = periods.data?.data.find(period => period.is_active);
+  const activePeriodLabel = activePeriod
+    ? `${activePeriod.semester} ${activePeriod.school_year}`
+    : periods.isLoading
+      ? "Loading active period…"
+      : "No active evaluation period";
   const info = profile
     ? {
         ...roleInfo[role],
@@ -550,7 +568,7 @@ function Topbar({
         <div className="hidden items-center gap-2 text-[10px] font-semibold text-[#9ba6a4] sm:flex">
           <span>OLAC</span>
           <ChevronRight size={13} />
-          <span className="text-[#163b5c]">First semester 2026–2027</span>
+          <span className="text-[#163b5c]">{activePeriodLabel}</span>
         </div>
       </div>
       <div className="flex-1" />
@@ -942,6 +960,609 @@ function DashboardStatus({
         <p className="mt-1 text-[10px] text-white/55">{value}</p>
       </div>
     </div>
+  );
+}
+
+type PersonProfile = { full_name: string } | Array<{ full_name: string }>;
+type AdminRecords = {
+  data: Array<any> | { activePeriod: any | null; assignments: Array<any> };
+};
+
+function profileName(profile: PersonProfile | null | undefined) {
+  if (!profile) return "Unknown person";
+  return Array.isArray(profile)
+    ? (profile[0]?.full_name ?? "Unknown person")
+    : profile.full_name;
+}
+
+function AdminDataPage({
+  type,
+}: {
+  type: "faculty" | "students" | "criteria" | "forms";
+}) {
+  const [search, setSearch] = useState("");
+  const records = useQuery<AdminRecords>({
+    queryKey: ["admin", type],
+    queryFn: () => {
+      if (type === "faculty")
+        return api<AdminRecords>("/faculty");
+      if (type === "students")
+        return api<AdminRecords>("/students");
+      if (type === "criteria")
+        return api<AdminRecords>("/criteria");
+      return api<AdminRecords>("/evaluations/monitor");
+    },
+  });
+
+  if (records.isLoading)
+    return <LoadingPanel label="Loading records from Supabase…" />;
+  if (records.error)
+    return (
+      <div
+        role="alert"
+        className="border border-[#e3bdb7] bg-[#fff0ed] p-6 text-[12px] font-semibold text-[#875143]"
+      >
+        {records.error.message}
+      </div>
+    );
+
+  if (type === "criteria") {
+    const groups = (records.data?.data as Array<any> | undefined) ?? [];
+    const filtered = groups.filter((group: any) =>
+      [group.name, ...group.criteria.map((criterion: any) => criterion.description)]
+        .join(" ")
+        .toLowerCase()
+        .includes(search.toLowerCase())
+    );
+    return (
+      <section className="space-y-4">
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search questionnaire categories or questions…"
+        />
+        {filtered.length === 0 ? (
+          <EmptyPanel label="No questionnaire categories match your search." />
+        ) : (
+          filtered.map((group: any) => {
+            const activeCriteria = group.criteria.filter(
+              (criterion: any) => criterion.is_active
+            );
+            const weight = group.criteria.reduce(
+              (total: number, criterion: any) => total + Number(criterion.weight),
+              0
+            );
+            return (
+              <article
+                key={group.id}
+                className="border border-[#d9e1e8] bg-white p-5 shadow-[0_1px_2px_rgba(15,54,91,0.04)] sm:p-6"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center bg-[#dce8f2] text-[#275b83]">
+                      <BookOpen size={18} />
+                    </div>
+                    <div>
+                      <h2 className="font-display text-[22px] text-[#163b5c]">
+                        {group.name}
+                      </h2>
+                      <p className="mt-1 text-[11px] text-[#70817f]">
+                        {activeCriteria.length} active of {group.criteria.length} question
+                        {group.criteria.length === 1 ? "" : "s"}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="bg-[#eef5f8] px-3 py-1.5 text-[10px] font-extrabold text-[#275b83]">
+                    {weight.toFixed(2)}% total weight
+                  </span>
+                </div>
+                <ul className="mt-5 divide-y divide-[#e7edf2] border-t border-[#e7edf2]">
+                  {group.criteria.map((criterion: any) => (
+                    <li
+                      key={criterion.id}
+                      className="flex items-center justify-between gap-4 py-3 text-[11px] text-[#526664]"
+                    >
+                      <span>{criterion.description}</span>
+                      <span className="shrink-0 font-bold text-[#70817f]">
+                        {Number(criterion.weight).toFixed(2)}% · {criterion.is_active ? "Active" : "Inactive"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            );
+          })
+        )}
+      </section>
+    );
+  }
+
+  if (type === "forms") {
+    const monitor =
+      (records.data?.data as
+        | { activePeriod: any | null; assignments: Array<any> }
+        | undefined) ?? { activePeriod: null, assignments: [] };
+    const filtered = monitor.assignments.filter((assignment: any) =>
+      [
+        profileName(assignment.faculty?.profile),
+        profileName(assignment.student?.profile),
+        assignment.course_code,
+        assignment.faculty?.department,
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(search.toLowerCase())
+    );
+    return (
+      <section className="space-y-4">
+        <div className="border border-[#d9e1e8] bg-white p-4">
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.13em] text-[#9aa6a3]">
+            Active period
+          </p>
+          <p className="mt-1 font-display text-[22px] text-[#163b5c]">
+            {monitor.activePeriod
+              ? `${monitor.activePeriod.semester} · ${monitor.activePeriod.school_year}`
+              : "No active evaluation period"}
+          </p>
+        </div>
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search assignments by faculty, student, or course…"
+        />
+        <RecordTable
+          headers={["Faculty", "Student", "Course", "Status"]}
+          rows={filtered.map((assignment: any) => [
+            profileName(assignment.faculty?.profile),
+            profileName(assignment.student?.profile),
+            assignment.course_code || "No course code",
+            assignment.isSubmitted ? "Submitted" : "Pending",
+          ])}
+          emptyLabel={
+            monitor.activePeriod
+              ? "No active evaluation assignments match your search."
+              : "Create an active period and assignments to monitor submissions."
+          }
+        />
+      </section>
+    );
+  }
+
+  const people = (records.data?.data as Array<any> | undefined) ?? [];
+  const filtered = people.filter((person: any) =>
+    [
+      profileName(person.profile),
+      person.department,
+      person.position,
+      person.employee_number,
+      person.course,
+      person.student_number,
+    ]
+      .join(" ")
+      .toLowerCase()
+      .includes(search.toLowerCase())
+  );
+  const isFaculty = type === "faculty";
+  return (
+    <section className="space-y-4">
+      <SearchInput
+        value={search}
+        onChange={setSearch}
+        placeholder={
+          isFaculty
+            ? "Search faculty by name, department, or employee number…"
+            : "Search students by name, course, or student number…"
+        }
+      />
+      <RecordTable
+        headers={
+          isFaculty
+            ? ["Faculty member", "Department", "Position", "Employee number"]
+            : ["Student", "Course", "Year level", "Student number"]
+        }
+        rows={filtered.map((person: any) =>
+          isFaculty
+            ? [
+                profileName(person.profile),
+                person.department,
+                person.position,
+                person.employee_number,
+              ]
+            : [
+                profileName(person.profile),
+                person.course,
+                `Year ${person.year_level}`,
+                person.student_number,
+              ]
+        )}
+        emptyLabel={`No ${isFaculty ? "faculty" : "student"} records match your search.`}
+      />
+    </section>
+  );
+}
+
+function SearchInput({
+  value,
+  onChange,
+  placeholder,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+}) {
+  return (
+    <div className="relative border border-[#d9e1e8] bg-white p-3 shadow-[0_1px_2px_rgba(15,54,91,0.04)]">
+      <Search
+        className="absolute left-6 top-1/2 -translate-y-1/2 text-[#9ba6a4]"
+        size={16}
+      />
+      <input
+        value={value}
+        onChange={event => onChange(event.target.value)}
+        placeholder={placeholder}
+        className="h-11 w-full bg-[#f1f4f7] pl-10 pr-4 text-[12px] font-semibold text-[#163b5c] outline-none focus:ring-2 focus:ring-[#d2ece9]"
+      />
+    </div>
+  );
+}
+
+function RecordTable({
+  headers,
+  rows,
+  emptyLabel,
+}: {
+  headers: string[];
+  rows: string[][];
+  emptyLabel: string;
+}) {
+  return (
+    <div className="overflow-hidden border border-[#d9e1e8] bg-white shadow-[0_1px_2px_rgba(15,54,91,0.04)]">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[650px] text-left">
+          <thead>
+            <tr className="border-b border-[#e7edf2] bg-[#f8fafc] text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#a2aeab]">
+              {headers.map(header => (
+                <th key={header} className="px-5 py-4">
+                  {header}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, index) => (
+              <tr key={`${row.join("-")}-${index}`} className="border-b border-[#e7edf2] last:border-0">
+                {row.map((cell, cellIndex) => (
+                  <td
+                    key={`${cell}-${cellIndex}`}
+                    className={`px-5 py-4 text-[11px] ${cellIndex === 0 ? "font-extrabold text-[#163b5c]" : "font-semibold text-[#70817f]"}`}
+                  >
+                    {cell}
+                  </td>
+                ))}
+              </tr>
+            ))}
+            {rows.length === 0 && (
+              <tr>
+                <td
+                  colSpan={headers.length}
+                  className="px-5 py-12 text-center text-[12px] font-semibold text-[#9aa6a3]"
+                >
+                  {emptyLabel}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function LoadingPanel({ label }: { label: string }) {
+  return (
+    <div className="border border-[#d9e1e8] bg-white p-8 text-center text-[12px] font-semibold text-[#70817f]">
+      {label}
+    </div>
+  );
+}
+
+function EmptyPanel({ label }: { label: string }) {
+  return (
+    <div className="border border-dashed border-[#d9e1e8] bg-white p-8 text-center text-[12px] font-semibold text-[#70817f]">
+      {label}
+    </div>
+  );
+}
+
+type ReportOverview = {
+  activePeriod: { id: string; school_year: string; semester: string } | null;
+  faculty: Array<{
+    faculty_id: string;
+    faculty_name: string;
+    department: string;
+    position: string;
+    response_count: number | string;
+    overall_score: number | string;
+    interpretation: string;
+  }>;
+  categoryScores: Array<{ name: string; score: number }>;
+  responseCount: number;
+};
+
+function ReportsConnected() {
+  const [department, setDepartment] = useState("All departments");
+  const report = useQuery({
+    queryKey: ["reports", "overview"],
+    queryFn: () => api<{ data: ReportOverview }>("/reports/overview"),
+  });
+  if (report.isLoading)
+    return <LoadingPanel label="Loading report data from Supabase…" />;
+  if (report.error || !report.data)
+    return (
+      <div
+        role="alert"
+        className="border border-[#e3bdb7] bg-[#fff0ed] p-6 text-[12px] font-semibold text-[#875143]"
+      >
+        {report.error?.message ?? "Report data could not be loaded."}
+      </div>
+    );
+
+  const data = report.data.data;
+  const departments = Array.from(
+    new Set(data.faculty.map(faculty => faculty.department))
+  ).sort();
+  const faculty = data.faculty.filter(
+    person => department === "All departments" || person.department === department
+  );
+  const periodLabel = data.activePeriod
+    ? `${data.activePeriod.semester} · ${data.activePeriod.school_year}`
+    : "No active evaluation period";
+
+  return (
+    <>
+      <div className="mb-5 flex flex-wrap items-center gap-3 border border-[#d9e1e8] bg-white p-3">
+        <label className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#9aa6a3]">
+          Department
+        </label>
+        <select
+          value={department}
+          onChange={event => setDepartment(event.target.value)}
+          className="h-10 border border-[#e2e7e2] bg-white px-3 text-[11px] font-bold text-[#607370] outline-none"
+        >
+          <option>All departments</option>
+          {departments.map(item => (
+            <option key={item}>{item}</option>
+          ))}
+        </select>
+        <span className="ml-auto text-[11px] font-semibold text-[#70817f]">
+          {periodLabel}
+        </span>
+      </div>
+      {data.activePeriod === null ? (
+        <EmptyPanel label="Create an active evaluation period before viewing performance reports." />
+      ) : faculty.length === 0 ? (
+        <EmptyPanel label="No scored evaluations are available for this period and department yet." />
+      ) : (
+        <div className="grid gap-5 xl:grid-cols-[1.3fr_0.7fr]">
+          <section className="border border-[#d9e1e8] bg-white p-5 shadow-[0_1px_2px_rgba(15,54,91,0.04)] sm:p-6">
+            <SectionEyebrow color="coral">Ranked overview</SectionEyebrow>
+            <h2 className="font-display text-[23px] text-[#163b5c]">
+              Faculty performance
+            </h2>
+            <p className="mt-1 text-[11px] text-[#94a19e]">
+              {data.responseCount} submitted evaluation{data.responseCount === 1 ? "" : "s"}
+            </p>
+            <div className="mt-8 space-y-5">
+              {faculty.map((person, index) => {
+                const score = Number(person.overall_score);
+                return (
+                  <div key={person.faculty_id} className="flex items-center gap-3">
+                    <span className="w-5 text-center font-display text-[18px] text-[#adb8b5]">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <Avatar name={person.faculty_name} tone="teal" size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <div className="mb-1.5 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate text-[11px] font-extrabold text-[#163b5c]">
+                            {person.faculty_name}
+                          </p>
+                          <p className="text-[10px] text-[#70817f]">{person.department}</p>
+                        </div>
+                        <span className="font-display text-[18px] text-[#163b5c]">
+                          {score.toFixed(2)}
+                        </span>
+                      </div>
+                      <div className="h-2 overflow-hidden bg-[#edf1ed]">
+                        <div className="h-full bg-[#4f82a8]" style={{ width: `${(score / 4) * 100}%` }} />
+                      </div>
+                      <p className="mt-1 text-[10px] text-[#70817f]">
+                        {person.response_count} response{Number(person.response_count) === 1 ? "" : "s"} · {person.interpretation}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+          <section className="border border-[#d9e1e8] bg-[#edf2f6] p-5 shadow-[0_1px_2px_rgba(15,54,91,0.04)] sm:p-6">
+            <SectionEyebrow color="teal">Score breakdown</SectionEyebrow>
+            <h2 className="font-display text-[23px] text-[#163b5c]">
+              Category averages
+            </h2>
+            <div className="mt-8 space-y-6">
+              {data.categoryScores.map(category => (
+                <div key={category.name}>
+                  <div className="mb-2 flex items-end justify-between">
+                    <span className="text-[11px] font-extrabold text-[#5d716e]">
+                      {category.name}
+                    </span>
+                    <span className="font-display text-[25px] text-[#163b5c]">
+                      {category.score.toFixed(2)}
+                    </span>
+                  </div>
+                  <div className="h-3 overflow-hidden bg-white">
+                    <div className="h-full bg-[#d2ad45]" style={{ width: `${(category.score / 4) * 100}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
+    </>
+  );
+}
+
+type FacultyOverview = {
+  activePeriod: { id: string; school_year: string; semester: string } | null;
+  responseCount: number;
+  overallScore: number | null;
+  interpretation: string | null;
+  categoryScores: Array<{ name: string; score: number }>;
+  history: Array<{
+    period_id: string;
+    response_count: number | string;
+    overall_score: number | string;
+    interpretation: string;
+    period: { school_year: string; semester: string } | null;
+  }>;
+};
+
+function FacultyDashboardConnected() {
+  const [tab, setTab] = useState<"summary" | "history">("summary");
+  const overview = useQuery({
+    queryKey: ["dashboard", "faculty-overview"],
+    queryFn: () => api<{ data: FacultyOverview }>("/dashboard/faculty-overview"),
+  });
+  if (overview.isLoading)
+    return <LoadingPanel label="Loading your evaluation results from Supabase…" />;
+  if (overview.error || !overview.data)
+    return (
+      <div
+        role="alert"
+        className="border border-[#e3bdb7] bg-[#fff0ed] p-6 text-[12px] font-semibold text-[#875143]"
+      >
+        {overview.error?.message ?? "Faculty dashboard data could not be loaded."}
+      </div>
+    );
+
+  const data = overview.data.data;
+  const periodLabel = data.activePeriod
+    ? `${data.activePeriod.semester} · ${data.activePeriod.school_year}`
+    : "No active evaluation period";
+  const score = data.overallScore;
+
+  return (
+    <>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <StatCard
+          label="Overall performance"
+          value={score?.toFixed(2) ?? "—"}
+          note={data.interpretation ?? "No scored evaluations yet"}
+          icon={Star}
+          tone="bg-[#f2e6bd]"
+        />
+        <StatCard
+          label="Responses received"
+          value={String(data.responseCount)}
+          note={periodLabel}
+          icon={ClipboardCheck}
+          tone="bg-[#dce8f2]"
+        />
+        <StatCard
+          label="Categories scored"
+          value={String(data.categoryScores.length)}
+          note={
+            data.categoryScores.length
+              ? "Current-period category averages"
+              : "No category averages yet"
+          }
+          icon={BookOpen}
+          tone="bg-[#ead9d0]"
+        />
+      </div>
+      <div className="mt-6 flex w-fit gap-1 bg-[#f1f4ef] p-1">
+        <button
+          onClick={() => setTab("summary")}
+          className={`px-4 py-2 text-[11px] font-extrabold ${tab === "summary" ? "bg-white text-[#163b5c] shadow-sm" : "text-[#879794]"}`}
+        >
+          Score summary
+        </button>
+        <button
+          onClick={() => setTab("history")}
+          className={`px-4 py-2 text-[11px] font-extrabold ${tab === "history" ? "bg-white text-[#163b5c] shadow-sm" : "text-[#879794]"}`}
+        >
+          History
+        </button>
+      </div>
+      {tab === "summary" ? (
+        <section className="mt-4 border border-[#d9e1e8] bg-white p-6 shadow-[0_1px_2px_rgba(15,54,91,0.04)] sm:p-8">
+          <SectionEyebrow color="teal">Your feedback profile</SectionEyebrow>
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+            <div>
+              <h2 className="font-display text-[27px] text-[#163b5c]">
+                Current-period category averages
+              </h2>
+              <p className="mt-1 text-[11px] leading-relaxed text-[#94a19e]">
+                {periodLabel}. Results only appear after student evaluations are submitted.
+              </p>
+            </div>
+            <div className="bg-[#e3edf4] px-4 py-3 text-center">
+              <p className="font-display text-[30px] leading-none text-[#275b83]">
+                {score?.toFixed(2) ?? "—"}
+              </p>
+              <p className="mt-1 text-[9px] font-extrabold uppercase tracking-wider text-[#61938a]">
+                {data.interpretation ?? "Awaiting responses"}
+              </p>
+            </div>
+          </div>
+          {data.categoryScores.length === 0 ? (
+            <EmptyPanel label="No scored responses have been recorded for the active period." />
+          ) : (
+            <div className="mt-9 space-y-7">
+              {data.categoryScores.map((category, index) => (
+                <div key={category.name}>
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-[12px] font-extrabold text-[#526664]">
+                      {category.name}
+                    </span>
+                    <span className="font-display text-[22px] text-[#163b5c]">
+                      {category.score.toFixed(2)}
+                    </span>
+                  </div>
+                  <div className="h-3 overflow-hidden bg-[#edf1ed]">
+                    <div
+                      className={index % 2 ? "h-full bg-[#4f82a8]" : "h-full bg-[#d2ad45]"}
+                      style={{ width: `${(category.score / 4) * 100}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      ) : (
+        <section className="mt-4 border border-[#d9e1e8] bg-white p-6 shadow-[0_1px_2px_rgba(15,54,91,0.04)]">
+          <SectionEyebrow color="teal">Available periods</SectionEyebrow>
+          <h2 className="font-display text-[25px] text-[#163b5c]">
+            Evaluation history
+          </h2>
+          <RecordTable
+            headers={["Period", "Responses", "Overall score", "Interpretation"]}
+            rows={data.history.map(item => [
+              item.period
+                ? `${item.period.semester} · ${item.period.school_year}`
+                : "Archived period",
+              String(item.response_count),
+              Number(item.overall_score).toFixed(2),
+              item.interpretation,
+            ])}
+            emptyLabel="No scored evaluation periods are available yet."
+          />
+        </section>
+      )}
+    </>
   );
 }
 
@@ -2492,36 +3113,17 @@ export default function Home() {
     ) : activeRole === "student" ? (
       <StudentDashboardConnected onNavigate={navigate} />
     ) : activeRole === "faculty" ? (
-      <FacultyDashboard />
+      <FacultyDashboardConnected />
     ) : currentKey === "dashboard" ? (
       <AdminDashboard onNavigate={navigate} />
     ) : currentKey === "reports" ? (
-      <ReportsPage />
+      <ReportsConnected />
     ) : (
-      <AdminListPage
+      <AdminDataPage
         type={currentKey as "faculty" | "students" | "criteria" | "forms"}
-        onNavigate={navigate}
       />
     );
-  const action =
-    activeRole === "admin" &&
-    ["faculty", "students", "criteria", "forms"].includes(currentKey) ? (
-      <Button
-        onClick={() =>
-          toast("Use the action controls in the page to open the demo form.")
-        }
-        className="hidden rounded-[8px] bg-[#d2ad45] px-4 py-3 text-[11px] font-extrabold text-white hover:bg-[#b18d2e] sm:flex"
-      >
-        <Plus size={15} /> Add new
-      </Button>
-    ) : activeRole === "admin" && currentKey === "reports" ? (
-      <Button
-        onClick={() => toast("Report export is ready for backend wiring.")}
-        className="hidden rounded-[8px] bg-[#163b5c] px-4 py-3 text-[11px] font-extrabold text-white hover:bg-[#234e73] sm:flex"
-      >
-        <Download size={15} /> Export report
-      </Button>
-    ) : undefined;
+  const action = undefined;
   return (
     <>
       <Shell

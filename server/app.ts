@@ -151,6 +151,8 @@ api.patch(
   updateCriterion
 );
 
+api.get("/evaluation-periods", listEvaluationPeriods);
+
 api.get("/evaluations/pending", requireRole("student"), listPendingEvaluations);
 api.post(
   "/evaluations",
@@ -159,6 +161,11 @@ api.post(
   submitEvaluation
 );
 api.get("/evaluations/mine", requireRole("student"), listMyEvaluations);
+api.get(
+  "/evaluations/monitor",
+  requireRole("admin"),
+  evaluationMonitor
+);
 api.get(
   "/evaluations/faculty/:facultyId/summary",
   requireRole("faculty", "admin"),
@@ -176,11 +183,17 @@ api.get(
   requireRole("admin"),
   exportFacultyPerformance
 );
+api.get("/reports/overview", requireRole("admin"), reportOverview);
 api.get("/dashboard/admin-stats", requireRole("admin"), adminStats);
 api.get(
   "/dashboard/admin-overview",
   requireRole("admin"),
   adminDashboardOverview
+);
+api.get(
+  "/dashboard/faculty-overview",
+  requireRole("faculty"),
+  facultyDashboardOverview
 );
 
 api.onError((error, c) => {
@@ -419,6 +432,17 @@ async function listCategories(c: any) {
   });
 }
 
+async function listEvaluationPeriods(c: any) {
+  const data = unwrap(
+    await c
+      .get("supabase")
+      .from("evaluation_periods")
+      .select("id, school_year, semester, is_active")
+      .order("is_active", { ascending: false })
+  );
+  return c.json({ data });
+}
+
 async function createCategory(c: any) {
   const input = c.req.valid("json");
   const data = unwrap(
@@ -541,6 +565,49 @@ async function listMyEvaluations(c: any) {
   return c.json({ data });
 }
 
+async function evaluationMonitor(c: any) {
+  const supabase = c.get("supabase");
+  const activePeriod = unwrap(
+    await supabase
+      .from("evaluation_periods")
+      .select("id, school_year, semester")
+      .eq("is_active", true)
+      .maybeSingle()
+  ) as { id: string; school_year: string; semester: string } | null;
+  if (!activePeriod) return c.json({ data: { activePeriod: null, assignments: [] } });
+
+  const [assignmentsResult, formsResult] = await Promise.all([
+    supabase
+      .from("faculty_assignments")
+      .select(
+        "faculty_id, student_id, course_code, faculty:faculty!inner(department, position, profile:profiles!inner(full_name)), student:students!inner(student_number, course, year_level, profile:profiles!inner(full_name))"
+      )
+      .eq("period_id", activePeriod.id),
+    supabase
+      .from("evaluation_forms")
+      .select("faculty_id, student_id")
+      .eq("period_id", activePeriod.id),
+  ]);
+  if (assignmentsResult.error || formsResult.error) {
+    throw new HTTPException(400, {
+      message:
+        assignmentsResult.error?.message ??
+        formsResult.error?.message ??
+        "Could not load evaluation assignments",
+    });
+  }
+  const completedAssignments = new Set(
+    formsResult.data.map((row: any) => `${row.faculty_id}:${row.student_id}`)
+  );
+  const assignments = assignmentsResult.data.map((assignment: any) => ({
+    ...assignment,
+    isSubmitted: completedAssignments.has(
+      `${assignment.faculty_id}:${assignment.student_id}`
+    ),
+  }));
+  return c.json({ data: { activePeriod, assignments } });
+}
+
 async function facultySummary(c: any) {
   const facultyId = c.req.param("facultyId");
   const profile = c.get("profile");
@@ -599,6 +666,78 @@ async function exportFacultyPerformance(c: any) {
     "attachment; filename=faculty-performance.csv"
   );
   return c.body(csv);
+}
+
+async function reportOverview(c: any) {
+  const supabase = c.get("supabase");
+  const activePeriod = unwrap(
+    await supabase
+      .from("evaluation_periods")
+      .select("id, school_year, semester")
+      .eq("is_active", true)
+      .maybeSingle()
+  ) as { id: string; school_year: string; semester: string } | null;
+  if (!activePeriod) {
+    return c.json({
+      data: { activePeriod: null, faculty: [], categoryScores: [], responseCount: 0 },
+    });
+  }
+
+  const [facultyResult, scoreResult] = await Promise.all([
+    supabase
+      .from("faculty_performance_summary")
+      .select("faculty_id, faculty_name, department, position, response_count, overall_score, interpretation")
+      .eq("period_id", activePeriod.id)
+      .order("overall_score", { ascending: false }),
+    supabase
+      .from("evaluation_scores")
+      .select(
+        "rating, criteria:criteria!inner(weight, category:criteria_categories!inner(name)), form:evaluation_forms!inner(period_id)"
+      )
+      .eq("form.period_id", activePeriod.id),
+  ]);
+  if (facultyResult.error || scoreResult.error) {
+    throw new HTTPException(400, {
+      message:
+        facultyResult.error?.message ??
+        scoreResult.error?.message ??
+        "Could not load report data",
+    });
+  }
+
+  const categoryTotals = new Map<string, { weightedRatings: number; weights: number }>();
+  for (const row of scoreResult.data as any[]) {
+    const criterion = Array.isArray(row.criteria) ? row.criteria[0] : row.criteria;
+    const category = Array.isArray(criterion?.category)
+      ? criterion.category[0]
+      : criterion?.category;
+    if (!criterion || !category) continue;
+    const current = categoryTotals.get(category.name) ?? {
+      weightedRatings: 0,
+      weights: 0,
+    };
+    current.weightedRatings += Number(row.rating) * Number(criterion.weight);
+    current.weights += Number(criterion.weight);
+    categoryTotals.set(category.name, current);
+  }
+  const categoryScores = Array.from(categoryTotals.entries())
+    .map(([name, totals]) => ({
+      name,
+      score: Number((totals.weightedRatings / totals.weights).toFixed(2)),
+    }))
+    .sort((left, right) => left.name.localeCompare(right.name));
+  const faculty = facultyResult.data as Array<{ response_count: number | string }>;
+  return c.json({
+    data: {
+      activePeriod,
+      faculty: facultyResult.data,
+      categoryScores,
+      responseCount: faculty.reduce(
+        (total, row) => total + Number(row.response_count),
+        0
+      ),
+    },
+  });
 }
 
 async function adminStats(c: any) {
@@ -774,6 +913,130 @@ async function adminDashboardOverview(c: any) {
             : 0,
         }))
         .sort((left, right) => left.name.localeCompare(right.name)),
+    },
+  });
+}
+
+async function facultyDashboardOverview(c: any) {
+  const facultyId = c.get("user").id;
+  const admin = adminClientOrThrow();
+  const [activePeriodResult, historyResult] = await Promise.all([
+    admin
+      .from("evaluation_periods")
+      .select("id, school_year, semester")
+      .eq("is_active", true)
+      .maybeSingle(),
+    admin
+      .from("faculty_performance_summary")
+      .select("period_id, response_count, overall_score, interpretation")
+      .eq("faculty_id", facultyId),
+  ]);
+  if (activePeriodResult.error || historyResult.error) {
+    throw new HTTPException(400, {
+      message:
+        activePeriodResult.error?.message ??
+        historyResult.error?.message ??
+        "Could not load faculty dashboard data",
+    });
+  }
+
+  const activePeriod = activePeriodResult.data;
+  if (!activePeriod) {
+    return c.json({
+      data: {
+        activePeriod: null,
+        responseCount: 0,
+        overallScore: null,
+        interpretation: null,
+        categoryScores: [],
+        history: [],
+      },
+    });
+  }
+
+  const [activePerformanceResult, scoreResult, periodsResult] =
+    await Promise.all([
+      admin
+        .from("faculty_performance_summary")
+        .select("response_count, overall_score, interpretation")
+        .eq("faculty_id", facultyId)
+        .eq("period_id", activePeriod.id)
+        .maybeSingle(),
+      admin
+        .from("evaluation_scores")
+        .select(
+          "rating, criteria:criteria!inner(weight, category:criteria_categories!inner(name)), form:evaluation_forms!inner(faculty_id, period_id)"
+        )
+        .eq("form.faculty_id", facultyId)
+        .eq("form.period_id", activePeriod.id),
+      admin
+        .from("evaluation_periods")
+        .select("id, school_year, semester"),
+    ]);
+  if (
+    activePerformanceResult.error ||
+    scoreResult.error ||
+    periodsResult.error
+  ) {
+    throw new HTTPException(400, {
+      message:
+        activePerformanceResult.error?.message ??
+        scoreResult.error?.message ??
+        periodsResult.error?.message ??
+        "Could not load faculty results",
+    });
+  }
+
+  const categoryTotals = new Map<string, { weightedRatings: number; weights: number }>();
+  for (const row of scoreResult.data as any[]) {
+    const criterion = Array.isArray(row.criteria) ? row.criteria[0] : row.criteria;
+    const category = Array.isArray(criterion?.category)
+      ? criterion.category[0]
+      : criterion?.category;
+    if (!criterion || !category) continue;
+    const current = categoryTotals.get(category.name) ?? {
+      weightedRatings: 0,
+      weights: 0,
+    };
+    current.weightedRatings += Number(row.rating) * Number(criterion.weight);
+    current.weights += Number(criterion.weight);
+    categoryTotals.set(category.name, current);
+  }
+  const periods = new Map(
+    periodsResult.data.map(period => [period.id, period])
+  );
+  const history = (historyResult.data as Array<{
+    period_id: string;
+    response_count: number | string;
+    overall_score: number | string;
+    interpretation: string;
+  }>)
+    .map(summary => ({
+      ...summary,
+      period: periods.get(summary.period_id) ?? null,
+    }))
+    .sort((left, right) =>
+      `${right.period?.school_year ?? ""} ${right.period?.semester ?? ""}`.localeCompare(
+        `${left.period?.school_year ?? ""} ${left.period?.semester ?? ""}`
+      )
+    );
+
+  return c.json({
+    data: {
+      activePeriod,
+      responseCount: Number(activePerformanceResult.data?.response_count ?? 0),
+      overallScore:
+        activePerformanceResult.data?.overall_score === undefined
+          ? null
+          : Number(activePerformanceResult.data.overall_score),
+      interpretation: activePerformanceResult.data?.interpretation ?? null,
+      categoryScores: Array.from(categoryTotals.entries())
+        .map(([name, totals]) => ({
+          name,
+          score: Number((totals.weightedRatings / totals.weights).toFixed(2)),
+        }))
+        .sort((left, right) => left.name.localeCompare(right.name)),
+      history,
     },
   });
 }
