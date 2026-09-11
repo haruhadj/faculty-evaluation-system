@@ -177,6 +177,11 @@ api.get(
   exportFacultyPerformance
 );
 api.get("/dashboard/admin-stats", requireRole("admin"), adminStats);
+api.get(
+  "/dashboard/admin-overview",
+  requireRole("admin"),
+  adminDashboardOverview
+);
 
 api.onError((error, c) => {
   if (error instanceof HTTPException)
@@ -617,6 +622,158 @@ async function adminStats(c: any) {
       faculty: faculty.count ?? 0,
       students: students.count ?? 0,
       evaluations: evaluations.count ?? 0,
+    },
+  });
+}
+
+async function adminDashboardOverview(c: any) {
+  const supabase = c.get("supabase");
+  const [faculty, students, activePeriodResult] = await Promise.all([
+    supabase.from("faculty").select("id", { count: "exact", head: true }),
+    supabase.from("students").select("id", { count: "exact", head: true }),
+    supabase
+      .from("evaluation_periods")
+      .select("id, school_year, semester")
+      .eq("is_active", true)
+      .maybeSingle(),
+  ]);
+  if (faculty.error || students.error || activePeriodResult.error) {
+    throw new HTTPException(400, {
+      message:
+        faculty.error?.message ??
+        students.error?.message ??
+        activePeriodResult.error?.message ??
+        "Could not load dashboard data",
+    });
+  }
+
+  const activePeriod = activePeriodResult.data;
+  if (!activePeriod) {
+    return c.json({
+      data: {
+        facultyCount: faculty.count ?? 0,
+        studentCount: students.count ?? 0,
+        activePeriod: null,
+        expectedEvaluations: 0,
+        submittedEvaluations: 0,
+        completionRate: 0,
+        overallAverage: null,
+        departments: [],
+      },
+    });
+  }
+
+  const [assignmentsResult, formsResult, performanceResult] =
+    await Promise.all([
+      supabase
+        .from("faculty_assignments")
+        .select("faculty_id, student_id, faculty:faculty!inner(department)")
+        .eq("period_id", activePeriod.id),
+      supabase
+        .from("evaluation_forms")
+        .select("faculty_id, student_id")
+        .eq("period_id", activePeriod.id),
+      supabase
+        .from("faculty_performance_summary")
+        .select("overall_score, response_count")
+        .eq("period_id", activePeriod.id),
+    ]);
+  if (assignmentsResult.error || formsResult.error || performanceResult.error) {
+    throw new HTTPException(400, {
+      message:
+        assignmentsResult.error?.message ??
+        formsResult.error?.message ??
+        performanceResult.error?.message ??
+        "Could not load evaluation progress",
+    });
+  }
+
+  const assignments = assignmentsResult.data as Array<{
+    faculty_id: string;
+    student_id: string;
+    faculty: { department: string } | Array<{ department: string }>;
+  }>;
+  const submittedForms = formsResult.data as Array<{
+    faculty_id: string;
+    student_id: string;
+  }>;
+  const performanceRows = performanceResult.data as Array<{
+    overall_score: number | string;
+    response_count: number | string;
+  }>;
+
+  const completedAssignments = new Set(
+    submittedForms.map(row => `${row.faculty_id}:${row.student_id}`)
+  );
+  const departments = new Map<
+    string,
+    { expectedEvaluations: number; submittedEvaluations: number }
+  >();
+  for (const assignment of assignments) {
+    const facultyRecord = Array.isArray(assignment.faculty)
+      ? assignment.faculty[0]
+      : assignment.faculty;
+    const department = facultyRecord?.department ?? "Unassigned department";
+    const current = departments.get(department) ?? {
+      expectedEvaluations: 0,
+      submittedEvaluations: 0,
+    };
+    current.expectedEvaluations += 1;
+    if (
+      completedAssignments.has(
+        `${assignment.faculty_id}:${assignment.student_id}`
+      )
+    ) {
+      current.submittedEvaluations += 1;
+    }
+    departments.set(department, current);
+  }
+
+  const expectedEvaluations = assignments.length;
+  const submittedEvaluations = Array.from(departments.values()).reduce(
+    (total, department) => total + department.submittedEvaluations,
+    0
+  );
+  const scoredResponses = performanceRows.reduce(
+    (total, row) => total + Number(row.response_count),
+    0
+  );
+  const overallAverage = scoredResponses
+    ? Number(
+        (
+          performanceRows.reduce(
+            (total, row) =>
+              total + Number(row.overall_score) * Number(row.response_count),
+            0
+          ) / scoredResponses
+        ).toFixed(2)
+      )
+    : null;
+
+  return c.json({
+    data: {
+      facultyCount: faculty.count ?? 0,
+      studentCount: students.count ?? 0,
+      activePeriod,
+      expectedEvaluations,
+      submittedEvaluations,
+      completionRate: expectedEvaluations
+        ? Math.round((submittedEvaluations / expectedEvaluations) * 100)
+        : 0,
+      overallAverage,
+      departments: Array.from(departments.entries())
+        .map(([name, department]) => ({
+          name,
+          ...department,
+          completionRate: department.expectedEvaluations
+            ? Math.round(
+                (department.submittedEvaluations /
+                  department.expectedEvaluations) *
+                  100
+              )
+            : 0,
+        }))
+        .sort((left, right) => left.name.localeCompare(right.name)),
     },
   });
 }

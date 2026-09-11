@@ -39,8 +39,10 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { api } from "@/lib/api";
 import { useTheme } from "../contexts/ThemeContext";
 
 type Role = "admin" | "student" | "faculty";
@@ -141,30 +143,6 @@ const pendingFaculty = [
     ...faculty[2],
     course: "CS 302 · Software Engineering",
     due: "Due in 9 days",
-  },
-];
-
-const recentActivity = [
-  {
-    icon: ClipboardCheck,
-    title: "Evaluation submitted",
-    detail: "Dr. Maria Santos · CS 204",
-    time: "8 min ago",
-    tint: "teal",
-  },
-  {
-    icon: Users,
-    title: "Faculty record updated",
-    detail: "Adrian Andrew Balita",
-    time: "42 min ago",
-    tint: "coral",
-  },
-  {
-    icon: FileText,
-    title: "Performance report generated",
-    detail: "First semester · 2026–2027",
-    time: "Yesterday",
-    tint: "saffron",
   },
 ];
 
@@ -743,96 +721,107 @@ function Shell({
   );
 }
 
-// Metric cards and analytics workspace: high-density summary signals followed by completion activity.
+type AdminDashboardData = {
+  facultyCount: number;
+  studentCount: number;
+  activePeriod: { id: string; school_year: string; semester: string } | null;
+  expectedEvaluations: number;
+  submittedEvaluations: number;
+  completionRate: number;
+  overallAverage: number | null;
+  departments: Array<{
+    name: string;
+    expectedEvaluations: number;
+    submittedEvaluations: number;
+    completionRate: number;
+  }>;
+};
+
 function AdminDashboard({
   onNavigate,
 }: {
   onNavigate: (href: string) => void;
 }) {
-  const [period, setPeriod] = useState("First semester 2026–2027");
-  const [compare, setCompare] = useState(false);
-  const [hovered, setHovered] = useState<string | null>(null);
-  const bars = compare
-    ? [
-        {
-          label: "BS Computer Science",
-          value: "94%",
-          previous: "89%",
-          width: "94%",
-          color: "bg-[#d2ad45]",
-        },
-        {
-          label: "BS Business Administration",
-          value: "87%",
-          previous: "82%",
-          width: "87%",
-          color: "bg-[#4f82a8]",
-        },
-        {
-          label: "College of Arts and Sciences",
-          value: "76%",
-          previous: "71%",
-          width: "76%",
-          color: "bg-[#e7cf83]",
-        },
-      ]
-    : [
-        {
-          label: "BS Computer Science",
-          value: "94%",
-          previous: "—",
-          width: "94%",
-          color: "bg-[#d2ad45]",
-        },
-        {
-          label: "BS Business Administration",
-          value: "87%",
-          previous: "—",
-          width: "87%",
-          color: "bg-[#4f82a8]",
-        },
-        {
-          label: "College of Arts and Sciences",
-          value: "76%",
-          previous: "—",
-          width: "76%",
-          color: "bg-[#e7cf83]",
-        },
-      ];
+  const overview = useQuery({
+    queryKey: ["dashboard", "admin-overview"],
+    queryFn: () => api<{ data: AdminDashboardData }>("/dashboard/admin-overview"),
+  });
+
+  if (overview.isLoading) {
+    return (
+      <div className="border border-[#d9e1e8] bg-white p-8 text-center text-[12px] font-semibold text-[#70817f]">
+        Loading live dashboard data…
+      </div>
+    );
+  }
+  if (overview.error || !overview.data) {
+    return (
+      <div
+        role="alert"
+        className="border border-[#e3bdb7] bg-[#fff0ed] p-6 text-[12px] font-semibold text-[#875143]"
+      >
+        {overview.error?.message ?? "Dashboard data could not be loaded."}
+      </div>
+    );
+  }
+
+  const data = overview.data.data;
+  const activePeriodLabel = data.activePeriod
+    ? `${data.activePeriod.semester} · ${data.activePeriod.school_year}`
+    : "No active evaluation period";
+  const departmentColors = [
+    "bg-[#d2ad45]",
+    "bg-[#4f82a8]",
+    "bg-[#2c9992]",
+    "bg-[#c8685b]",
+  ];
+
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Faculty members"
-          value="24"
-          note="Across 4 departments"
+          value={String(data.facultyCount)}
+          note={
+            data.facultyCount
+              ? "Current faculty records"
+              : "No faculty records yet"
+          }
           icon={GraduationCap}
           tone="bg-[#f2e6bd]"
-          trend="8%"
         />
         <StatCard
           label="Active students"
-          value="1,284"
-          note="+ 46 new this semester"
+          value={String(data.studentCount)}
+          note={
+            data.studentCount
+              ? "Current student records"
+              : "No student records yet"
+          }
           icon={Users}
           tone="bg-[#dce8f2]"
-          trend="4%"
         />
         <StatCard
           label="Submitted evaluations"
-          value="1,096"
-          note="85.4% completion rate"
+          value={`${data.submittedEvaluations}/${data.expectedEvaluations}`}
+          note={
+            data.expectedEvaluations
+              ? `${data.completionRate}% of assigned evaluations`
+              : "No evaluation assignments yet"
+          }
           icon={ClipboardCheck}
           tone="bg-[#ead9d0]"
-          trend="12%"
         />
         <StatCard
           label="Overall average"
-          value="3.58"
-          note="Strongly Agree · 4-point scale"
+          value={data.overallAverage?.toFixed(2) ?? "—"}
+          note={
+            data.overallAverage === null
+              ? "No scored evaluations yet"
+              : "Weighted 4-point average"
+          }
           icon={Star}
           tone="bg-[#e3e0ef]"
-          trend="0.14"
         />
       </div>
       <div className="mt-5 grid gap-5 xl:grid-cols-[1.55fr_1fr]">
@@ -844,130 +833,81 @@ function AdminDashboard({
                 Evaluation progress
               </h2>
               <p className="mt-1 text-[11px] text-[#94a19e]">
-                Submission activity across the active semester
+                {activePeriodLabel}
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              <select
-                value={period}
-                onChange={event => setPeriod(event.target.value)}
-                className="h-9 border border-[#d9e1e8] bg-white px-2 text-[10px] font-bold text-[#526664] outline-none"
-              >
-                <option>First semester 2026–2027</option>
-                <option>Second semester 2025–2026</option>
-              </select>
-              <button
-                onClick={() => setCompare(!compare)}
-                className={`h-9 border px-3 text-[10px] font-extrabold ${compare ? "border-[#163b5c] bg-[#163b5c] text-white" : "border-[#d9e1e8] bg-white text-[#526664]"}`}
-              >
-                {compare ? "Comparing" : "Compare"}
-              </button>
-            </div>
+            <span className="border border-[#d9e1e8] px-3 py-2 text-[10px] font-bold text-[#526664]">
+              Live data
+            </span>
           </div>
-          <div className="mt-8 flex flex-col items-center gap-8 sm:flex-row">
-            <div
-              className="relative flex h-36 w-36 shrink-0 items-center justify-center rounded-full"
-              style={{
-                background: "conic-gradient(#2c9992 0 85%, #e7efea 85% 100%)",
-              }}
-            >
-              <div className="flex h-28 w-28 flex-col items-center justify-center rounded-full bg-white">
-                <span className="font-display text-[30px] text-[#163b5c]">
-                  85%
-                </span>
-                <span className="text-[9px] font-bold uppercase tracking-wider text-[#9aa6a3]">
-                  complete
-                </span>
+          {data.activePeriod && data.departments.length > 0 ? (
+            <div className="mt-8 flex flex-col items-center gap-8 sm:flex-row">
+              <div
+                className="relative flex h-36 w-36 shrink-0 items-center justify-center rounded-full"
+                style={{
+                  background: `conic-gradient(#2c9992 0 ${data.completionRate}%, #e7efea ${data.completionRate}% 100%)`,
+                }}
+              >
+                <div className="flex h-28 w-28 flex-col items-center justify-center rounded-full bg-white">
+                  <span className="font-display text-[30px] text-[#163b5c]">
+                    {data.completionRate}%
+                  </span>
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-[#9aa6a3]">
+                    complete
+                  </span>
+                </div>
+              </div>
+              <div className="min-w-0 w-full flex-1 space-y-5">
+                {data.departments.map((department, index) => (
+                  <div key={department.name}>
+                    <div className="mb-1.5 flex justify-between text-[11px] font-bold">
+                      <span className="text-[#607370]">{department.name}</span>
+                      <span className="text-[#163b5c]">
+                        {department.submittedEvaluations}/
+                        {department.expectedEvaluations} · {department.completionRate}%
+                      </span>
+                    </div>
+                    <div className="h-2 overflow-hidden bg-[#eef2ed]">
+                      <div
+                        className={`h-full ${departmentColors[index % departmentColors.length]}`}
+                        style={{ width: `${department.completionRate}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
-            <div className="min-w-0 flex-1 w-full space-y-5">
-              {bars.map(item => (
-                <div
-                  key={item.label}
-                  className="relative"
-                  onMouseEnter={() => setHovered(item.label)}
-                  onMouseLeave={() => setHovered(null)}
-                >
-                  <div className="mb-1.5 flex justify-between text-[11px] font-bold">
-                    <span className="text-[#607370]">{item.label}</span>
-                    <span className="text-[#163b5c]">{item.value}</span>
-                  </div>
-                  <div className="h-2 overflow-hidden bg-[#eef2ed]">
-                    <div
-                      className={`h-full ${item.color}`}
-                      style={{ width: item.width }}
-                    />
-                  </div>
-                  {hovered === item.label && (
-                    <div className="absolute -top-12 right-0 z-10 border border-[#d9e1e8] bg-[#163b5c] px-3 py-2 text-[10px] font-bold text-white shadow-lg">
-                      <span>
-                        {item.label}: {item.value}
-                      </span>
-                      {compare && (
-                        <span className="ml-2 text-[#f4df9a]">
-                          Prev {item.previous}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
-              ))}
+          ) : (
+            <div className="mt-8 border border-dashed border-[#d9e1e8] bg-[#f8fafc] p-8 text-center text-[12px] font-semibold text-[#70817f]">
+              {data.activePeriod
+                ? "Create student-to-faculty assignments to track evaluation progress."
+                : "Create an active evaluation period before assigning evaluations."}
             </div>
-          </div>
-          <div className="mt-8 flex items-center justify-between bg-[#f7f9f4] px-4 py-3">
-            <div className="flex items-center gap-2 text-[11px] font-semibold text-[#70817f]">
-              <span className="h-2 w-2 rounded-full bg-[#d2ad45]" /> 18 days
-              until close
-            </div>
-            <button
-              onClick={() =>
-                toast("Reminder workflow will be connected to Supabase later.")
-              }
-              className="text-[10px] font-extrabold text-[#9b7a25] hover:underline"
-            >
-              Send reminders
-            </button>
-          </div>
+          )}
         </div>
         <div className="border border-[#d9e1e8] bg-[#163b5c] p-5 text-white shadow-[0_4px_16px_rgba(15,54,91,0.12)] sm:p-6">
-          <div className="flex items-start justify-between">
-            <div>
-              <SectionEyebrow color="saffron">At a glance</SectionEyebrow>
-              <h2 className="font-display text-[23px] text-white">
-                Recent activity
-              </h2>
-            </div>
-            <button
-              onClick={() => toast("Activity feed is a frontend preview.")}
-              className="rounded-lg p-1 text-white/50 hover:bg-white/10 hover:text-white"
-            >
-              <MoreHorizontal size={19} />
-            </button>
-          </div>
+          <SectionEyebrow color="saffron">At a glance</SectionEyebrow>
+          <h2 className="font-display text-[23px] text-white">Live status</h2>
           <div className="mt-7 space-y-5">
-            {recentActivity.map(activity => {
-              const Icon = activity.icon;
-              return (
-                <div key={activity.title} className="flex gap-3">
-                  <div
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] ${activity.tint === "teal" ? "bg-[#dce8f2] text-[#275b83]" : activity.tint === "coral" ? "bg-[#ead9d0] text-[#875143]" : "bg-[#f2e6bd] text-[#80651e]"}`}
-                  >
-                    <Icon size={15} />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-bold text-white/90">
-                      {activity.title}
-                    </p>
-                    <p className="mt-1 truncate text-[10px] text-white/50">
-                      {activity.detail}
-                    </p>
-                    <p className="mt-1.5 text-[9px] font-bold uppercase tracking-wider text-white/35">
-                      {activity.time}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
+            <DashboardStatus
+              icon={ClipboardCheck}
+              label="Active period"
+              value={activePeriodLabel}
+            />
+            <DashboardStatus
+              icon={Users}
+              label="Evaluation assignments"
+              value={`${data.expectedEvaluations} assigned`}
+            />
+            <DashboardStatus
+              icon={Star}
+              label="Scored responses"
+              value={
+                data.overallAverage === null
+                  ? "No scores recorded"
+                  : `${data.overallAverage.toFixed(2)} / 4.00 average`
+              }
+            />
           </div>
           <div className="mt-8 border-t border-white/10 pt-4">
             <button
@@ -980,6 +920,28 @@ function AdminDashboard({
         </div>
       </div>
     </>
+  );
+}
+
+function DashboardStatus({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: typeof ClipboardCheck;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="flex gap-3">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-white/10 text-[#eab25f]">
+        <Icon size={15} />
+      </div>
+      <div className="min-w-0">
+        <p className="text-[11px] font-bold text-white/90">{label}</p>
+        <p className="mt-1 text-[10px] text-white/55">{value}</p>
+      </div>
+    </div>
   );
 }
 
