@@ -8,7 +8,7 @@ import type { Role } from "@shared/schemas";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
 
-export type AuthProfile = { id: string; full_name: string; role: Role };
+export type AuthProfile = { id: string; full_name: string; role: Role; archived_at?: string | null };
 
 function assertSupabaseConfig() {
   if (!url || !publishableKey)
@@ -40,9 +40,10 @@ export async function authenticate(
   if (authError || !auth.user) throw new Error("UNAUTHENTICATED");
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("id, full_name, role")
+    .select("id, full_name, role, archived_at")
     .eq("id", auth.user.id)
     .single();
   if (profileError || !profile) throw new Error("PROFILE_NOT_FOUND");
+  if (profile.archived_at) throw new Error("PROFILE_ARCHIVED");
   return { user: auth.user, profile: profile as AuthProfile, supabase };
 }

@@ -55,6 +55,27 @@ export const categorySchema = z.object({
   orderIndex: z.coerce.number().int().min(0).max(100),
 });
 
+export const resourceIdSchema = z.object({ id: z.uuid() });
+export const archiveSchema = z.object({ archived: z.boolean() });
+export const periodSchema = z.object({
+  schoolYear: z.string().trim().min(4).max(30),
+  semester: z.string().trim().min(1).max(80),
+  isActive: z.boolean(),
+  dueAt: z.iso.datetime({ offset: true }).nullable(),
+});
+export const assignmentSchema = z.object({
+  facultyId: z.uuid(),
+  studentId: z.uuid(),
+  periodId: z.uuid(),
+  courseCode: z.string().trim().max(80).optional(),
+});
+export const updateCriterionSchema = criterionSchema
+  .partial()
+  .refine(
+    value => Object.keys(value).length > 0,
+    "At least one field is required"
+  );
+
 export const submitEvaluationSchema = z
   .object({
     facultyId: z.uuid(),

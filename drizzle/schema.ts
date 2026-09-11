@@ -24,6 +24,7 @@ export const profiles = pgTable("profiles", {
   id: uuid("id").primaryKey(),
   fullName: text("full_name").notNull(),
   role: profileRole("role").notNull(),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
     .notNull(),
@@ -87,6 +88,8 @@ export const evaluationPeriods = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     schoolYear: text("school_year").notNull(),
     semester: text("semester").notNull(),
+    dueAt: timestamp("due_at", { withTimezone: true }),
+    openedAt: timestamp("opened_at", { withTimezone: true }),
     isActive: boolean("is_active").default(true).notNull(),
   },
   table => [
@@ -164,6 +167,32 @@ export const evaluationScores = pgTable(
 );
 
 export type Profile = typeof profiles.$inferSelect;
+export const periodQuestions = pgTable(
+  "period_questions",
+  {
+    periodId: uuid("period_id")
+      .notNull()
+      .references(() => evaluationPeriods.id),
+    criteriaId: uuid("criteria_id")
+      .notNull()
+      .references(() => criteria.id),
+    categoryId: uuid("category_id").notNull(),
+    categoryName: text("category_name").notNull(),
+    categoryOrder: smallint("category_order").notNull(),
+    description: text("description").notNull(),
+    weight: numeric("weight", { precision: 5, scale: 2 }).notNull(),
+  },
+  table => [primaryKey({ columns: [table.periodId, table.criteriaId] })]
+);
+export const adminActivity = pgTable("admin_activity", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  actorId: uuid("actor_id"),
+  entity: text("entity").notNull(),
+  action: text("action").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
 export type Faculty = typeof faculty.$inferSelect;
 export type Student = typeof students.$inferSelect;
 export type Criterion = typeof criteria.$inferSelect;

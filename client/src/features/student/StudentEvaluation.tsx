@@ -42,7 +42,7 @@ type HistoryItem = {
     position: string;
     profile: { full_name: string } | Array<{ full_name: string }>;
   };
-  period: { school_year: string; semester: string };
+  period: { school_year: string; semester: string; is_active: boolean };
 };
 
 const labels = ["", "Strongly Disagree", "Disagree", "Agree", "Strongly Agree"];
@@ -91,9 +91,9 @@ export function StudentDashboardConnected({
   if (pending.error) return <LoadingBlock label={pending.error.message} />;
 
   const assignments = pending.data?.data ?? [];
-  const submittedCount = history.data?.data.length ?? 0;
+  const submittedCount = history.data?.data.filter(item => item.period.is_active).length ?? 0;
   const total = submittedCount + assignments.length;
-  const progress = total ? Math.round((submittedCount / total) * 100) : 100;
+  const progress = total ? Math.round((submittedCount / total) * 100) : 0;
 
   return (
     <>

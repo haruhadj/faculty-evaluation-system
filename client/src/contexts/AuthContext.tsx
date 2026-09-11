@@ -61,8 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (
       typeof window !== "undefined" &&
-      new URLSearchParams(window.location.hash.slice(1)).get("type") ===
-        "recovery"
+      ["recovery", "invite"].includes(new URLSearchParams(window.location.hash.slice(1)).get("type") ?? "")
     ) {
       setRecoveryMode(true);
     }

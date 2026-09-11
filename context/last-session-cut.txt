@@ -1,0 +1,59 @@
+I’m continuing the final checks and cleanup. The main workflows are implemented, but I’m keeping the plan open until verification is complete and any remaining gaps are documented.
+
+
+
+
+Edited files, ran commands
+
+
+Which real email address may receive a test account invitation so we can verify invitation delivery and password setup? The existing .local testing addresses cannot receive email.
+
+
+
+
+
+   Used the browser, ran commands
+
+
+The expanded database checks passed, including rejection of incomplete ratings, submissions to a closed period, and direct edits to submitted forms. The local preview server has stopped, so I’m restarting it for browser checks while the final build runs.
+
+
+
+
+Used the browser, edited files, ran a command
+
+
+The browser confirms that Add student and period validation stop invalid submissions before saving. I also made faculty/student edits atomic, so a duplicate-number error cannot leave a partial name change. Next I’ll check the production configuration, deploy the verified changes, and update the plan with the remaining acceptance gaps.
+
+
+
+
+Used the browser, edited files, read files, ran commands
+
+
+Mobile testing exposed a layout issue: question text was squeezed beside the Edit button. I’ve changed those rows so the text has its own line on small screens. I’m adding one final concurrent-submission check before committing and deploying.
+
+
+
+
+Used the browser, edited files, read files, ran a command
+
+
+The concurrent-submission check passed: the second request waits on the assignment lock, and both test transactions rolled back. I also fixed faculty history so past results remain visible when no period is open. The plan still isn’t marked done—email acceptance needs a real mailbox, and PDF support for names outside Latin-1 remains limited.
+
+
+
+
+  Used Codebase Memory MCP integration, ran commands
+
+
+All 14 automated tests are passing, and the production bundle has compiled; Next.js is finishing its type and route checks. The database verification scripts are saved in the project so these checks can be repeated without changing the testing dataset.
+
+
+
+
+  Ran commands
+
+
+
+You've hit your usage limit. Upgrade your plan or add credits to continue, or try again at Sep 12, 2026, 1:11 AM.

@@ -1,5 +1,11 @@
 import { useAuth } from "@/hooks/useAuth";
 import { AccountSettingsDialog } from "@/components/AccountSettingsDialog";
+import { PersonEditor } from "@/features/admin/PersonEditor";
+import { QuestionnaireEditor } from "@/features/admin/QuestionnaireEditor";
+import { ArchiveAccount, PeriodAdministration, RecentActivity, AccountAdministration } from "@/features/admin/Administration";
+import { StudentImport } from "@/features/admin/StudentImport";
+import { EvaluationMonitor } from "@/features/admin/EvaluationMonitor";
+import { PerformanceReports } from "@/features/admin/PerformanceReports";
 import { Button } from "@/components/ui/button";
 import {
   EvaluationConnected,
@@ -451,13 +457,6 @@ function Sidebar({
               >
                 <Icon size={17} strokeWidth={active ? 2.2 : 1.8} />
                 {!collapsed && <span>{item.label}</span>}
-                {!collapsed && item.key === "forms" && (
-                  <span
-                    className={`ml-auto rounded-full px-2 py-0.5 text-[9px] ${active ? "bg-white/15 text-white" : "bg-[#f7e3ba] text-[#91691e]"}`}
-                  >
-                    12
-                  </span>
-                )}
               </button>
             );
           })}
@@ -473,12 +472,8 @@ function Sidebar({
               </span>
             </div>
             <p className="text-[11px] leading-relaxed text-[#567371]">
-              The active term closes in{" "}
-              <span className="font-extrabold text-[#163b5c]">18 days</span>.
+              Evaluation availability follows the current period configured by your administrator.
             </p>
-            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#d8e9e2]">
-              <div className="h-full w-[78%] rounded-full bg-[#4f82a8]" />
-            </div>
           </div>
         )}
         <button
@@ -563,6 +558,7 @@ function Topbar({
       <div className="flex items-center gap-3">
         <button
           onClick={onMobileMenu}
+          aria-label="Open navigation"
           className="rounded-[8px] p-2 text-[#70817f] hover:bg-[#eef2ed] lg:hidden"
         >
           <Menu size={20} />
@@ -687,6 +683,7 @@ function Shell({
                 <Logo />
                 <button
                   onClick={() => setMobileOpen(false)}
+                  aria-label="Close navigation"
                   className="rounded-lg p-2 text-[#8b9996]"
                 >
                   <X size={18} />
@@ -983,6 +980,7 @@ function AdminDataPage({
     );
     return (
       <section className="space-y-4">
+        <div className="flex justify-end"><QuestionnaireEditor kind="category" /></div>
         <SearchInput
           value={search}
           onChange={setSearch}
@@ -1020,19 +1018,24 @@ function AdminDataPage({
                     </div>
                   </div>
                   <span className="bg-[#eef5f8] px-3 py-1.5 text-[10px] font-extrabold text-[#275b83]">
-                    {weight.toFixed(2)}% total weight
+                    {weight.toFixed(2)} total relative weight
                   </span>
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <QuestionnaireEditor kind="category" id={group.id} name={group.name} orderIndex={group.order_index} />
+                  <QuestionnaireEditor kind="question" categoryId={group.id} />
                 </div>
                 <ul className="mt-5 divide-y divide-[#e7edf2] border-t border-[#e7edf2]">
                   {group.criteria.map((criterion: any) => (
                     <li
                       key={criterion.id}
-                      className="flex items-center justify-between gap-4 py-3 text-[11px] text-[#526664]"
+                      className="grid grid-cols-[1fr_auto] items-center gap-3 py-3 text-[11px] text-[#526664] sm:grid-cols-[minmax(0,1fr)_auto_auto]"
                     >
-                      <span>{criterion.description}</span>
+                      <span className="col-span-2 sm:col-span-1">{criterion.description}</span>
                       <span className="shrink-0 font-bold text-[#70817f]">
-                        {Number(criterion.weight).toFixed(2)}% · {criterion.is_active ? "Active" : "Inactive"}
+                        {Number(criterion.weight).toFixed(2)} weight · {criterion.is_active ? "Active" : "Inactive"}
                       </span>
+                      <QuestionnaireEditor kind="question" id={criterion.id} categoryId={group.id} description={criterion.description} weight={criterion.weight} isActive={criterion.is_active} />
                     </li>
                   ))}
                 </ul>
@@ -1062,6 +1065,7 @@ function AdminDataPage({
     );
     return (
       <section className="space-y-4">
+        <PeriodAdministration />
         <div className="border border-[#d9e1e8] bg-white p-4">
           <p className="text-[10px] font-extrabold uppercase tracking-[0.13em] text-[#9aa6a3]">
             Active period
@@ -1112,6 +1116,7 @@ function AdminDataPage({
   const isFaculty = type === "faculty";
   return (
     <section className="space-y-4">
+      <div className="flex justify-end gap-3">{!isFaculty && <StudentImport />}<PersonEditor type={isFaculty ? "faculty" : "students"} /></div>
       <SearchInput
         value={search}
         onChange={setSearch}
@@ -1124,8 +1129,8 @@ function AdminDataPage({
       <RecordTable
         headers={
           isFaculty
-            ? ["Faculty member", "Department", "Position", "Employee number"]
-            : ["Student", "Course", "Year level", "Student number"]
+            ? ["Faculty member", "Department", "Position", "Employee number", "Actions"]
+            : ["Student", "Course", "Year level", "Student number", "Actions"]
         }
         rows={filtered.map((person: any) =>
           isFaculty
@@ -1134,12 +1139,14 @@ function AdminDataPage({
                 person.department,
                 person.position,
                 person.employee_number,
+                <div key={person.id} className="flex gap-2"><PersonEditor type="faculty" id={person.id} initialValues={{ fullName: profileName(person.profile), employeeNumber: person.employee_number, department: person.department, position: person.position }} /><ArchiveAccount id={person.id} archived={!!person.profile?.archived_at} /></div>,
               ]
             : [
                 profileName(person.profile),
                 person.course,
                 `Year ${person.year_level}`,
                 person.student_number,
+                <div key={person.id} className="flex gap-2"><PersonEditor type="students" id={person.id} initialValues={{ fullName: profileName(person.profile), studentNumber: person.student_number, course: person.course, yearLevel: String(person.year_level) }} /><ArchiveAccount id={person.id} archived={!!person.profile?.archived_at} /></div>,
               ]
         )}
         emptyLabel={`No ${isFaculty ? "faculty" : "student"} records match your search.`}
@@ -1167,6 +1174,7 @@ function SearchInput({
         value={value}
         onChange={event => onChange(event.target.value)}
         placeholder={placeholder}
+        aria-label={placeholder}
         className="h-11 w-full bg-[#f1f4f7] pl-10 pr-4 text-[12px] font-semibold text-[#163b5c] outline-none focus:ring-2 focus:ring-[#d2ece9]"
       />
     </div>
@@ -1179,7 +1187,7 @@ function RecordTable({
   emptyLabel,
 }: {
   headers: string[];
-  rows: string[][];
+  rows: React.ReactNode[][];
   emptyLabel: string;
 }) {
   return (
@@ -1382,6 +1390,7 @@ function ReportsConnected() {
 }
 
 type FacultyOverview = {
+  criteria?: Array<{ id: string; description: string; score: number }>;
   activePeriod: { id: string; school_year: string; semester: string } | null;
   responseCount: number;
   overallScore: number | null;
@@ -1484,6 +1493,7 @@ function FacultyDashboardConnected() {
               </p>
             </div>
           </div>
+          {!!data.criteria?.length && <div className="my-6 space-y-3"><h3 className="font-semibold">Question breakdown</h3>{data.criteria.map(q => <div key={q.id} className="flex justify-between gap-4 border-b py-2 text-sm"><span>{q.description}</span><span className="tabular-nums">{Number(q.score).toFixed(2)} / 4</span></div>)}</div>}
           {data.categoryScores.length === 0 ? (
             <EmptyPanel label="No scored responses have been recorded for the active period." />
           ) : (
@@ -3172,9 +3182,11 @@ export default function Home() {
     ) : activeRole === "faculty" ? (
       <FacultyDashboardConnected />
     ) : currentKey === "dashboard" ? (
-      <AdminDashboard onNavigate={navigate} />
+      <><AdminDashboard onNavigate={navigate} /><RecentActivity /><AccountAdministration /></>
     ) : currentKey === "reports" ? (
-      <ReportsConnected />
+      <PerformanceReports />
+    ) : currentKey === "forms" ? (
+      <EvaluationMonitor />
     ) : (
       <AdminDataPage
         type={currentKey as "faculty" | "students" | "criteria" | "forms"}

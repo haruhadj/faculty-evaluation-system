@@ -10,11 +10,17 @@ import {
   submitEvaluationSchema,
   updateFacultySchema,
   updateStudentSchema,
+  updateCriterionSchema,
+  resourceIdSchema,
   type Role,
 } from "@shared/schemas";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { Hono, type MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
+import { administration } from "./administration";
+import { getDb } from "./db";
+import { sql } from "drizzle-orm";
+import { performanceCsv, performancePdf, type PerformanceRow } from "./report-export";
 import { HTTPException } from "hono/http-exception";
 import { authenticate, createAdminClient, type AuthProfile } from "./supabase";
 
@@ -82,6 +88,19 @@ api.get("/auth/me", c =>
     profile: c.get("profile"),
   })
 );
+api.route("/admin", administration);
+api.post("/admin/create-administrator", requireRole("admin"), zValidator("json", createFacultySchema.pick({ fullName: true, email: true })), async c => invitePerson(c, "admin", c.req.valid("json"), {}));
+api.post("/admin/accounts/:id/invitation", requireRole("admin"), zValidator("param", resourceIdSchema), async c => {
+  const admin = adminClientOrThrow();
+  const profile = unwrap(await admin.from("profiles").select("id,archived_at").eq("id", c.req.valid("param").id).maybeSingle());
+  if (!profile || profile.archived_at) throw new HTTPException(400, { message: "An active configured account is required" });
+  const account = await admin.auth.admin.getUserById(profile.id);
+  if (account.error || !account.data.user?.email) throw new HTTPException(400, { message: "Account email could not be found" });
+  if (account.data.user.last_sign_in_at) throw new HTTPException(409, { message: "This account has already signed in. Use password recovery instead." });
+  const invitation = await admin.auth.admin.inviteUserByEmail(account.data.user.email);
+  if (invitation.error) throw new HTTPException(400, { message: invitation.error.message });
+  return c.json({ sent: true });
+});
 
 api.patch("/auth/profile", zValidator("json", profileUpdateSchema), async c => {
   const input = c.req.valid("json");
@@ -106,10 +125,11 @@ api.post(
 api.patch(
   "/faculty/:id",
   requireRole("admin"),
+  zValidator("param", resourceIdSchema),
   zValidator("json", updateFacultySchema),
   updateFaculty
 );
-api.delete("/faculty/:id", requireRole("admin"), deletePerson);
+api.delete("/faculty/:id", requireRole("admin"), zValidator("param", resourceIdSchema), deletePerson);
 
 api.get(
   "/students",
@@ -126,6 +146,7 @@ api.post(
 api.patch(
   "/students/:id",
   requireRole("admin"),
+  zValidator("param", resourceIdSchema),
   zValidator("json", updateStudentSchema),
   updateStudent
 );
@@ -138,6 +159,13 @@ api.post(
   createCategory
 );
 api.get("/criteria", listCriteria);
+api.patch(
+  "/criteria/categories/:id",
+  requireRole("admin"),
+  zValidator("param", resourceIdSchema),
+  zValidator("json", categorySchema),
+  updateCategory
+);
 api.post(
   "/criteria",
   requireRole("admin"),
@@ -147,7 +175,8 @@ api.post(
 api.patch(
   "/criteria/:id",
   requireRole("admin"),
-  zValidator("json", criterionSchema.partial()),
+  zValidator("param", resourceIdSchema),
+  zValidator("json", updateCriterionSchema),
   updateCriterion
 );
 
@@ -164,6 +193,7 @@ api.get("/evaluations/mine", requireRole("student"), listMyEvaluations);
 api.get(
   "/evaluations/monitor",
   requireRole("admin"),
+  zValidator("query", listQuerySchema),
   evaluationMonitor
 );
 api.get(
@@ -181,6 +211,7 @@ api.get(
 api.get(
   "/reports/faculty-performance/export",
   requireRole("admin"),
+  zValidator("query", listQuerySchema),
   exportFacultyPerformance
 );
 api.get("/reports/overview", requireRole("admin"), reportOverview);
@@ -258,7 +289,7 @@ async function findAuthUserByEmail(
   const normalizedEmail = email.toLowerCase();
   for (let page = 1; ; page += 1) {
     const result = await admin.auth.admin.listUsers({ page, perPage: 1000 });
-    if (result.error) return null;
+    if (result.error) throw new HTTPException(503, { message: "Account lookup is temporarily unavailable. Try again." });
     const user = result.data.users.find(
       candidate => candidate.email?.toLowerCase() === normalizedEmail
     );
@@ -273,7 +304,7 @@ async function listFaculty(c: any) {
     .get("supabase")
     .from("faculty")
     .select(
-      "id, employee_number, department, position, profile:profiles!inner(full_name)"
+      "id, employee_number, department, position, profile:profiles!inner(full_name,archived_at)"
     )
     .order("department");
   if (department) query = query.eq("department", department);
@@ -304,11 +335,18 @@ async function createStudent(c: any) {
 
 async function invitePerson(
   c: any,
-  role: "faculty" | "student",
+  role: "faculty" | "student" | "admin",
   input: { email: string; fullName: string },
   record: Record<string, unknown>
 ) {
   const admin = adminClientOrThrow();
+  const table = role === "student" ? "students" : "faculty";
+  const numberColumn = role === "student" ? "student_number" : "employee_number";
+  const existingRecord = role === "admin" ? { data: null, error: null } : await admin.from(table).select("id").eq(numberColumn, record[numberColumn]).maybeSingle();
+  if (existingRecord.error) throw new HTTPException(503, { message: "Could not check existing records. Try again." });
+  if (existingRecord.data) throw new HTTPException(409, { message: `This ${role === "student" ? "student" : "employee"} number already exists` });
+  const existingUser = await findAuthUserByEmail(admin, input.email.trim());
+  if (existingUser) throw new HTTPException(409, { message: "An account with this email already exists" });
   const invited = await admin.auth.admin.inviteUserByEmail(input.email, {
     data: { full_name: input.fullName, role },
   });
@@ -324,8 +362,9 @@ async function invitePerson(
     await admin.auth.admin.deleteUser(id);
     throw new HTTPException(400, { message: profile.error.message });
   }
+  if (role === "admin") return c.json({ data: { id } }, 201);
   const inserted = await admin
-    .from(role)
+    .from(table)
     .insert({ id, ...record })
     .select()
     .single();
@@ -336,42 +375,37 @@ async function invitePerson(
   return c.json({ data: inserted.data }, 201);
 }
 
-async function updateFaculty(c: any) {
+async function updateFaculty(c: any) { return updatePerson(c, "faculty"); }
+
+async function updatePerson(c: any, kind: "faculty" | "students") {
+  const input = c.req.valid("json");
   const id = c.req.param("id");
-  const { fullName, employeeNumber, department, position } =
-    c.req.valid("json");
-  const supabase = c.get("supabase");
-  if (fullName)
-    unwrap(
-      await supabase
-        .from("profiles")
-        .update({ full_name: fullName })
-        .eq("id", id)
-    );
-  const patch = {
-    ...(employeeNumber && { employee_number: employeeNumber }),
-    ...(department && { department }),
-    ...(position && { position }),
-  };
-  const data = Object.keys(patch).length
-    ? unwrap(
-        await supabase
-          .from("faculty")
-          .update(patch)
-          .eq("id", id)
-          .select()
-          .single()
-      )
-    : null;
-  return c.json({ data });
+  const db = getDb();
+  if (!db) throw new HTTPException(503, { message: "Record storage is unavailable" });
+  try {
+    const data = await db.transaction(async tx => {
+      await tx.execute(sql`select set_config('request.jwt.claim.sub', ${c.get("user").id}, true)`);
+      await tx.execute(sql`set local role authenticated`);
+      const rows = kind === "faculty"
+        ? await tx.execute(sql`update public.faculty set employee_number=coalesce(${input.employeeNumber ?? null},employee_number), department=coalesce(${input.department ?? null},department), position=coalesce(${input.position ?? null},position) where id=${id}::uuid returning *`)
+        : await tx.execute(sql`update public.students set student_number=coalesce(${input.studentNumber ?? null},student_number), course=coalesce(${input.course ?? null},course), year_level=coalesce(${input.yearLevel ?? null}::smallint,year_level) where id=${id}::uuid returning *`);
+      if (!rows.length) throw new HTTPException(404, { message: "Record not found" });
+      if (input.fullName) await tx.execute(sql`update public.profiles set full_name=${input.fullName} where id=${id}::uuid`);
+      return rows[0];
+    });
+    return c.json({ data });
+  } catch (error) {
+    if (error instanceof HTTPException) throw error;
+    const code = (error as { cause?: { code?: string } }).cause?.code;
+    throw new HTTPException(code === "23505" ? 409 : 400, { message: code === "23505" ? "That student or employee number already exists" : "The record could not be updated. No changes were saved." });
+  }
 }
 
 async function deletePerson(c: any) {
-  const result = await adminClientOrThrow().auth.admin.deleteUser(
-    c.req.param("id")
-  );
-  if (result.error)
-    throw new HTTPException(400, { message: result.error.message });
+  const supabase = c.get("supabase");
+  const person = unwrap<any>(await supabase.from("faculty").select("id").eq("id", c.req.param("id")).maybeSingle());
+  if (!person) throw new HTTPException(404, { message: "Faculty record not found" });
+  unwrap(await supabase.rpc("archive_account", { p_id: person.id, p_archive: true }));
   return c.body(null, 204);
 }
 
@@ -381,7 +415,7 @@ async function listStudents(c: any) {
     .get("supabase")
     .from("students")
     .select(
-      "id, student_number, course, year_level, profile:profiles!inner(full_name)"
+      "id, student_number, course, year_level, profile:profiles!inner(full_name,archived_at)"
     )
     .order("student_number");
   if (search)
@@ -391,34 +425,7 @@ async function listStudents(c: any) {
   return c.json({ data: unwrap(await query) });
 }
 
-async function updateStudent(c: any) {
-  const id = c.req.param("id");
-  const { fullName, studentNumber, course, yearLevel } = c.req.valid("json");
-  const supabase = c.get("supabase");
-  if (fullName)
-    unwrap(
-      await supabase
-        .from("profiles")
-        .update({ full_name: fullName })
-        .eq("id", id)
-    );
-  const patch = {
-    ...(studentNumber && { student_number: studentNumber }),
-    ...(course && { course }),
-    ...(yearLevel && { year_level: yearLevel }),
-  };
-  const data = Object.keys(patch).length
-    ? unwrap(
-        await supabase
-          .from("students")
-          .update(patch)
-          .eq("id", id)
-          .select()
-          .single()
-      )
-    : null;
-  return c.json({ data });
-}
+async function updateStudent(c: any) { return updatePerson(c, "students"); }
 
 async function listCategories(c: any) {
   return c.json({
@@ -437,7 +444,7 @@ async function listEvaluationPeriods(c: any) {
     await c
       .get("supabase")
       .from("evaluation_periods")
-      .select("id, school_year, semester, is_active")
+      .select("id, school_year, semester, is_active, due_at, opened_at")
       .order("is_active", { ascending: false })
   );
   return c.json({ data });
@@ -457,6 +464,18 @@ async function createCategory(c: any) {
 }
 
 async function listCriteria(c: any) {
+  if (c.get("profile").role === "student") {
+    const supabase = c.get("supabase");
+    const period = unwrap<any>(await supabase.from("evaluation_periods").select("id").eq("is_active", true).maybeSingle());
+    if (!period) return c.json({ data: [] });
+    const questions = unwrap<any[]>(await supabase.from("period_questions").select("*").eq("period_id", period.id).order("category_order"));
+    const groups = new Map<string, { id: string; name: string; criteria: unknown[] }>();
+    for (const q of questions) {
+      if (!groups.has(q.category_id)) groups.set(q.category_id, { id: q.category_id, name: q.category_name, criteria: [] });
+      groups.get(q.category_id)!.criteria.push({ id: q.criteria_id, description: q.description, weight: q.weight, is_active: true });
+    }
+    return c.json({ data: [...groups.values()] });
+  }
   const data = unwrap(
     await c
       .get("supabase")
@@ -468,6 +487,16 @@ async function listCriteria(c: any) {
   );
   return c.json({ data });
 }
+
+async function updateCategory(c: any) {
+  const input = c.req.valid("json");
+  const supabase = c.get("supabase");
+  const data = unwrap(await supabase.from("criteria_categories")
+    .update({ name: input.name, order_index: input.orderIndex })
+    .eq("id", c.req.param("id")).select().single());
+  return c.json({ data });
+}
+
 
 async function createCriterion(c: any) {
   const input = c.req.valid("json");
@@ -514,7 +543,7 @@ async function listPendingEvaluations(c: any) {
     await supabase
       .from("faculty_assignments")
       .select(
-        "faculty_id, course_code, faculty:faculty!inner(id, department, position, profile:profiles!inner(full_name)), period:evaluation_periods!inner(id, school_year, semester, is_active)"
+        "faculty_id, course_code, faculty:faculty!inner(id, department, position, profile:profiles!inner(full_name,archived_at)), period:evaluation_periods!inner(id, school_year, semester, is_active)"
       )
       .eq("student_id", studentId)
       .eq("period.is_active", true)
@@ -531,24 +560,28 @@ async function listPendingEvaluations(c: any) {
   return c.json({
     data: assignments.filter(
       (row: { faculty_id: string; period: { id: string } }) =>
-        !completed.has(`${row.faculty_id}:${row.period.id}`)
+        !completed.has(`${row.faculty_id}:${row.period.id}`) && !(row as any).faculty?.profile?.archived_at
     ),
   });
 }
 
 async function submitEvaluation(c: any) {
   const input = c.req.valid("json");
-  const { data, error } = await c.get("supabase").rpc("submit_evaluation", {
-    p_faculty_id: input.facultyId,
-    p_scores: input.scores,
-    p_overall_comment: input.overallComment ?? null,
-  });
-  if (error)
-    throw new HTTPException(
-      /already evaluated/i.test(error.message) ? 409 : (400 as 400),
-      { message: error.message }
-    );
-  return c.json({ data }, 201);
+  const db = getDb();
+  if (!db) throw new HTTPException(503, { message: "Evaluation storage is unavailable" });
+  try {
+    const data = await db.transaction(async tx => {
+      await tx.execute(sql`select set_config('request.jwt.claim.sub', ${c.get("user").id}, true)`);
+      await tx.execute(sql`set local role authenticated`);
+      const rows = await tx.execute(sql`select public.submit_evaluation(${input.facultyId}::uuid, ${JSON.stringify(input.scores)}::text::jsonb, ${input.overallComment ?? null}) as id`);
+      return rows[0].id;
+    });
+    return c.json({ data }, 201);
+  } catch (cause) {
+    const error = cause as { cause?: { message?: string }; message?: string };
+    const message = error.cause?.message ?? "Evaluation could not be submitted";
+    throw new HTTPException(/already.*evaluated/i.test(message) ? 409 : 400, { message });
+  }
 }
 
 async function listMyEvaluations(c: any) {
@@ -557,7 +590,7 @@ async function listMyEvaluations(c: any) {
       .get("supabase")
       .from("evaluation_forms")
       .select(
-        "id, submitted_at, faculty:faculty!inner(department, position, profile:profiles!inner(full_name)), period:evaluation_periods!inner(school_year, semester)"
+        "id, submitted_at, faculty:faculty!inner(department, position, profile:profiles!inner(full_name)), period:evaluation_periods!inner(school_year, semester, is_active)"
       )
       .eq("student_id", c.get("user").id)
       .order("submitted_at", { ascending: false })
@@ -567,13 +600,12 @@ async function listMyEvaluations(c: any) {
 
 async function evaluationMonitor(c: any) {
   const supabase = c.get("supabase");
+  const periodId = c.req.valid("query").periodId;
+  let periodQuery = supabase.from("evaluation_periods").select("id, school_year, semester, due_at");
+  periodQuery = periodId ? periodQuery.eq("id", periodId) : periodQuery.eq("is_active", true);
   const activePeriod = unwrap(
-    await supabase
-      .from("evaluation_periods")
-      .select("id, school_year, semester")
-      .eq("is_active", true)
-      .maybeSingle()
-  ) as { id: string; school_year: string; semester: string } | null;
+    await periodQuery.maybeSingle()
+  ) as { id: string; school_year: string; semester: string; due_at: string | null } | null;
   if (!activePeriod) return c.json({ data: { activePeriod: null, assignments: [] } });
 
   const [assignmentsResult, formsResult] = await Promise.all([
@@ -585,7 +617,7 @@ async function evaluationMonitor(c: any) {
       .eq("period_id", activePeriod.id),
     supabase
       .from("evaluation_forms")
-      .select("faculty_id, student_id")
+      .select("faculty_id, student_id, submitted_at")
       .eq("period_id", activePeriod.id),
   ]);
   if (assignmentsResult.error || formsResult.error) {
@@ -601,6 +633,11 @@ async function evaluationMonitor(c: any) {
   );
   const assignments = assignmentsResult.data.map((assignment: any) => ({
     ...assignment,
+    status: (() => {
+      const form = formsResult.data.find((row: any) => row.faculty_id === assignment.faculty_id && row.student_id === assignment.student_id);
+      const due = activePeriod.due_at ? Date.parse(activePeriod.due_at) : null;
+      return form ? (due && Date.parse(form.submitted_at) > due ? "Submitted late" : "Submitted") : due && Date.now() > due ? "Overdue" : "Pending";
+    })(),
     isSubmitted: completedAssignments.has(
       `${assignment.faculty_id}:${assignment.student_id}`
     ),
@@ -637,36 +674,19 @@ async function facultyPerformanceReport(c: any) {
 }
 
 async function exportFacultyPerformance(c: any) {
-  const rows = unwrap(
-    await c
-      .get("supabase")
-      .from("faculty_performance_summary")
-      .select(
-        "faculty_name, department, position, response_count, overall_score, interpretation"
-      )
-      .order("overall_score", { ascending: false })
-  ) as Array<Record<string, unknown>>;
-  const headers = [
-    "faculty_name",
-    "department",
-    "position",
-    "response_count",
-    "overall_score",
-    "interpretation",
-  ];
-  const escape = (value: unknown) =>
-    `"${String(value ?? "").replaceAll('"', '""')}"`;
-  const csv = [
-    headers.join(","),
-    ...rows.map(row => headers.map(key => escape(row[key])).join(",")),
-  ].join("\n");
+  const { department, periodId } = c.req.valid("query");
+  const format = c.req.query("format") ?? "csv";
+  if (!["csv", "pdf"].includes(format)) throw new HTTPException(400, { message: "Choose CSV or PDF" });
+  let query = c.get("supabase").from("faculty_performance_summary").select("*").order("overall_score", { ascending: false });
+  if (department) query = query.eq("department", department);
+  if (periodId) query = query.eq("period_id", periodId);
+  const results = unwrap<PerformanceRow[]>(await query);
+  c.header("Content-Disposition", `attachment; filename=faculty-performance.${format}`);
+  if (format === "pdf") { c.header("Content-Type", "application/pdf"); return c.body(await performancePdf(results)); }
   c.header("Content-Type", "text/csv; charset=utf-8");
-  c.header(
-    "Content-Disposition",
-    "attachment; filename=faculty-performance.csv"
-  );
-  return c.body(csv);
+  return c.body(performanceCsv(results));
 }
+
 
 async function reportOverview(c: any) {
   const supabase = c.get("supabase");
@@ -743,8 +763,8 @@ async function reportOverview(c: any) {
 async function adminStats(c: any) {
   const supabase = c.get("supabase");
   const [faculty, students, evaluations] = await Promise.all([
-    supabase.from("faculty").select("id", { count: "exact", head: true }),
-    supabase.from("students").select("id", { count: "exact", head: true }),
+    supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "faculty").is("archived_at", null),
+    supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "student").is("archived_at", null),
     supabase
       .from("evaluation_forms")
       .select("id", { count: "exact", head: true }),
@@ -768,8 +788,8 @@ async function adminStats(c: any) {
 async function adminDashboardOverview(c: any) {
   const supabase = c.get("supabase");
   const [faculty, students, activePeriodResult] = await Promise.all([
-    supabase.from("faculty").select("id", { count: "exact", head: true }),
-    supabase.from("students").select("id", { count: "exact", head: true }),
+    supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "faculty").is("archived_at", null),
+    supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "student").is("archived_at", null),
     supabase
       .from("evaluation_periods")
       .select("id, school_year, semester")
@@ -942,6 +962,7 @@ async function facultyDashboardOverview(c: any) {
 
   const activePeriod = activePeriodResult.data;
   if (!activePeriod) {
+    const periods = unwrap(await admin.from("evaluation_periods").select("id,school_year,semester")) ?? [];
     return c.json({
       data: {
         activePeriod: null,
@@ -949,7 +970,7 @@ async function facultyDashboardOverview(c: any) {
         overallScore: null,
         interpretation: null,
         categoryScores: [],
-        history: [],
+        history: (historyResult.data ?? []).map(row => ({ ...row, period: periods.find(period => period.id === row.period_id) ?? null })),
       },
     });
   }
@@ -965,7 +986,7 @@ async function facultyDashboardOverview(c: any) {
       admin
         .from("evaluation_scores")
         .select(
-          "rating, criteria:criteria!inner(weight, category:criteria_categories!inner(name)), form:evaluation_forms!inner(faculty_id, period_id)"
+          "criteria_id, rating, form:evaluation_forms!inner(faculty_id, period_id)"
         )
         .eq("form.faculty_id", facultyId)
         .eq("form.period_id", activePeriod.id),
@@ -987,12 +1008,13 @@ async function facultyDashboardOverview(c: any) {
     });
   }
 
+  const snapshots = unwrap(await admin.from("period_questions").select("criteria_id,weight,category_name").eq("period_id", activePeriod.id)) ?? [];
+  const snapshotById = new Map(snapshots.map(q => [q.criteria_id, q]));
+  const detailedSummary = unwrap<any>(await c.get("supabase").rpc("faculty_evaluation_summary", { p_faculty_id: facultyId, p_period_id: activePeriod.id }));
   const categoryTotals = new Map<string, { weightedRatings: number; weights: number }>();
   for (const row of scoreResult.data as any[]) {
-    const criterion = Array.isArray(row.criteria) ? row.criteria[0] : row.criteria;
-    const category = Array.isArray(criterion?.category)
-      ? criterion.category[0]
-      : criterion?.category;
+    const criterion = snapshotById.get(row.criteria_id);
+    const category = criterion ? { name: criterion.category_name } : null;
     if (!criterion || !category) continue;
     const current = categoryTotals.get(category.name) ?? {
       weightedRatings: 0,
@@ -1025,6 +1047,7 @@ async function facultyDashboardOverview(c: any) {
     data: {
       activePeriod,
       responseCount: Number(activePerformanceResult.data?.response_count ?? 0),
+      criteria: detailedSummary.criteria,
       overallScore:
         activePerformanceResult.data?.overall_score === undefined
           ? null
