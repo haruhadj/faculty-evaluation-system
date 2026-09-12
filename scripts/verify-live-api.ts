@@ -2,7 +2,13 @@ import "dotenv/config";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { createClient } from "@supabase/supabase-js";
-import { api } from "../server/app";
+// Set VERIFY_API_URL to exercise the deployed Next.js/Hono boundary.
+const remoteUrl = process.env.VERIFY_API_URL;
+const api = remoteUrl ? null : (await import("../server/app")).api;
+const request = (path: string, headers: Record<string, string>) =>
+  remoteUrl
+    ? fetch(`${remoteUrl.replace(/\/$/, "")}${path}`, { headers })
+    : api!.request(path, { headers });
 
 const accounts = [
   ...readFileSync("TEST_ACCOUNTS.md", "utf8").matchAll(
@@ -10,6 +16,7 @@ const accounts = [
   ),
 ];
 assert.equal(accounts.length, 3);
+assert.equal((await request("/admin/accounts", {})).status, 401);
 for (const [, role, email, password] of accounts) {
   const client = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -41,18 +48,32 @@ for (const [, role, email, password] of accounts) {
           ];
   try {
     for (const path of paths) {
-      const response = await api.request(path, { headers });
+      const response = await request(path, headers);
       assert.equal(
         response.status,
         200,
         `${role} ${path}: ${await response.clone().text()}`
       );
     }
-    if (role !== "Administrator")
-      assert.equal(
-        (await api.request("/admin/accounts", { headers })).status,
-        403
-      );
+    if (role !== "Administrator") {
+      for (const path of ["/admin/accounts", "/admin/activity", "/students", "/evaluations/monitor", "/reports/faculty-performance", "/reports/faculty-performance/export?format=csv", "/reports/faculty-performance/export?format=pdf"]) {
+        assert.equal((await request(path, headers)).status, 403, `${role} must not access ${path}`);
+      }
+      const activity = await client.from("admin_activity").select("id");
+      assert(!activity.data?.length, `${role} must not read admin activity directly`);
+    }
+    if (role === "Faculty") {
+      assert.equal((await request("/evaluations/faculty/00000000-0000-4000-8000-000000000000/summary", headers)).status, 403);
+      for (const table of ["evaluation_forms", "evaluation_scores"]) {
+        const result = await client.from(table).select("id");
+        assert(!result.data?.length, "Faculty must not read individual responses directly");
+      }
+    }
+    if (role === "Student") {
+      const result = await client.from("evaluation_forms").select("student_id");
+      assert.ifError(result.error);
+      assert(result.data.every(row => row.student_id === login.data.user!.id), "Student must only read their own submissions");
+    }
     console.log(
       `PASS: ${role} login, ${paths.length} live API reads and role checks`
     );

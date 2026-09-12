@@ -1,4 +1,4 @@
 {
   "framework": "nextjs",
-  "installCommand": "bun install"
+  "installCommand": "bunx bun@1.4.2 install --frozen-lockfile"
 }

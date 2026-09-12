@@ -24,7 +24,7 @@ Statuses: Pending, Implemented (code exists, verification incomplete), Verified 
 
 | Requirement | Status | Evidence / remaining work |
 | --- | --- | --- |
-| Next.js App Router + Hono + Supabase foundation | Implemented | Existing application; verify production integration |
+| Next.js App Router + Hono + Supabase foundation | Verified | Production build and deployed API reads for all three roles passed September 12 |
 | Role login, profile settings, password recovery | Implemented | Verify all three roles and invite acceptance |
 | Faculty creation and editing UI | Implemented | PersonEditor connected to POST/PATCH with shared validation; browser acceptance pending |
 | Student creation and editing UI | Implemented | PersonEditor connected; provisioning uses students table; browser acceptance pending |
@@ -43,12 +43,12 @@ Statuses: Pending, Implemented (code exists, verification incomplete), Verified 
 | Weighted scores and Likert bands | Implemented | Hand-calculated fixtures and consistent summary/export calculations |
 | Faculty own-results page | Implemented | Verify ownership and per-question/category breakdown |
 | Admin reports and filters | Implemented | Complete filter parity and empty states |
-| CSV and PDF export | Implemented | Filtered authenticated CSV/PDF routes and buttons; both live responses passed, CSV formula escaping and PDF parsing tested |
+| CSV and PDF export | Verified | Both deployed responses passed; CSV formula escaping tested. Embedded fonts render extended Latin, Greek, Cyrillic and Chinese text; sample visually inspected and extracted without substitutions. Unsupported glyphs return an actionable CSV fallback. |
 | Dashboard recent activity | Implemented | DB triggers record entity/action/time only; admin-only API and live dashboard feed |
 | Shared schemas and typed API | Implemented | Extend to new routes and replace unchecked workflow casts |
 | RLS, server authorization, archive restrictions | Implemented | Role API checks and rollback tests for archived reads, individual-response privacy and immutable submissions pass; broader adversarial audit remains open |
 | Responsive/accessibility checks | Implemented | Desktop login, forms, monitor and validation checked; 390×844 student dialog, navigation and questionnaire controls inspected, squeezed question layout fixed |
-| End-to-end acceptance and deployment | Pending | Final deployment and mailbox/password acceptance must be recorded below |
+| End-to-end acceptance and deployment | Implemented | Production deployment of 5ea9463 confirmed on September 12; public page and anonymous API gate checked. Authenticated acceptance and mailbox/password setup remain open. |
 
 ## Implementation sequence
 
@@ -110,7 +110,27 @@ Full completion requires every requirement to be Verified or an explicitly appro
 - Production already has DATABASE_URL and the required Supabase variables. No secret values were printed or changed.
 - Current completion blockers/limitations: invitation and recovery delivery/password setup require a real mailbox and user participation; PDF non-Latin-1 names are substituted; broader end-to-end scenarios such as import delivery/partial Auth failures have mocked rather than live coverage. The plan remains explicitly not DONE.
 
-### Questionnaire increment
+### Resumed verification — September 12, 2026
+
+- Recovered the interrupted session from `last-session-cut.txt` and commit `5ea9463` (`codex-last-uncomplete-work`). GitHub deployment 6396278087 reports successful Production deployment of that exact commit at 2026-09-11 15:27:42 UTC. No redeployment was needed.
+- Re-ran the suite under Node: all 14 tests passed, `bun run check` passed, and `bun run build` completed successfully, including Next.js type checks and route generation. Running Vitest with Bun's runtime initially failed importing Zod; standard Node execution passed.
+- Verified the repository's configured public homepage, https://faculty-evaluation-system-zeta.vercel.app/: HTTP 200 with the OLAC application title. Anonymous `/api/admin/accounts` returns HTTP 401 with `Sign in to continue`. The deployment-specific URL requires Vercel SSO; the shorter non-zeta hostname is unrelated and is not acceptance evidence.
+- This checkout contains no local Supabase/DB environment configuration. The live API, rollback DB, and concurrency scripts were therefore not re-run; their earlier results remain historical evidence. No invitations or database mutations were performed.
+- Corrected README instructions from Vite to Next.js, the test command to `bun run test`, and migration guidance to include later migrations.
+- Still open: real-mailbox invitation/recovery and password setup, Unicode PDF fidelity, and broader authenticated browser/security acceptance. Overall status remains not DONE. The older Questionnaire increment below is historical; its pending statements are superseded by the Administration completion increment above.
+
+### Vercel-connected completion pass — September 12, 2026
+
+- Linked the existing Vercel project and pulled production configuration into ignored `.env.local`. Vercel redacts `DATABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` as sensitive placeholders; no attempt was made to bypass that restriction. Local rollback DB/concurrency verification still requires actual credentials.
+- Added `VERIFY_API_URL` to `scripts/verify-live-api.ts` to verify the deployed API without retrieving privileged secrets. All 13 authenticated reads passed for administrator, student and faculty, including CSV/PDF. Expanded checks passed for anonymous access, seven admin-only routes for each non-admin role, cross-faculty summaries, direct admin-activity privacy, faculty individual-response privacy, and student ownership of direct submission reads. Empty test data limits the strength of direct-row privacy evidence; prior rollback fixtures complement it.
+- One intermediate administrator request reported an unavailable profile; a direct database read confirmed the active administrator and a subsequent full deployed pass succeeded. Cause was not established. Browser verification was performed separately from scripted sign-ins.
+- Browser verified administrator login/dashboard, student directory, and required-field validation on Add student; no student was created by these checks.
+- Replaced PDF character substitution with embedded DejaVu and Droid fallback fonts, included their licenses and serverless tracing rules, and added multilingual, pagination and unsupported-glyph tests. Visual rendering caught invisible subsetted CJK outlines; retaining the full fallback font corrected it. Extracted and rendered sample preserves `José Łukasz Nguyễn 王明` and Greek/Cyrillic department text. This is tested script coverage, not a claim of universal Unicode support. Unsupported glyphs produce HTTP 422 with CSV guidance.
+- All 17 tests, type check, whitespace check and production build passed. Pinned the Vercel install command to Bun 1.4.2 with `--frozen-lockfile`: the previous default Bun 1.3.14 ignored lockfile v3 and re-resolved versions. Final Vercel build used locked Next.js 16.3.4 and reported READY: `dpl_2Aug1ao9JzzTUhp32v9n81ADTs6D`, https://faculty-evaluation-system-zeta.vercel.app/.
+- User supplied a real mailbox for acceptance. Invitation returned 409 because its Auth account exists; configured-account recovery check repeatedly returned 404, so no email was sent and no existing account was modified. Awaiting choice to configure that existing account as a student test account or use a different address, then user-completed password setup. Fresh-account invitation delivery remains unverified.
+- Implementation and deployment have advanced; the plan remains not DONE while email acceptance and the previously recorded broader acceptance gaps remain unresolved.
+
+### Questionnaire increment (historical)
 
 - Added category creation/editing and question creation/editing dialogs. Category order and question active state are editable. Corrected percentage labels to relative weights.
 - Added category PATCH endpoint and path/body validation for questionnaire updates; empty question updates are rejected.

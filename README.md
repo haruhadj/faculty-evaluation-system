@@ -1,6 +1,6 @@
 # Faculty Evaluation System
 
-A role-aware faculty evaluation platform for Our Lady of Assumption College Inc. The active stack is React + Vite, Hono, Supabase Auth/Postgres, Zod, Tailwind CSS, and Drizzle ORM.
+A role-aware faculty evaluation platform for Our Lady of Assumption College Inc. The active stack is Next.js App Router, React, Hono, Supabase Auth/Postgres, Zod, Tailwind CSS, and Drizzle ORM.
 
 ## Local workflow
 
@@ -9,22 +9,32 @@ bun install
 bun run dev
 ```
 
-The web app runs at `http://localhost:5173`; Vite proxies `/api` to the Hono server at `http://localhost:3001`.
+The web app runs at `http://localhost:3000`, with Hono mounted under `/api`. Install Node.js as well as Bun: package scripts use Node for Next.js, TypeScript, and Vitest.
 
 Useful checks:
 
 ```bash
 bun run check
-bun test
+bun run test
 bun run build
 bun run start
 ```
+
+To verify the deployed API against the existing testing accounts without a local service-role key:
+
+```bash
+DOTENV_CONFIG_PATH=.env.local VERIFY_API_URL=https://faculty-evaluation-system-zeta.vercel.app/api bun run verify:api
+```
+
+Vercel may redact sensitive production variables when pulling the environment. Such placeholders cannot run the local database verification scripts. The API check uses caller authentication and performs no record writes or invitations.
+
+PDF reports embed licensed fonts for extended Latin, Greek, Cyrillic and Chinese text. Characters outside the bundled fonts return an export error recommending CSV, which preserves the original text.
 
 ## Supabase setup
 
 The checked-in `.env.example` describes the supported environment variables. The existing public Supabase URL and publishable key are enough for authentication and caller-scoped API access. Keep the service-role key server-only; it is needed only when an administrator invites a new student or faculty Auth account through the API.
 
-Apply [`drizzle/0000_clean_azazel.sql`](./drizzle/0000_clean_azazel.sql) in the Supabase SQL editor before signing in. It creates the domain tables, RLS policies, report view, and atomic `submit_evaluation` database function.
+Apply the checked-in Drizzle migrations in order before deploying dependent application changes. Later migrations add administration, period snapshots, and immutable submissions; the initial migration alone is insufficient. Do not reset or reseed an existing shared database.
 
 To use Drizzle CLI directly, add the Supabase pooler connection string as `DATABASE_URL`, then run:
 
