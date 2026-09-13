@@ -6,12 +6,20 @@ An institutional record book translated into a modern web workspace: navy anchor
 
 ## Color tokens
 
-- Archive navy `#163B5C`: navigation, strong headings, selected rating states.
-- Collegiate gold `#D2AD45`: primary completion actions and term markers.
-- Ledger blue `#4F82A8`: links, informational state, focus support.
-- Paper `#F8FAFC`: app canvas and quiet input surfaces.
-- Rule `#D9E1E8`: table and section dividers.
-- Ink `#203D40`: long-form supporting copy.
+- Archive navy `#163B5C`: the light-theme primary, strong headings, navigation emphasis, and selected rating states.
+- Collegiate gold `#D2AD45` light / `#E0BF5B` dark: consequential actions and term markers, never ambient decoration.
+- Ledger blue `#4F82A8` light / `#8BC8ED` dark: focus rings and interaction support. Informational content uses the separate `info` role.
+- Canvas `#F4F7FA` light / `#0D2234` dark: the application background.
+- Ledger sheet `#FFFEFA` light / `#142F44` dark: cards and primary working surfaces.
+- Rule `#D5E0E8` light / translucent pale blue in dark mode: table, field, and section dividers.
+
+### Semantic theme model
+
+- Components consume semantic roles—`background`, `foreground`, `card`, `popover`, `primary`, `secondary`, `muted`, `subtle`, `accent`, `border`, `input`, and `ring`—rather than switching hard-coded colors per theme.
+- `info`, `success`, `warning`, and `destructive` each provide strong foreground and muted-surface variants. Status remains legible in both themes and always pairs color with text.
+- The sidebar has its own semantic surface, foreground, primary, accent, border, and focus-ring roles so it stays distinct without becoming a separate visual system.
+- Light and dark themes preserve the same hierarchy rather than mechanically inverting colors. On first switchable use, follow the system preference; thereafter preserve the user's choice and synchronize it across tabs.
+- The authentication form panel remains a controlled paper-light reading surface in either surrounding theme; use its local tokens rather than global color overrides.
 
 ## Type roles
 

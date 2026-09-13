@@ -58,7 +58,7 @@ function Avatar({ name }: { name: string }) {
     .slice(0, 2)
     .join("");
   return (
-    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#dce8f2] text-[11px] font-extrabold text-[#275b83]">
+    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-info-muted text-[11px] font-extrabold text-info">
       {initials}
     </div>
   );
@@ -66,7 +66,7 @@ function Avatar({ name }: { name: string }) {
 
 function LoadingBlock({ label }: { label: string }) {
   return (
-    <div className="border border-[#d9e1e8] bg-white p-8 text-center text-[12px] font-semibold text-[#70817f]">
+    <div className="rounded-xl border border-border bg-card p-8 text-center text-[12px] font-semibold text-muted-foreground">
       {label}
     </div>
   );
@@ -91,21 +91,19 @@ export function StudentDashboardConnected({
   if (pending.error) return <LoadingBlock label={pending.error.message} />;
 
   const assignments = pending.data?.data ?? [];
-  const submittedCount = history.data?.data.filter(item => item.period.is_active).length ?? 0;
+  const submittedCount =
+    history.data?.data.filter(item => item.period.is_active).length ?? 0;
   const total = submittedCount + assignments.length;
   const progress = total ? Math.round((submittedCount / total) * 100) : 0;
 
   return (
     <>
       <div className="grid gap-4 md:grid-cols-[1.15fr_0.85fr]">
-        <section className="border-l-4 border-[#d2ad45] bg-[#f3e8bd] p-6 sm:p-8">
-          <p className="text-[11px] font-bold text-[#785519]">
-            Student feedback
-          </p>
-          <h2 className="mt-4 max-w-xl font-display text-[30px] leading-tight text-[#163b5c]">
+        <section className="rounded-xl border border-border bg-warning-muted p-6 sm:p-8">
+          <h2 className="max-w-xl font-display text-[30px] leading-tight text-foreground">
             Your feedback matters to the people teaching you.
           </h2>
-          <p className="mt-3 max-w-md text-[12px] font-semibold leading-6 text-[#695124]">
+          <p className="mt-3 max-w-md text-[12px] font-semibold leading-6 text-warning-foreground">
             Take a few minutes to share thoughtful, confidential feedback about
             this semester.
           </p>
@@ -114,34 +112,30 @@ export function StudentDashboardConnected({
               onClick={() =>
                 onNavigate(`/student/evaluate/${assignments[0].faculty_id}`)
               }
-              className="mt-7 bg-[#163b5c] px-4 py-3 text-[11px] font-extrabold text-white hover:bg-[#234e73]"
+              className="mt-7 bg-primary px-4 py-3 text-[11px] font-extrabold text-primary-foreground hover:bg-primary/90"
             >
               Start an evaluation
             </Button>
           )}
         </section>
-        <section className="bg-[#163b5c] p-6 text-white sm:p-8">
-          <p className="text-[11px] font-bold text-[#eab25f]">
-            Semester progress
-          </p>
+        <section className="rounded-xl bg-primary p-6 text-primary-foreground sm:p-8">
+          <p className="text-[11px] font-bold text-accent">Semester progress</p>
           <div className="mt-5 flex items-end justify-between">
             <p className="font-display text-[42px] leading-none">
               {submittedCount}{" "}
-              <span className="font-sans text-[16px] text-white/55">
+              <span className="font-sans text-[16px] text-primary-foreground/55">
                 of {total}
               </span>
             </p>
-            <span className="text-[10px] font-bold text-[#eab25f]">
-              submitted
-            </span>
+            <span className="text-[10px] font-bold text-accent">submitted</span>
           </div>
-          <div className="mt-6 h-2 overflow-hidden bg-white/15">
+          <div className="mt-6 h-2 overflow-hidden bg-primary-foreground/15">
             <div
-              className="h-full bg-[#e7cf83]"
+              className="h-full bg-accent"
               style={{ width: `${progress}%` }}
             />
           </div>
-          <p className="mt-4 text-[11px] leading-5 text-white/70">
+          <p className="mt-4 text-[11px] leading-5 text-primary-foreground/70">
             Submitted evaluations are final. Your responses are only presented
             as part of an aggregate report.
           </p>
@@ -149,25 +143,25 @@ export function StudentDashboardConnected({
       </div>
       <div className="mt-8 flex items-end justify-between">
         <div>
-          <p className="text-[11px] font-bold text-[#9b7a25]">To do next</p>
-          <h2 className="mt-2 font-display text-[25px] text-[#163b5c]">
+          <p className="text-[11px] font-bold text-warning">To do next</p>
+          <h2 className="mt-2 font-display text-[25px] text-foreground">
             Faculty waiting for your feedback
           </h2>
         </div>
         <button
           onClick={() => onNavigate("/student/history")}
-          className="text-[11px] font-extrabold text-[#275b83]"
+          className="text-[11px] font-extrabold text-info"
         >
           View history
         </button>
       </div>
       {assignments.length === 0 ? (
-        <div className="mt-4 border border-[#d9e1e8] bg-white p-8 text-center">
-          <Check className="mx-auto text-[#2c9992]" />
-          <h3 className="mt-4 font-display text-[22px] text-[#163b5c]">
+        <div className="mt-4 rounded-xl border border-border bg-card p-8 text-center">
+          <Check className="mx-auto text-success" />
+          <h3 className="mt-4 font-display text-[22px] text-foreground">
             You're all caught up.
           </h3>
-          <p className="mt-2 text-[12px] text-[#70817f]">
+          <p className="mt-2 text-[12px] text-muted-foreground">
             There are no pending evaluations this term.
           </p>
         </div>
@@ -178,30 +172,30 @@ export function StudentDashboardConnected({
             return (
               <article
                 key={`${item.faculty_id}-${item.period.id}`}
-                className="border border-[#d9e1e8] bg-white p-5"
+                className="rounded-xl border border-border bg-card p-5 transition hover:border-info/60"
               >
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <Avatar name={name} />
                     <div>
-                      <h3 className="text-[12px] font-extrabold text-[#163b5c]">
+                      <h3 className="text-[12px] font-extrabold text-foreground">
                         {name}
                       </h3>
-                      <p className="mt-1 text-[10px] text-[#70817f]">
+                      <p className="mt-1 text-[10px] text-muted-foreground">
                         {item.faculty.position}
                       </p>
                     </div>
                   </div>
-                  <span className="bg-[#fff3df] px-2 py-1 text-[9px] font-extrabold text-[#9a6d20]">
+                  <span className="bg-warning-muted px-2 py-1 text-[9px] font-extrabold text-warning">
                     Pending
                   </span>
                 </div>
-                <div className="mt-5 flex items-center justify-between border-t border-[#e7edf2] pt-4">
+                <div className="mt-5 flex items-center justify-between border-t border-border/70 pt-4">
                   <div>
-                    <p className="text-[10px] font-extrabold text-[#607370]">
+                    <p className="text-[10px] font-extrabold text-muted-foreground">
                       {item.course_code || item.faculty.department}
                     </p>
-                    <p className="mt-1 text-[10px] text-[#899794]">
+                    <p className="mt-1 text-[10px] text-subtle">
                       {item.period.semester} · {item.period.school_year}
                     </p>
                   </div>
@@ -209,7 +203,7 @@ export function StudentDashboardConnected({
                     onClick={() =>
                       onNavigate(`/student/evaluate/${item.faculty_id}`)
                     }
-                    className="flex items-center gap-1 bg-[#163b5c] px-3 py-2.5 text-[10px] font-extrabold text-white"
+                    className="flex items-center gap-1 rounded-lg bg-primary px-3 py-2.5 text-[10px] font-extrabold text-primary-foreground hover:bg-primary/90"
                   >
                     Evaluate <ChevronRight size={13} />
                   </button>
@@ -219,14 +213,14 @@ export function StudentDashboardConnected({
           })}
         </div>
       )}
-      <div className="mt-7 border border-[#d9e1e8] bg-[#edf2f6] p-5">
+      <div className="mt-7 rounded-xl border border-border bg-muted p-5">
         <div className="flex items-start gap-3">
-          <LifeBuoy className="mt-0.5 text-[#275b83]" size={18} />
+          <LifeBuoy className="mt-0.5 text-info" size={18} />
           <div>
-            <p className="text-[11px] font-extrabold text-[#385c59]">
+            <p className="text-[11px] font-extrabold text-success">
               A little reminder
             </p>
-            <p className="mt-1 text-[11px] leading-5 text-[#607370]">
+            <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
               Choose the response that best matches your experience. The
               four-point scale intentionally has no neutral option.
             </p>
@@ -247,22 +241,22 @@ export function StudentHistoryConnected() {
   if (history.error) return <LoadingBlock label={history.error.message} />;
   const items = history.data?.data ?? [];
   return (
-    <section className="border border-[#d9e1e8] bg-white">
-      <header className="border-b border-[#e7edf2] p-5 sm:p-6">
-        <p className="text-[11px] font-bold text-[#9b7a25]">Your submissions</p>
-        <h2 className="mt-2 font-display text-[25px] text-[#163b5c]">
+    <section className="rounded-xl border border-border bg-card">
+      <header className="border-b border-border/70 p-5 sm:p-6">
+        <p className="text-[11px] font-bold text-warning">Your submissions</p>
+        <h2 className="mt-2 font-display text-[25px] text-foreground">
           Evaluation history
         </h2>
-        <p className="mt-1 text-[11px] text-[#70817f]">
+        <p className="mt-1 text-[11px] text-muted-foreground">
           Submitted evaluations are final and cannot be edited.
         </p>
       </header>
       {items.length === 0 ? (
-        <p className="p-8 text-center text-[12px] text-[#70817f]">
+        <p className="p-8 text-center text-[12px] text-muted-foreground">
           Your completed evaluations will appear here.
         </p>
       ) : (
-        <div className="divide-y divide-[#edf0eb]">
+        <div className="divide-y divide-border/70">
           {items.map(item => {
             const name = personName(item.faculty.profile);
             return (
@@ -273,26 +267,26 @@ export function StudentHistoryConnected() {
                 <div className="flex items-center gap-3">
                   <Avatar name={name} />
                   <div>
-                    <p className="text-[12px] font-extrabold text-[#163b5c]">
+                    <p className="text-[12px] font-extrabold text-foreground">
                       {name}
                     </p>
-                    <p className="mt-1 text-[10px] text-[#70817f]">
+                    <p className="mt-1 text-[10px] text-muted-foreground">
                       {item.faculty.department}
                     </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-6">
                   <div>
-                    <p className="text-[9px] font-extrabold text-[#899794]">
+                    <p className="text-[9px] font-extrabold text-subtle">
                       Submitted
                     </p>
-                    <p className="mt-1 text-[11px] font-semibold text-[#607370]">
+                    <p className="mt-1 text-[11px] font-semibold text-muted-foreground">
                       {new Intl.DateTimeFormat("en-PH", {
                         dateStyle: "long",
                       }).format(new Date(item.submitted_at))}
                     </p>
                   </div>
-                  <span className="bg-[#e3edf4] px-2.5 py-1 text-[9px] font-extrabold text-[#275b83]">
+                  <span className="bg-info-muted px-2.5 py-1 text-[9px] font-extrabold text-info">
                     Recorded
                   </span>
                 </div>
@@ -383,20 +377,20 @@ export function EvaluationConnected({
 
   if (step === "done")
     return (
-      <div className="mx-auto max-w-2xl border border-[#d9e1e8] bg-white p-8 text-center sm:p-12">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#dce8f2] text-[#275b83]">
+      <div className="mx-auto max-w-2xl rounded-xl border border-border bg-card p-8 text-center sm:p-12">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-info-muted text-info">
           <Check size={28} />
         </div>
-        <h2 className="mt-5 font-display text-[32px] text-[#163b5c]">
+        <h2 className="mt-5 font-display text-[32px] text-foreground">
           Evaluation submitted
         </h2>
-        <p className="mx-auto mt-3 max-w-md text-[12px] leading-6 text-[#70817f]">
+        <p className="mx-auto mt-3 max-w-md text-[12px] leading-6 text-muted-foreground">
           Your feedback has been recorded and can no longer be edited. It will
           only be shared as part of an aggregate report.
         </p>
         <Button
           onClick={() => onNavigate("/student/dashboard")}
-          className="mt-8 bg-[#163b5c] px-5 py-3 text-white"
+          className="mt-8 bg-primary px-5 py-3 text-primary-foreground"
         >
           Return to overview
         </Button>
@@ -407,34 +401,36 @@ export function EvaluationConnected({
     <div className="mx-auto max-w-4xl">
       <button
         onClick={() => onNavigate("/student/dashboard")}
-        className="mb-6 flex items-center gap-2 text-[11px] font-extrabold text-[#70817f]"
+        className="mb-6 flex items-center gap-2 text-[11px] font-extrabold text-muted-foreground"
       >
         <ArrowLeft size={15} /> Back to overview
       </button>
-      <header className="mb-5 bg-[#163b5c] p-6 text-white sm:p-8">
+      <header className="mb-5 rounded-xl bg-primary p-6 text-primary-foreground shadow-[0_14px_30px_rgba(9,35,54,0.16)] sm:p-8 lg:sticky lg:top-[84px] lg:z-20">
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-start">
           <div>
-            <p className="text-[11px] font-bold text-[#eab25f]">
+            <p className="text-[11px] font-bold text-accent">
               Faculty evaluation
             </p>
             <h1 className="mt-3 font-display text-[29px]">{name}</h1>
-            <p className="mt-1 text-[11px] text-white/70">
+            <p className="mt-1 text-[11px] text-primary-foreground/70">
               {assignment?.faculty.position} · {assignment?.faculty.department}
             </p>
           </div>
           <div className="sm:text-right">
-            <p className="text-[10px] font-bold text-white/60">Progress</p>
-            <p className="mt-1 font-display text-[24px] text-[#eab25f]">
+            <p className="text-[10px] font-bold text-primary-foreground/60">
+              Progress
+            </p>
+            <p className="mt-1 font-display text-[24px] text-accent">
               {answered}{" "}
-              <span className="font-sans text-[13px] text-white/60">
+              <span className="font-sans text-[13px] text-primary-foreground/60">
                 / {criteriaCount}
               </span>
             </p>
           </div>
         </div>
-        <div className="mt-7 h-1.5 overflow-hidden bg-white/15">
+        <div className="mt-7 h-1.5 overflow-hidden bg-primary-foreground/15">
           <div
-            className="h-full bg-[#e7cf83]"
+            className="h-full bg-accent"
             style={{
               width: `${criteriaCount ? (answered / criteriaCount) * 100 : 0}%`,
             }}
@@ -442,11 +438,8 @@ export function EvaluationConnected({
         </div>
       </header>
       {step === "review" ? (
-        <section className="border border-[#d9e1e8] bg-white p-6 sm:p-8">
-          <p className="text-[11px] font-bold text-[#275b83]">
-            Review before submitting
-          </p>
-          <h2 className="mt-2 font-display text-[27px] text-[#163b5c]">
+        <section className="rounded-xl border border-border bg-card p-6 sm:p-8">
+          <h2 className="font-display text-[27px] text-foreground">
             Your feedback is ready.
           </h2>
           <div className="mt-6 grid gap-3 sm:grid-cols-3">
@@ -456,32 +449,32 @@ export function EvaluationConnected({
                 values.reduce<number>((sum, value) => sum + value, 0) /
                 values.length;
               return (
-                <div key={category.id} className="bg-[#edf2f6] p-4">
-                  <p className="text-[10px] font-extrabold text-[#607370]">
+                <div key={category.id} className="rounded-lg bg-muted p-4">
+                  <p className="text-[10px] font-extrabold text-muted-foreground">
                     {category.name}
                   </p>
-                  <p className="mt-2 font-display text-[26px] text-[#163b5c]">
+                  <p className="mt-2 font-display text-[26px] text-foreground">
                     {average.toFixed(2)}
                   </p>
-                  <p className="mt-1 text-[9px] font-bold text-[#899794]">
+                  <p className="mt-1 text-[9px] font-bold text-subtle">
                     category average
                   </p>
                 </div>
               );
             })}
           </div>
-          <div className="mt-5 border border-[#e7edf2] p-4">
-            <p className="text-[10px] font-extrabold text-[#899794]">
+          <div className="mt-5 rounded-lg border border-border/70 p-4">
+            <p className="text-[10px] font-extrabold text-subtle">
               Overall comment
             </p>
-            <p className="mt-2 text-[12px] leading-6 text-[#607370]">
+            <p className="mt-2 text-[12px] leading-6 text-muted-foreground">
               {comment || "No comment added."}
             </p>
           </div>
           {submit.error && (
             <p
               role="alert"
-              className="mt-4 bg-[#fff0ed] p-3 text-[11px] font-semibold text-[#875143]"
+              className="mt-4 bg-destructive-muted p-3 text-[11px] font-semibold text-destructive"
             >
               {submit.error.message}
             </p>
@@ -489,14 +482,14 @@ export function EvaluationConnected({
           <div className="mt-7 flex flex-col-reverse justify-between gap-3 sm:flex-row">
             <button
               onClick={() => setStep("form")}
-              className="px-4 py-3 text-[11px] font-extrabold text-[#70817f]"
+              className="px-4 py-3 text-[11px] font-extrabold text-muted-foreground"
             >
               Edit responses
             </button>
             <Button
               disabled={submit.isPending}
               onClick={() => submit.mutate()}
-              className="bg-[#d2ad45] px-5 py-3 text-[11px] font-extrabold text-white hover:bg-[#b18d2e]"
+              className="bg-accent px-5 py-3 text-[11px] font-extrabold text-accent-foreground hover:bg-accent/90"
             >
               <Check size={15} />{" "}
               {submit.isPending ? "Submitting…" : "Submit evaluation"}
@@ -508,18 +501,15 @@ export function EvaluationConnected({
           {categories.map(category => (
             <section
               key={category.id}
-              className="border border-[#d9e1e8] bg-white p-5 sm:p-7"
+              className="scroll-mt-24 rounded-xl border border-border bg-card p-5 sm:p-7"
             >
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="text-[11px] font-bold text-[#275b83]">
-                    Evaluation category
-                  </p>
-                  <h2 className="mt-2 font-display text-[23px] text-[#163b5c]">
+                  <h2 className="font-display text-[23px] text-foreground">
                     {category.name}
                   </h2>
                 </div>
-                <span className="text-[10px] font-bold text-[#899794]">
+                <span className="text-[10px] font-bold text-subtle">
                   {category.criteria.filter(item => ratings[item.id]).length} /{" "}
                   {category.criteria.length} answered
                 </span>
@@ -528,10 +518,10 @@ export function EvaluationConnected({
                 {category.criteria.map((criterion, index) => (
                   <fieldset
                     key={criterion.id}
-                    className="border-t border-[#e7edf2] pt-5 first:border-t-0 first:pt-0"
+                    className="border-t border-border/70 pt-5 first:border-t-0 first:pt-0"
                   >
-                    <legend className="w-full text-[12px] font-semibold leading-6 text-[#526664]">
-                      <span className="mr-2 text-[10px] font-extrabold text-[#899794]">
+                    <legend className="w-full text-[12px] font-semibold leading-6 text-muted-foreground">
+                      <span className="mr-2 text-[10px] font-extrabold text-subtle">
                         {String(index + 1).padStart(2, "0")}
                       </span>
                       {criterion.description}
@@ -548,12 +538,12 @@ export function EvaluationConnected({
                               [criterion.id]: value,
                             }))
                           }
-                          className={`min-h-16 border px-2 py-2 text-center ${ratings[criterion.id] === value ? "border-[#163b5c] bg-[#163b5c] text-white" : "border-[#d9e1e8] bg-[#f8fafc] text-[#607370] hover:border-[#4f82a8]"}`}
+                          className={`min-h-16 rounded-lg border px-2 py-2 text-center ${ratings[criterion.id] === value ? "border-primary bg-primary text-primary-foreground shadow-[0_6px_16px_rgba(9,35,54,0.16)]" : "border-border bg-background text-muted-foreground hover:border-info hover:bg-info-muted"}`}
                         >
                           <span className="block font-display text-[18px]">
                             {value}
                           </span>
-                          <span className="mt-1 block text-[9px] font-bold leading-3">
+                          <span className="mt-1 block text-[11px] font-bold leading-4">
                             {labels[value]}
                           </span>
                         </button>
@@ -564,10 +554,10 @@ export function EvaluationConnected({
               </div>
             </section>
           ))}
-          <section className="border border-[#d9e1e8] bg-white p-5 sm:p-7">
+          <section className="rounded-xl border border-border bg-card p-5 sm:p-7">
             <label
               htmlFor="overall-comment"
-              className="font-display text-[23px] text-[#163b5c]"
+              className="font-display text-[23px] text-foreground"
             >
               Anything else to share?
             </label>
@@ -577,13 +567,13 @@ export function EvaluationConnected({
               onChange={event => setComment(event.target.value)}
               maxLength={2000}
               placeholder="Share a specific observation or suggestion (optional)"
-              className="mt-5 min-h-28 w-full resize-y border border-[#d9e1e8] bg-[#f8fafc] p-4 text-[12px] leading-6 text-[#163b5c] outline-none focus:border-[#4f82a8] focus:ring-2 focus:ring-[#dce8f2]"
+              className="mt-5 min-h-28 w-full resize-y rounded-lg border border-input bg-background p-4 text-[12px] leading-6 text-foreground outline-none focus:border-info focus:ring-2 focus:ring-info-muted"
             />
             <div className="mt-6 flex justify-end">
               <Button
                 disabled={!criteriaCount || answered !== criteriaCount}
                 onClick={() => setStep("review")}
-                className="bg-[#163b5c] px-5 py-3 text-[11px] font-extrabold text-white disabled:bg-[#d3dbd7]"
+                className="bg-primary px-5 py-3 text-[11px] font-extrabold text-primary-foreground disabled:bg-muted disabled:text-subtle"
               >
                 Review responses <ClipboardCheck size={15} />
               </Button>

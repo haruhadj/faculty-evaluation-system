@@ -65,7 +65,7 @@ export function AccountSettingsDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#163b5c]/35 px-4 py-8 backdrop-blur-[2px] sm:items-center"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-primary/35 px-4 py-8 backdrop-blur-[2px] sm:items-center"
       role="presentation"
       onMouseDown={event => {
         if (event.target === event.currentTarget && !saving) onClose();
@@ -75,20 +75,17 @@ export function AccountSettingsDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="account-settings-title"
-        className="w-full max-w-[520px] border border-[#d9e1e8] bg-[#f8fafc] text-[#163b5c] shadow-[0_28px_80px_rgba(15,54,91,0.22)]"
+        className="w-full max-w-[520px] overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-[0_28px_80px_rgba(9,35,54,0.28)]"
       >
-        <div className="flex items-start justify-between border-b border-[#d9e1e8] px-6 py-5 sm:px-7">
+        <div className="flex items-start justify-between border-b border-border px-6 py-5 sm:px-7">
           <div>
-            <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#2c9992]">
-              Your account
-            </p>
             <h2
               id="account-settings-title"
-              className="mt-2 font-display text-[28px] leading-none tracking-[-0.02em]"
+              className="font-display text-[28px] leading-none tracking-[-0.02em]"
             >
               Account settings
             </h2>
-            <p className="mt-2 max-w-sm text-[12px] leading-5 text-[#70817f]">
+            <p className="mt-2 max-w-sm text-[12px] leading-5 text-muted-foreground">
               Keep your name and workspace preferences up to date.
             </p>
           </div>
@@ -97,7 +94,7 @@ export function AccountSettingsDialog({
             onClick={onClose}
             disabled={saving}
             aria-label="Close account settings"
-            className="rounded-[8px] p-2 text-[#899794] transition hover:bg-[#edf2f6] hover:text-[#163b5c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4f82a8] disabled:opacity-50"
+            className="rounded-[8px] p-2 text-subtle transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info disabled:opacity-50"
           >
             <X size={18} />
           </button>
@@ -108,7 +105,7 @@ export function AccountSettingsDialog({
             <div>
               <label
                 htmlFor="account-full-name"
-                className="text-[11px] font-bold text-[#526664]"
+                className="text-[11px] font-bold text-muted-foreground"
               >
                 Full name
               </label>
@@ -120,80 +117,82 @@ export function AccountSettingsDialog({
                 autoFocus
                 autoComplete="name"
                 maxLength={120}
-                className="mt-2 h-11 w-full border border-[#c9d6df] bg-white px-3 text-[13px] outline-none transition focus:border-[#4f82a8] focus:ring-2 focus:ring-[#dce8f2]"
+                className="mt-2 h-11 w-full rounded-lg border border-input bg-background px-3 text-[13px] outline-none transition focus:border-info focus:ring-2 focus:ring-info-muted"
               />
-              <p className="mt-2 text-[10px] text-[#899794]">
+              <p className="mt-2 text-[10px] text-subtle">
                 This name appears in your portal navigation and account menu.
               </p>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <p className="text-[11px] font-bold text-[#526664]">
+                <p className="text-[11px] font-bold text-muted-foreground">
                   Email address
                 </p>
-                <div className="mt-2 flex h-11 items-center gap-2 border border-[#d9e1e8] bg-[#edf2f6] px-3 text-[12px] text-[#6e807d]">
+                <div className="mt-2 flex h-11 items-center gap-2 rounded-lg border border-border bg-muted px-3 text-[12px] text-muted-foreground">
                   <LockKeyhole size={14} />
                   <span className="truncate">{session?.user.email ?? "—"}</span>
                 </div>
               </div>
               <div>
-                <p className="text-[11px] font-bold text-[#526664]">
+                <p className="text-[11px] font-bold text-muted-foreground">
                   Workspace role
                 </p>
-                <div className="mt-2 flex h-11 items-center border border-[#d9e1e8] bg-[#edf2f6] px-3 text-[12px] font-bold text-[#526664]">
+                <div className="mt-2 flex h-11 items-center rounded-lg border border-border bg-muted px-3 text-[12px] font-bold text-muted-foreground">
                   {roleLabel}
                 </div>
               </div>
             </div>
 
-            <div className="border-t border-[#e2e9ee] pt-5">
-              <p className="text-[11px] font-bold text-[#526664]">Appearance</p>
+            <div className="border-t border-border pt-5">
+              <p className="text-[11px] font-bold text-muted-foreground">
+                Appearance
+              </p>
               <button
                 type="button"
                 onClick={() => toggleTheme?.()}
                 disabled={!toggleTheme}
-                className="mt-3 flex w-full items-center justify-between border border-[#d9e1e8] bg-white px-3.5 py-3 text-left transition hover:border-[#9fb7c9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4f82a8] disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-3 flex w-full items-center justify-between rounded-lg border border-border bg-background px-3.5 py-3 text-left transition hover:border-info/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <span className="flex items-center gap-3">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#edf2f6] text-[#163b5c]">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-muted text-foreground">
                     {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
                   </span>
                   <span>
-                    <span className="block text-[12px] font-bold text-[#163b5c]">
+                    <span className="block text-[12px] font-bold text-foreground">
                       {theme === "dark" ? "Dark mode" : "Light mode"}
                     </span>
-                    <span className="mt-0.5 block text-[10px] text-[#899794]">
+                    <span className="mt-0.5 block text-[10px] text-subtle">
                       Use the {theme === "dark" ? "light" : "dark"} theme
                     </span>
                   </span>
                 </span>
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#2c9992]">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-success">
                   Change
                 </span>
               </button>
             </div>
 
-            <p className="border-l-2 border-[#d2ad45] bg-[#fffaf0] px-3 py-2.5 text-[10px] leading-5 text-[#75633b]">
+            <p className="rounded-lg border border-border bg-warning-muted px-3 py-2.5 text-[10px] leading-5 text-warning-foreground">
               Evaluation responses remain confidential. Your account details do
               not change how submitted evaluations are reported.
             </p>
           </div>
 
-          <div className="flex items-center justify-end gap-3 border-t border-[#d9e1e8] bg-white px-6 py-4 sm:px-7">
+          <div className="flex items-center justify-end gap-3 border-t border-border bg-card px-6 py-4 sm:px-7">
             <Button
               type="button"
               variant="ghost"
               onClick={onClose}
               disabled={saving}
-              className="h-10 rounded-[8px] px-4 text-[11px] font-extrabold text-[#70817f] hover:bg-[#edf2f6]"
+              className="h-10 rounded-[8px] px-4 text-[11px] font-extrabold text-muted-foreground hover:bg-muted"
             >
               Cancel
             </Button>
             <Button
               type="submit"
               disabled={!canSave || saving}
-              className="h-10 rounded-[8px] bg-[#163b5c] px-4 text-[11px] font-extrabold text-white hover:bg-[#234e73]"
+              className="h-10 rounded-[8px] bg-primary px-4 text-[11px] font-extrabold text-primary-foreground hover:bg-primary/90"
             >
               {saving ? (
                 "Saving…"

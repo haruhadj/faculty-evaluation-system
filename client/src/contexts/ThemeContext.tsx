@@ -24,21 +24,36 @@ export function ThemeProvider({
   const [theme, setTheme] = useState<Theme>(() => {
     if (!switchable || typeof window === "undefined") return defaultTheme;
     const stored = window.localStorage.getItem("faculty-pulse-theme");
-    return stored === "dark" || stored === "light" ? stored : defaultTheme;
+    if (stored === "dark" || stored === "light") return stored;
+    return window.matchMedia("(prefers-color-scheme: dark)").matches
+      ? "dark"
+      : defaultTheme;
   });
 
   useEffect(() => {
     const root = document.documentElement;
-    if (theme === "dark") {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
+    root.classList.toggle("dark", theme === "dark");
+    root.dataset.theme = theme;
+    root.style.colorScheme = theme;
 
     if (switchable) {
       window.localStorage.setItem("faculty-pulse-theme", theme);
     }
   }, [theme, switchable]);
+
+  useEffect(() => {
+    if (!switchable) return;
+    const syncTheme = (event: StorageEvent) => {
+      if (
+        event.key === "faculty-pulse-theme" &&
+        (event.newValue === "light" || event.newValue === "dark")
+      ) {
+        setTheme(event.newValue);
+      }
+    };
+    window.addEventListener("storage", syncTheme);
+    return () => window.removeEventListener("storage", syncTheme);
+  }, [switchable]);
 
   const toggleTheme = switchable
     ? () => {

@@ -2,7 +2,12 @@ import { useAuth } from "@/hooks/useAuth";
 import { AccountSettingsDialog } from "@/components/AccountSettingsDialog";
 import { PersonEditor } from "@/features/admin/PersonEditor";
 import { QuestionnaireEditor } from "@/features/admin/QuestionnaireEditor";
-import { ArchiveAccount, PeriodAdministration, RecentActivity, AccountAdministration } from "@/features/admin/Administration";
+import {
+  ArchiveAccount,
+  PeriodAdministration,
+  RecentActivity,
+  AccountAdministration,
+} from "@/features/admin/Administration";
 import { StudentImport } from "@/features/admin/StudentImport";
 import { EvaluationMonitor } from "@/features/admin/EvaluationMonitor";
 import { PerformanceReports } from "@/features/admin/PerformanceReports";
@@ -48,13 +53,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useTheme } from "../contexts/ThemeContext";
 
-gsap.registerPlugin(ScrollTrigger, useGSAP);
+gsap.registerPlugin(useGSAP);
 
 type Role = "admin" | "student" | "faculty";
 type RouteKey =
@@ -158,9 +162,9 @@ const pendingFaculty = [
 ];
 
 const chartData = [
-  { label: "Academic", value: 3.78, width: "94%", color: "bg-[#e7cf83]" },
-  { label: "Learning", value: 3.69, width: "87%", color: "bg-[#4f82a8]" },
-  { label: "Attitude", value: 3.86, width: "97%", color: "bg-[#d2ad45]" },
+  { label: "Academic", value: 3.78, width: "94%", color: "bg-accent" },
+  { label: "Learning", value: 3.69, width: "87%", color: "bg-info" },
+  { label: "Attitude", value: 3.86, width: "97%", color: "bg-accent" },
 ];
 
 const roleInfo: Record<
@@ -171,7 +175,7 @@ const roleInfo: Record<
     label: "Administrator",
     name: "Helena Dela Cruz",
     initials: "HD",
-    color: "bg-[#163b5c]",
+    color: "bg-primary",
   },
   student: {
     label: "Student",
@@ -183,7 +187,7 @@ const roleInfo: Record<
     label: "Faculty member",
     name: "Dr. Maria Santos",
     initials: "MS",
-    color: "bg-[#4f82a8]",
+    color: "bg-info",
   },
 };
 
@@ -211,11 +215,11 @@ function Avatar({
   size?: "sm" | "md" | "lg";
 }) {
   const palette: Record<string, string> = {
-    ink: "bg-[#163b5c] text-white",
-    coral: "bg-[#ead9d0] text-[#875143]",
-    teal: "bg-[#dce8f2] text-[#275b83]",
-    amber: "bg-[#f2e6bd] text-[#80651e]",
-    lavender: "bg-[#e3e0ef] text-[#625083]",
+    ink: "bg-primary text-primary-foreground",
+    coral: "bg-destructive-muted text-destructive",
+    teal: "bg-info-muted text-info",
+    amber: "bg-warning-muted text-warning",
+    lavender: "bg-info-muted text-info",
   };
   const sizes = {
     sm: "h-8 w-8 text-[10px]",
@@ -231,45 +235,27 @@ function Avatar({
   );
 }
 
-function Logo({ compact = false }: { compact?: boolean }) {
-  return (
-    <div className="flex items-center gap-3">
-      <div className="relative flex h-11 w-11 items-center justify-center rounded-full border-[3px] border-[#d2ad45] bg-[#163b5c] text-[#f4df9a] shadow-[0_3px_10px_rgba(15,54,91,0.15)]">
-        <div className="absolute inset-[5px] rounded-full border border-[#f4df9a]/80" />
-        <span className="relative font-display text-[15px] leading-none">
-          O
-        </span>
-      </div>
-      {!compact && (
-        <div>
-          <p className="font-display text-[18px] leading-none text-[#163b5c]">
-            Our Lady of Assumption
-          </p>
-          <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.13em] text-[#73879a]">
-            College · Est. 1989
-          </p>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function SectionEyebrow({
-  children,
-  color = "coral",
+function Logo({
+  compact = false,
+  inverse = false,
 }: {
-  children: React.ReactNode;
-  color?: "coral" | "teal" | "saffron";
+  compact?: boolean;
+  inverse?: boolean;
 }) {
-  const dots = {
-    coral: "bg-[#d2ad45]",
-    teal: "bg-[#4f82a8]",
-    saffron: "bg-[#e7cf83]",
-  };
   return (
-    <div className="mb-3 flex items-center gap-2 text-[11px] font-bold text-[#73879a]">
-      <span className={`h-2 w-2 rounded-full ${dots[color]}`} />
-      {children}
+    <div className={compact ? "text-center" : "border-l border-accent pl-3"}>
+      <p
+        className={`font-display leading-none ${compact ? "text-[13px] font-bold" : "text-[18px]"} ${inverse ? "text-primary-foreground" : "text-foreground"}`}
+      >
+        {compact ? "OLAC" : "Our Lady of Assumption"}
+      </p>
+      {!compact && (
+        <p
+          className={`mt-1 text-[9px] font-bold uppercase tracking-[0.13em] ${inverse ? "text-primary-foreground/60" : "text-subtle"}`}
+        >
+          College · Est. 1989
+        </p>
+      )}
     </div>
   );
 }
@@ -290,28 +276,28 @@ function StatCard({
   trend?: string;
 }) {
   return (
-    <div className="metric-enter group relative overflow-hidden border border-[#d9e1e8] bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,54,91,0.04)] transition hover:-translate-y-0.5 hover:border-[#9fb7c9] hover:shadow-[0_12px_28px_rgba(15,54,91,0.09)]">
+    <div className="metric-enter group relative overflow-hidden rounded-xl border border-border bg-card px-5 py-4 transition hover:border-info/50">
       <div className={`absolute left-0 top-0 h-full w-1 ${tone}`} />
       <div className="flex items-center justify-between gap-3">
-        <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#788988]">
+        <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-subtle">
           {label}
         </span>
-        <div className="flex h-8 w-8 items-center justify-center rounded-full border border-[#d9e1e8] bg-[#f8fafc] text-[#163b5c]">
+        <div className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground">
           <Icon size={15} strokeWidth={1.8} />
         </div>
       </div>
       <div className="mt-5 flex items-end justify-between gap-2">
-        <p className="font-display text-[32px] leading-none tracking-tight text-[#163b5c]">
+        <p className="font-display text-[32px] leading-none tracking-tight text-foreground">
           {value}
         </p>
         {trend && (
-          <span className="dark-trend-badge mb-0.5 flex items-center gap-1 border border-[#c9dce7] bg-[#eef5f8] px-2 py-1 text-[9px] font-extrabold text-[#275b83]">
+          <span className="dark-trend-badge mb-0.5 flex items-center gap-1 border border-[#c9dce7] bg-info-muted px-2 py-1 text-[9px] font-extrabold text-info">
             <ArrowUpRight size={11} />
             {trend}
           </span>
         )}
       </div>
-      <p className="mt-3 text-[10px] font-medium text-[#9aa6a3]">{note}</p>
+      <p className="mt-3 text-[10px] font-medium text-subtle">{note}</p>
     </div>
   );
 }
@@ -412,7 +398,7 @@ function Sidebar({
     : roleInfo[role];
   return (
     <aside
-      className={`${mobile ? "flex" : "hidden lg:flex"} min-h-screen shrink-0 flex-col border-r border-[#d9e1e8] bg-[#f4f7fa] px-3 py-5 transition-all duration-200 ${collapsed ? "w-[76px]" : "w-[224px]"}`}
+      className={`${mobile ? "flex" : "hidden lg:flex"} sticky top-0 h-screen shrink-0 flex-col border-r border-sidebar-border bg-sidebar px-3 py-5 text-sidebar-foreground transition-all duration-200 ${collapsed ? "w-[76px]" : "w-[232px]"}`}
     >
       <div
         className={`flex items-center ${collapsed ? "justify-center" : "justify-between px-2"}`}
@@ -421,7 +407,7 @@ function Sidebar({
         {!collapsed && (
           <button
             onClick={onCollapse}
-            className="rounded-lg p-2 text-[#9aa6a3] transition hover:bg-[#eef2ed] hover:text-[#163b5c]"
+            className="rounded-lg p-2 text-subtle transition hover:bg-muted hover:text-foreground"
             aria-label="Collapse navigation"
           >
             <PanelLeftClose size={16} />
@@ -430,7 +416,7 @@ function Sidebar({
         {collapsed && (
           <button
             onClick={onCollapse}
-            className="absolute left-[63px] top-7 rounded-lg bg-white p-1.5 text-[#899794] shadow-sm"
+            className="absolute left-[63px] top-7 rounded-lg bg-card p-1.5 text-subtle shadow-sm"
             aria-label="Expand navigation"
           >
             <PanelLeftOpen size={14} />
@@ -439,11 +425,10 @@ function Sidebar({
       </div>
       <div className={`mt-12 ${collapsed ? "px-0" : "px-2"}`}>
         <p
-          className={`mb-4 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#abb5b2] ${collapsed ? "text-center" : ""}`}
+          className={`mb-4 text-[10px] font-extrabold uppercase tracking-[0.18em] text-subtle ${collapsed ? "text-center" : ""}`}
         >
           {collapsed ? "·" : role === "admin" ? "Workspace" : "Portal"}
         </p>
-        {/* use this fix: dark-mode hover labels use black text on the light hover surface; active items retain white text. */}
         <nav className="space-y-1">
           {items.map(item => {
             const active = item.key === currentKey;
@@ -452,7 +437,7 @@ function Sidebar({
               <button
                 key={item.label}
                 onClick={() => onNavigate(item.href)}
-                className={`group flex w-full items-center gap-3 rounded-[8px] px-3 py-3 text-left text-[12px] font-bold transition ${active ? "bg-[#163b5c] text-white shadow-[0_8px_16px_rgba(32,61,64,0.16)]" : "text-[#70817f] hover:bg-[#eef2ed] hover:text-[#163b5c] dark:hover:text-black"} ${collapsed ? "justify-center px-0" : ""}`}
+                className={`group flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-[12px] font-bold transition ${active ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-[0_8px_20px_rgba(9,35,54,0.18)]" : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"} ${collapsed ? "justify-center px-0" : ""}`}
                 title={collapsed ? item.label : undefined}
               >
                 <Icon size={17} strokeWidth={active ? 2.2 : 1.8} />
@@ -464,27 +449,28 @@ function Sidebar({
       </div>
       <div className="mt-auto space-y-1">
         {!collapsed && (
-          <div className="mb-5 rounded-[10px] bg-[#edf2f6] p-4">
-            <div className="mb-3 flex items-center gap-2 text-[#2c9992]">
+          <div className="mb-5 border-t border-sidebar-border px-1 pt-5">
+            <div className="mb-3 flex items-center gap-2 text-success">
               <Sparkles size={15} />
               <span className="text-[10px] font-extrabold uppercase tracking-wider">
                 Good to know
               </span>
             </div>
-            <p className="text-[11px] leading-relaxed text-[#567371]">
-              Evaluation availability follows the current period configured by your administrator.
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              Evaluation availability follows the current period configured by
+              your administrator.
             </p>
           </div>
         )}
         <button
-          className={`flex w-full items-center gap-3 rounded-[8px] px-3 py-3 text-left text-[12px] font-bold text-[#8b9996] transition hover:bg-[#eef2ed] hover:text-[#163b5c] dark-nav-secondary ${collapsed ? "justify-center px-0" : ""}`}
+          className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-[12px] font-bold text-subtle transition hover:bg-sidebar-accent hover:text-sidebar-accent-foreground ${collapsed ? "justify-center px-0" : ""}`}
           onClick={onSettings}
         >
           <Settings2 size={17} />
           {!collapsed && "Settings"}
         </button>
         <button
-          className={`flex w-full items-center gap-3 rounded-[8px] px-3 py-3 text-left text-[12px] font-bold text-[#8b9996] transition hover:bg-[#fff0ed] hover:text-[#b05248] dark-nav-danger ${collapsed ? "justify-center px-0" : ""}`}
+          className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-[12px] font-bold text-subtle transition hover:bg-destructive-muted hover:text-destructive ${collapsed ? "justify-center px-0" : ""}`}
           onClick={() => void signOut()}
         >
           <LogOut size={17} />
@@ -492,21 +478,21 @@ function Sidebar({
         </button>
       </div>
       {!collapsed && (
-        <div className="mt-5 flex items-center gap-3 border-t border-[#d9e1e8] px-2 pt-5">
+        <div className="mt-5 flex items-center gap-3 border-t border-border px-2 pt-5">
           <div
-            className={`flex h-9 w-9 items-center justify-center rounded-full text-[10px] font-extrabold text-white ${info.color}`}
+            className={`flex h-9 w-9 items-center justify-center rounded-full text-[10px] font-extrabold text-primary-foreground ${info.color}`}
           >
             {info.initials}
           </div>
           <div className="min-w-0">
-            <p className="truncate text-[11px] font-extrabold text-[#163b5c] dark:text-white">
+            <p className="truncate text-[11px] font-extrabold text-sidebar-foreground">
               {info.name}
             </p>
-            <p className="mt-0.5 text-[10px] text-[#97a4a1] dark:text-white/50">
+            <p className="mt-0.5 text-[10px] text-muted-foreground">
               {info.label}
             </p>
           </div>
-          <ChevronDown className="ml-auto text-[#9aa6a3]" size={14} />
+          <ChevronDown className="ml-auto text-subtle" size={14} />
         </div>
       )}
     </aside>
@@ -516,16 +502,13 @@ function Sidebar({
 // TopNav: sticky institutional context bar with semester, theme, role, and profile controls.
 function Topbar({
   role,
-  setRole,
   onMobileMenu,
   onSettings,
 }: {
   role: Role;
-  setRole: (role: Role) => void;
   onMobileMenu: () => void;
   onSettings: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const { theme, toggleTheme } = useTheme();
   const { profile } = useAuth();
   const periods = useQuery({
@@ -554,22 +537,22 @@ function Topbar({
       }
     : roleInfo[role];
   return (
-    <header className="flex h-[68px] items-center justify-between border-b border-[#d9e1e8] bg-[#f8fafc]/90 px-5 backdrop-blur-xl dark:border-white/10 dark:bg-[#102f4c]/90 sm:px-8">
+    <header className="sticky top-0 z-30 flex h-[68px] items-center justify-between border-b border-border bg-card/95 px-5 backdrop-blur-xl sm:px-8">
       <div className="flex items-center gap-3">
         <button
           onClick={onMobileMenu}
           aria-label="Open navigation"
-          className="rounded-[8px] p-2 text-[#70817f] hover:bg-[#eef2ed] lg:hidden"
+          className="rounded-[8px] p-2 text-muted-foreground hover:bg-muted lg:hidden"
         >
           <Menu size={20} />
         </button>
         <div className="lg:hidden">
           <Logo compact />
         </div>
-        <div className="hidden items-center gap-2 text-[10px] font-semibold text-[#9ba6a4] sm:flex">
+        <div className="hidden items-center gap-2 text-[10px] font-semibold text-subtle sm:flex">
           <span>OLAC</span>
           <ChevronRight size={13} />
-          <span className="text-[#163b5c]">{activePeriodLabel}</span>
+          <span className="text-foreground">{activePeriodLabel}</span>
         </div>
       </div>
       <div className="flex-1" />
@@ -579,55 +562,27 @@ function Topbar({
           aria-label={
             theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
           }
-          className="flex h-9 w-9 items-center justify-center rounded-[8px] border border-[#d9e1e8] bg-white text-[#163b5c] hover:bg-[#f1f4f7] dark:border-white/15 dark:bg-white/10 dark:text-[#f4df9a] dark:hover:bg-white/15"
+          className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-muted"
         >
           {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
         </button>
-        <button
-          onClick={() => setOpen(!open)}
-          className="hidden items-center gap-2 rounded-[8px] border border-[#d9e1e8] bg-white px-3 py-2 text-[11px] font-bold text-[#526664] transition hover:border-[#c5d1cc] sm:flex"
-        >
+        <div className="hidden items-center gap-2 rounded-lg border border-border bg-muted px-3 py-2 text-[11px] font-bold text-muted-foreground sm:flex">
           <span
-            className={`h-2 w-2 rounded-full ${role === "admin" ? "bg-[#d2ad45]" : role === "student" ? "bg-[#e7cf83]" : "bg-[#4f82a8]"}`}
+            className={`h-2 w-2 rounded-full ${role === "admin" ? "bg-accent" : role === "student" ? "bg-accent" : "bg-info"}`}
           />
-          Viewing as {info.label}
-          <ChevronDown size={14} />
-        </button>
-        {open && (
-          <div className="absolute right-0 top-12 z-30 w-52 rounded-[10px] border border-[#d9e1e8] bg-white p-2 shadow-[0_20px_40px_rgba(32,61,64,0.14)]">
-            {(Object.keys(roleInfo) as Role[]).map(item => (
-              <button
-                key={item}
-                onClick={() => {
-                  setRole(item);
-                  setOpen(false);
-                }}
-                className={`dark-menu-item flex w-full items-center gap-3 rounded-[8px] px-3 py-2.5 text-left text-[11px] font-bold transition hover:bg-[#f1f5f0] ${role === item ? "bg-[#edf2f6] text-[#163b5c]" : "text-[#73827f]"}`}
-              >
-                <span
-                  className={`h-2 w-2 rounded-full ${item === "admin" ? "bg-[#d2ad45]" : item === "student" ? "bg-[#e7cf83]" : "bg-[#4f82a8]"}`}
-                />
-                {roleInfo[item].label}
-                {role === item && (
-                  <Check size={14} className="ml-auto text-[#2c9992]" />
-                )}
-              </button>
-            ))}
-          </div>
-        )}
+          {info.label} portal
+        </div>
         <button className="flex items-center gap-2.5" onClick={onSettings}>
           <div
-            className={`flex h-9 w-9 items-center justify-center rounded-full text-[10px] font-extrabold text-white ${info.color}`}
+            className={`flex h-9 w-9 items-center justify-center rounded-full text-[10px] font-extrabold text-primary-foreground ${info.color}`}
           >
             {info.initials}
           </div>
           <span className="hidden text-left sm:block">
-            <span className="block text-[11px] font-extrabold text-[#163b5c]">
+            <span className="block text-[11px] font-extrabold text-foreground">
               {info.name}
             </span>
-            <span className="block text-[10px] text-[#97a4a1]">
-              {info.label}
-            </span>
+            <span className="block text-[10px] text-subtle">{info.label}</span>
           </span>
         </button>
       </div>
@@ -638,7 +593,6 @@ function Topbar({
 // App shell: combines the sticky navigation system, role workspace context, and responsive page frame.
 function Shell({
   role,
-  setRole,
   currentKey,
   children,
   title,
@@ -648,7 +602,6 @@ function Shell({
   onSettings,
 }: {
   role: Role;
-  setRole: (role: Role) => void;
   currentKey: RouteKey;
   children: React.ReactNode;
   title: string;
@@ -660,7 +613,7 @@ function Shell({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   return (
-    <div className="min-h-screen bg-[#f4f7fa] text-[#163b5c]">
+    <div className="min-h-screen bg-background text-foreground">
       <div className="flex min-h-screen">
         <Sidebar
           role={role}
@@ -672,11 +625,11 @@ function Shell({
         />
         {mobileOpen && (
           <div
-            className="fixed inset-0 z-40 bg-[#163b5c]/25 lg:hidden"
+            className="fixed inset-0 z-40 bg-primary/25 lg:hidden"
             onClick={() => setMobileOpen(false)}
           >
             <div
-              className="h-full w-[270px] bg-[#f8fafc] p-4"
+              className="h-full w-[270px] bg-background p-4"
               onClick={event => event.stopPropagation()}
             >
               <div className="flex items-center justify-between">
@@ -684,7 +637,7 @@ function Shell({
                 <button
                   onClick={() => setMobileOpen(false)}
                   aria-label="Close navigation"
-                  className="rounded-lg p-2 text-[#8b9996]"
+                  className="rounded-lg p-2 text-subtle"
                 >
                   <X size={18} />
                 </button>
@@ -709,27 +662,21 @@ function Shell({
         <div className="min-w-0 flex-1">
           <Topbar
             role={role}
-            setRole={setRole}
             onMobileMenu={() => setMobileOpen(true)}
             onSettings={onSettings}
           />
           <main className="mx-auto max-w-[1480px] px-5 pb-12 pt-7 sm:px-8 lg:px-12">
-            <div className="mb-7 flex flex-col justify-between gap-4 border-b border-[#d9e1e8] pb-6 md:flex-row md:items-end">
+            <div className="mb-8 flex flex-col justify-between gap-4 border-b border-border pb-6 md:flex-row md:items-end">
               <div>
-                <SectionEyebrow
-                  color={
-                    role === "student"
-                      ? "saffron"
-                      : role === "faculty"
-                        ? "teal"
-                        : "coral"
-                  }
-                >
-                  {eyebrow}
-                </SectionEyebrow>
-                <h1 className="font-display text-[36px] leading-[1.03] tracking-[-0.025em] text-[#163b5c] sm:text-[46px]">
+                <h1 className="font-display text-[36px] leading-[1.03] tracking-[-0.025em] text-foreground sm:text-[46px]">
                   {title}
                 </h1>
+                <p className="mt-3 flex items-center gap-2 text-[11px] font-bold text-muted-foreground">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${role === "faculty" ? "bg-info" : "bg-accent"}`}
+                  />
+                  {eyebrow}
+                </p>
               </div>
               {action}
             </div>
@@ -764,16 +711,20 @@ function AdminDashboard({
 }) {
   const overview = useQuery({
     queryKey: ["dashboard", "admin-overview"],
-    queryFn: () => api<{ data: AdminDashboardData }>("/dashboard/admin-overview"),
+    queryFn: () =>
+      api<{ data: AdminDashboardData }>("/dashboard/admin-overview"),
   });
 
   if (overview.isLoading) {
     return (
       <div className="grid gap-5" aria-label="Loading dashboard data">
-        <div className="h-28 animate-pulse border border-[#d9e1e8] bg-white" />
+        <div className="h-28 animate-pulse border border-border bg-card" />
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           {[0, 1, 2, 3].map(item => (
-            <div key={item} className="h-36 animate-pulse border border-[#d9e1e8] bg-white" />
+            <div
+              key={item}
+              className="h-36 animate-pulse border border-border bg-card"
+            />
           ))}
         </div>
       </div>
@@ -783,7 +734,7 @@ function AdminDashboard({
     return (
       <div
         role="alert"
-        className="border border-[#e3bdb7] bg-[#fff0ed] p-6 text-[12px] font-semibold text-[#875143]"
+        className="border border-destructive/40 bg-destructive-muted p-6 text-[12px] font-semibold text-destructive"
       >
         {overview.error?.message ?? "Dashboard data could not be loaded."}
       </div>
@@ -797,14 +748,15 @@ function AdminDashboard({
 
   return (
     <div className="space-y-6">
-      <section className="border border-[#d9e1e8] border-l-4 border-l-[#1d6980] bg-white p-5 sm:p-6">
+      <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <p className="text-[12px] font-semibold text-[#456b86]">Current evaluation period</p>
-            <h2 className="mt-1 text-[23px] font-semibold tracking-[-0.025em] text-[#163b5c]">
-              {activePeriodLabel}
+            <h2 className="text-[23px] font-semibold tracking-[-0.025em] text-foreground">
+              {data.activePeriod
+                ? `Active period: ${activePeriodLabel}`
+                : activePeriodLabel}
             </h2>
-            <p className="mt-2 text-[13px] leading-5 text-[#607370]">
+            <p className="mt-2 text-[13px] leading-5 text-muted-foreground">
               {data.activePeriod
                 ? `${data.submittedEvaluations} of ${data.expectedEvaluations} assigned evaluations have been submitted.`
                 : "Create an active period before assigning evaluations."}
@@ -812,112 +764,199 @@ function AdminDashboard({
           </div>
           <button
             onClick={() => onNavigate("/admin/evaluation-forms")}
-            className="inline-flex items-center justify-center gap-2 self-start border border-[#163b5c] bg-[#163b5c] px-4 py-2.5 text-[12px] font-semibold text-white hover:bg-[#0d2d49] lg:self-auto"
+            className="inline-flex items-center justify-center gap-2 self-start rounded-lg bg-primary px-4 py-2.5 text-[12px] font-semibold text-primary-foreground hover:bg-primary/90 lg:self-auto"
           >
             Open evaluation monitor <ArrowUpRight size={15} />
           </button>
         </div>
       </section>
 
-      <section aria-label="Evaluation overview" className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <article className="border-t-2 border-[#163b5c] bg-white p-5 ring-1 ring-[#d9e1e8]">
+      <section
+        aria-label="Evaluation overview"
+        className="grid overflow-hidden rounded-xl border border-border bg-card md:grid-cols-2 xl:grid-cols-4"
+      >
+        <article className="border-b border-border p-5 md:border-r xl:border-b-0">
           <div className="flex items-start justify-between gap-3">
-            <p className="text-[12px] font-semibold text-[#526664]">Faculty members</p>
-            <GraduationCap size={18} className="text-[#456b86]" aria-hidden="true" />
+            <p className="text-[12px] font-semibold text-muted-foreground">
+              Faculty members
+            </p>
+            <GraduationCap size={18} className="text-info" aria-hidden="true" />
           </div>
-          <p className="mt-5 tabular-nums text-[34px] font-semibold leading-none tracking-[-0.045em] text-[#163b5c]">{data.facultyCount}</p>
-          <p className="mt-3 text-[12px] text-[#70817f]">Current faculty records</p>
+          <p className="mt-5 tabular-nums text-[34px] font-semibold leading-none tracking-[-0.045em] text-foreground">
+            {data.facultyCount}
+          </p>
+          <p className="mt-3 text-[12px] text-muted-foreground">
+            Current faculty records
+          </p>
         </article>
-        <article className="border-t-2 border-[#163b5c] bg-white p-5 ring-1 ring-[#d9e1e8]">
+        <article className="border-b border-border p-5 xl:border-b-0 xl:border-r">
           <div className="flex items-start justify-between gap-3">
-            <p className="text-[12px] font-semibold text-[#526664]">Active students</p>
-            <Users size={18} className="text-[#456b86]" aria-hidden="true" />
+            <p className="text-[12px] font-semibold text-muted-foreground">
+              Active students
+            </p>
+            <Users size={18} className="text-info" aria-hidden="true" />
           </div>
-          <p className="mt-5 tabular-nums text-[34px] font-semibold leading-none tracking-[-0.045em] text-[#163b5c]">{data.studentCount}</p>
-          <p className="mt-3 text-[12px] text-[#70817f]">Current student records</p>
+          <p className="mt-5 tabular-nums text-[34px] font-semibold leading-none tracking-[-0.045em] text-foreground">
+            {data.studentCount}
+          </p>
+          <p className="mt-3 text-[12px] text-muted-foreground">
+            Current student records
+          </p>
         </article>
-        <article className="border-t-2 border-[#163b5c] bg-white p-5 ring-1 ring-[#d9e1e8]">
+        <article className="border-b border-border p-5 md:border-b-0 md:border-r">
           <div className="flex items-start justify-between gap-3">
-            <p className="text-[12px] font-semibold text-[#526664]">Evaluation completion</p>
-            <ClipboardCheck size={18} className="text-[#456b86]" aria-hidden="true" />
+            <p className="text-[12px] font-semibold text-muted-foreground">
+              Evaluation completion
+            </p>
+            <ClipboardCheck
+              size={18}
+              className="text-info"
+              aria-hidden="true"
+            />
           </div>
-          <p className="mt-5 tabular-nums text-[34px] font-semibold leading-none tracking-[-0.045em] text-[#163b5c]">{data.submittedEvaluations}/{data.expectedEvaluations}</p>
-          <p className="mt-3 text-[12px] text-[#70817f]">{data.completionRate}% of assignments submitted</p>
+          <p className="mt-5 tabular-nums text-[34px] font-semibold leading-none tracking-[-0.045em] text-foreground">
+            {data.submittedEvaluations}/{data.expectedEvaluations}
+          </p>
+          <p className="mt-3 text-[12px] text-muted-foreground">
+            {data.completionRate}% of assignments submitted
+          </p>
         </article>
-        <article className="border-t-2 border-[#163b5c] bg-white p-5 ring-1 ring-[#d9e1e8]">
+        <article className="p-5">
           <div className="flex items-start justify-between gap-3">
-            <p className="text-[12px] font-semibold text-[#526664]">Overall average</p>
-            <Star size={18} className="text-[#456b86]" aria-hidden="true" />
+            <p className="text-[12px] font-semibold text-muted-foreground">
+              Overall average
+            </p>
+            <Star size={18} className="text-info" aria-hidden="true" />
           </div>
-          <p className="mt-5 tabular-nums text-[34px] font-semibold leading-none tracking-[-0.045em] text-[#163b5c]">{data.overallAverage?.toFixed(2) ?? "—"}</p>
-          <p className="mt-3 text-[12px] text-[#70817f]">{data.overallAverage === null ? "No scored evaluations yet" : "Average on a 4-point scale"}</p>
+          <p className="mt-5 tabular-nums text-[34px] font-semibold leading-none tracking-[-0.045em] text-foreground">
+            {data.overallAverage?.toFixed(2) ?? "—"}
+          </p>
+          <p className="mt-3 text-[12px] text-muted-foreground">
+            {data.overallAverage === null
+              ? "No scored evaluations yet"
+              : "Average on a 4-point scale"}
+          </p>
         </article>
       </section>
 
       <section className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(19rem,0.8fr)]">
-        <article className="border border-[#d9e1e8] bg-white">
-          <div className="flex flex-col justify-between gap-3 border-b border-[#d9e1e8] px-5 py-4 sm:flex-row sm:items-center sm:px-6">
+        <article className="overflow-hidden rounded-xl border border-border bg-card">
+          <div className="flex flex-col justify-between gap-3 border-b border-border px-5 py-4 sm:flex-row sm:items-center sm:px-6">
             <div>
-              <h2 className="text-[16px] font-semibold text-[#163b5c]">Submission progress</h2>
-              <p className="mt-1 text-[12px] text-[#70817f]">Evaluation activity by department</p>
+              <h2 className="text-[16px] font-semibold text-foreground">
+                Submission progress
+              </h2>
+              <p className="mt-1 text-[12px] text-muted-foreground">
+                Evaluation activity by department
+              </p>
             </div>
-            <span className="text-[12px] font-medium text-[#456b86]">{activePeriodLabel}</span>
+            <span className="text-[12px] font-medium text-info">
+              {activePeriodLabel}
+            </span>
           </div>
           {data.activePeriod && data.departments.length > 0 ? (
-            <div className="divide-y divide-[#e3e9ee]">
+            <div className="divide-y divide-border/70">
               {data.departments.map(department => (
                 <div key={department.name} className="px-5 py-5 sm:px-6">
                   <div className="flex items-start justify-between gap-5">
                     <div>
-                      <h3 className="text-[13px] font-semibold text-[#163b5c]">{department.name}</h3>
-                      <p className="mt-1 text-[12px] text-[#70817f]">{department.submittedEvaluations} of {department.expectedEvaluations} evaluations submitted</p>
+                      <h3 className="text-[13px] font-semibold text-foreground">
+                        {department.name}
+                      </h3>
+                      <p className="mt-1 text-[12px] text-muted-foreground">
+                        {department.submittedEvaluations} of{" "}
+                        {department.expectedEvaluations} evaluations submitted
+                      </p>
                     </div>
-                    <span className="tabular-nums text-[15px] font-semibold text-[#163b5c]">{department.completionRate}%</span>
+                    <span className="tabular-nums text-[15px] font-semibold text-foreground">
+                      {department.completionRate}%
+                    </span>
                   </div>
-                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#e8eef2]" aria-label={`${department.name} completion: ${department.completionRate}%`}>
-                    <div className="h-full rounded-full bg-[#1d6980]" style={{ width: `${department.completionRate}%` }} />
+                  <div
+                    className="mt-3 h-2 overflow-hidden rounded-full bg-muted"
+                    aria-label={`${department.name} completion: ${department.completionRate}%`}
+                  >
+                    <div
+                      className="h-full rounded-full bg-info"
+                      style={{ width: `${department.completionRate}%` }}
+                    />
                   </div>
                 </div>
               ))}
             </div>
           ) : (
             <div className="px-6 py-12 text-center">
-              <ClipboardCheck size={22} className="mx-auto text-[#70817f]" aria-hidden="true" />
-              <p className="mt-3 text-[13px] font-medium text-[#526664]">No evaluation progress to show</p>
-              <p className="mx-auto mt-1 max-w-sm text-[12px] leading-5 text-[#70817f]">
-                {data.activePeriod ? "Create student-to-faculty assignments to begin tracking progress." : "Create an active evaluation period before assigning evaluations."}
+              <ClipboardCheck
+                size={22}
+                className="mx-auto text-muted-foreground"
+                aria-hidden="true"
+              />
+              <p className="mt-3 text-[13px] font-medium text-muted-foreground">
+                No evaluation progress to show
+              </p>
+              <p className="mx-auto mt-1 max-w-sm text-[12px] leading-5 text-muted-foreground">
+                {data.activePeriod
+                  ? "Create student-to-faculty assignments to begin tracking progress."
+                  : "Create an active evaluation period before assigning evaluations."}
               </p>
             </div>
           )}
         </article>
 
-        <aside className="border border-[#d9e1e8] bg-[#f8fafc]">
-          <div className="border-b border-[#d9e1e8] px-5 py-4 sm:px-6">
-            <h2 className="text-[16px] font-semibold text-[#163b5c]">At a glance</h2>
-            <p className="mt-1 text-[12px] text-[#70817f]">Current administrative status</p>
+        <aside className="overflow-hidden rounded-xl border border-border bg-muted/40">
+          <div className="border-b border-border px-5 py-4 sm:px-6">
+            <h2 className="text-[16px] font-semibold text-foreground">
+              At a glance
+            </h2>
+            <p className="mt-1 text-[12px] text-muted-foreground">
+              Current administrative status
+            </p>
           </div>
-          <dl className="divide-y divide-[#d9e1e8] px-5 sm:px-6">
+          <dl className="divide-y divide-border px-5 sm:px-6">
             <div className="py-4">
-              <dt className="text-[12px] font-medium text-[#70817f]">Evaluation period</dt>
-              <dd className="mt-1 text-[13px] font-semibold text-[#163b5c]">{activePeriodLabel}</dd>
+              <dt className="text-[12px] font-medium text-muted-foreground">
+                Evaluation period
+              </dt>
+              <dd className="mt-1 text-[13px] font-semibold text-foreground">
+                {activePeriodLabel}
+              </dd>
             </div>
             <div className="py-4">
-              <dt className="text-[12px] font-medium text-[#70817f]">Assigned evaluations</dt>
-              <dd className="mt-1 tabular-nums text-[13px] font-semibold text-[#163b5c]">{data.expectedEvaluations} total</dd>
+              <dt className="text-[12px] font-medium text-muted-foreground">
+                Assigned evaluations
+              </dt>
+              <dd className="mt-1 tabular-nums text-[13px] font-semibold text-foreground">
+                {data.expectedEvaluations} total
+              </dd>
             </div>
             <div className="py-4">
-              <dt className="text-[12px] font-medium text-[#70817f]">Scoring status</dt>
-              <dd className="mt-1 text-[13px] font-semibold text-[#163b5c]">{data.overallAverage === null ? "No scores recorded" : `${data.overallAverage.toFixed(2)} / 4.00 average`}</dd>
+              <dt className="text-[12px] font-medium text-muted-foreground">
+                Scoring status
+              </dt>
+              <dd className="mt-1 text-[13px] font-semibold text-foreground">
+                {data.overallAverage === null
+                  ? "No scores recorded"
+                  : `${data.overallAverage.toFixed(2)} / 4.00 average`}
+              </dd>
             </div>
           </dl>
-          <div className="border-t border-[#d9e1e8] p-3">
-            <button onClick={() => onNavigate("/admin/faculty")} className="flex w-full items-center justify-between px-3 py-2.5 text-left text-[12px] font-medium text-[#163b5c] hover:bg-white">
+          <div className="border-t border-border p-3">
+            <button
+              onClick={() => onNavigate("/admin/faculty")}
+              className="flex w-full items-center justify-between px-3 py-2.5 text-left text-[12px] font-medium text-foreground hover:bg-card"
+            >
               Manage faculty <ChevronRight size={16} aria-hidden="true" />
             </button>
-            <button onClick={() => onNavigate("/admin/students")} className="flex w-full items-center justify-between px-3 py-2.5 text-left text-[12px] font-medium text-[#163b5c] hover:bg-white">
+            <button
+              onClick={() => onNavigate("/admin/students")}
+              className="flex w-full items-center justify-between px-3 py-2.5 text-left text-[12px] font-medium text-foreground hover:bg-card"
+            >
               Manage students <ChevronRight size={16} aria-hidden="true" />
             </button>
-            <button onClick={() => onNavigate("/admin/reports")} className="flex w-full items-center justify-between px-3 py-2.5 text-left text-[12px] font-medium text-[#163b5c] hover:bg-white">
+            <button
+              onClick={() => onNavigate("/admin/reports")}
+              className="flex w-full items-center justify-between px-3 py-2.5 text-left text-[12px] font-medium text-foreground hover:bg-card"
+            >
               View reports <ChevronRight size={16} aria-hidden="true" />
             </button>
           </div>
@@ -948,12 +987,9 @@ function AdminDataPage({
   const records = useQuery<AdminRecords>({
     queryKey: ["admin", type],
     queryFn: () => {
-      if (type === "faculty")
-        return api<AdminRecords>("/faculty");
-      if (type === "students")
-        return api<AdminRecords>("/students");
-      if (type === "criteria")
-        return api<AdminRecords>("/criteria");
+      if (type === "faculty") return api<AdminRecords>("/faculty");
+      if (type === "students") return api<AdminRecords>("/students");
+      if (type === "criteria") return api<AdminRecords>("/criteria");
       return api<AdminRecords>("/evaluations/monitor");
     },
   });
@@ -964,7 +1000,7 @@ function AdminDataPage({
     return (
       <div
         role="alert"
-        className="border border-[#e3bdb7] bg-[#fff0ed] p-6 text-[12px] font-semibold text-[#875143]"
+        className="border border-destructive/40 bg-destructive-muted p-6 text-[12px] font-semibold text-destructive"
       >
         {records.error.message}
       </div>
@@ -973,14 +1009,19 @@ function AdminDataPage({
   if (type === "criteria") {
     const groups = (records.data?.data as Array<any> | undefined) ?? [];
     const filtered = groups.filter((group: any) =>
-      [group.name, ...group.criteria.map((criterion: any) => criterion.description)]
+      [
+        group.name,
+        ...group.criteria.map((criterion: any) => criterion.description),
+      ]
         .join(" ")
         .toLowerCase()
         .includes(search.toLowerCase())
     );
     return (
       <section className="space-y-4">
-        <div className="flex justify-end"><QuestionnaireEditor kind="category" /></div>
+        <div className="flex justify-end">
+          <QuestionnaireEditor kind="category" />
+        </div>
         <SearchInput
           value={search}
           onChange={setSearch}
@@ -994,48 +1035,65 @@ function AdminDataPage({
               (criterion: any) => criterion.is_active
             );
             const weight = group.criteria.reduce(
-              (total: number, criterion: any) => total + Number(criterion.weight),
+              (total: number, criterion: any) =>
+                total + Number(criterion.weight),
               0
             );
             return (
               <article
                 key={group.id}
-                className="border border-[#d9e1e8] bg-white p-5 shadow-[0_1px_2px_rgba(15,54,91,0.04)] sm:p-6"
+                className="rounded-xl border border-border bg-card p-5 sm:p-6"
               >
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center bg-[#dce8f2] text-[#275b83]">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center bg-info-muted text-info">
                       <BookOpen size={18} />
                     </div>
                     <div>
-                      <h2 className="font-display text-[22px] text-[#163b5c]">
+                      <h2 className="font-display text-[22px] text-foreground">
                         {group.name}
                       </h2>
-                      <p className="mt-1 text-[11px] text-[#70817f]">
-                        {activeCriteria.length} active of {group.criteria.length} question
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        {activeCriteria.length} active of{" "}
+                        {group.criteria.length} question
                         {group.criteria.length === 1 ? "" : "s"}
                       </p>
                     </div>
                   </div>
-                  <span className="bg-[#eef5f8] px-3 py-1.5 text-[10px] font-extrabold text-[#275b83]">
+                  <span className="bg-info-muted px-3 py-1.5 text-[10px] font-extrabold text-info">
                     {weight.toFixed(2)} total relative weight
                   </span>
                 </div>
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <QuestionnaireEditor kind="category" id={group.id} name={group.name} orderIndex={group.order_index} />
+                  <QuestionnaireEditor
+                    kind="category"
+                    id={group.id}
+                    name={group.name}
+                    orderIndex={group.order_index}
+                  />
                   <QuestionnaireEditor kind="question" categoryId={group.id} />
                 </div>
-                <ul className="mt-5 divide-y divide-[#e7edf2] border-t border-[#e7edf2]">
+                <ul className="mt-5 divide-y divide-border/70 border-t border-border/70">
                   {group.criteria.map((criterion: any) => (
                     <li
                       key={criterion.id}
-                      className="grid grid-cols-[1fr_auto] items-center gap-3 py-3 text-[11px] text-[#526664] sm:grid-cols-[minmax(0,1fr)_auto_auto]"
+                      className="grid grid-cols-[1fr_auto] items-center gap-3 py-3 text-[11px] text-muted-foreground sm:grid-cols-[minmax(0,1fr)_auto_auto]"
                     >
-                      <span className="col-span-2 sm:col-span-1">{criterion.description}</span>
-                      <span className="shrink-0 font-bold text-[#70817f]">
-                        {Number(criterion.weight).toFixed(2)} weight · {criterion.is_active ? "Active" : "Inactive"}
+                      <span className="col-span-2 sm:col-span-1">
+                        {criterion.description}
                       </span>
-                      <QuestionnaireEditor kind="question" id={criterion.id} categoryId={group.id} description={criterion.description} weight={criterion.weight} isActive={criterion.is_active} />
+                      <span className="shrink-0 font-bold text-muted-foreground">
+                        {Number(criterion.weight).toFixed(2)} weight ·{" "}
+                        {criterion.is_active ? "Active" : "Inactive"}
+                      </span>
+                      <QuestionnaireEditor
+                        kind="question"
+                        id={criterion.id}
+                        categoryId={group.id}
+                        description={criterion.description}
+                        weight={criterion.weight}
+                        isActive={criterion.is_active}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -1048,10 +1106,9 @@ function AdminDataPage({
   }
 
   if (type === "forms") {
-    const monitor =
-      (records.data?.data as
-        | { activePeriod: any | null; assignments: Array<any> }
-        | undefined) ?? { activePeriod: null, assignments: [] };
+    const monitor = (records.data?.data as
+      | { activePeriod: any | null; assignments: Array<any> }
+      | undefined) ?? { activePeriod: null, assignments: [] };
     const filtered = monitor.assignments.filter((assignment: any) =>
       [
         profileName(assignment.faculty?.profile),
@@ -1066,11 +1123,11 @@ function AdminDataPage({
     return (
       <section className="space-y-4">
         <PeriodAdministration />
-        <div className="border border-[#d9e1e8] bg-white p-4">
-          <p className="text-[10px] font-extrabold uppercase tracking-[0.13em] text-[#9aa6a3]">
+        <div className="rounded-xl border border-border bg-card p-4">
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.13em] text-subtle">
             Active period
           </p>
-          <p className="mt-1 font-display text-[22px] text-[#163b5c]">
+          <p className="mt-1 font-display text-[22px] text-foreground">
             {monitor.activePeriod
               ? `${monitor.activePeriod.semester} · ${monitor.activePeriod.school_year}`
               : "No active evaluation period"}
@@ -1116,7 +1173,10 @@ function AdminDataPage({
   const isFaculty = type === "faculty";
   return (
     <section className="space-y-4">
-      <div className="flex justify-end gap-3">{!isFaculty && <StudentImport />}<PersonEditor type={isFaculty ? "faculty" : "students"} /></div>
+      <div className="flex justify-end gap-3">
+        {!isFaculty && <StudentImport />}
+        <PersonEditor type={isFaculty ? "faculty" : "students"} />
+      </div>
       <SearchInput
         value={search}
         onChange={setSearch}
@@ -1129,7 +1189,13 @@ function AdminDataPage({
       <RecordTable
         headers={
           isFaculty
-            ? ["Faculty member", "Department", "Position", "Employee number", "Actions"]
+            ? [
+                "Faculty member",
+                "Department",
+                "Position",
+                "Employee number",
+                "Actions",
+              ]
             : ["Student", "Course", "Year level", "Student number", "Actions"]
         }
         rows={filtered.map((person: any) =>
@@ -1139,14 +1205,44 @@ function AdminDataPage({
                 person.department,
                 person.position,
                 person.employee_number,
-                <div key={person.id} className="flex gap-2"><PersonEditor type="faculty" id={person.id} initialValues={{ fullName: profileName(person.profile), employeeNumber: person.employee_number, department: person.department, position: person.position }} /><ArchiveAccount id={person.id} archived={!!person.profile?.archived_at} /></div>,
+                <div key={person.id} className="flex gap-2">
+                  <PersonEditor
+                    type="faculty"
+                    id={person.id}
+                    initialValues={{
+                      fullName: profileName(person.profile),
+                      employeeNumber: person.employee_number,
+                      department: person.department,
+                      position: person.position,
+                    }}
+                  />
+                  <ArchiveAccount
+                    id={person.id}
+                    archived={!!person.profile?.archived_at}
+                  />
+                </div>,
               ]
             : [
                 profileName(person.profile),
                 person.course,
                 `Year ${person.year_level}`,
                 person.student_number,
-                <div key={person.id} className="flex gap-2"><PersonEditor type="students" id={person.id} initialValues={{ fullName: profileName(person.profile), studentNumber: person.student_number, course: person.course, yearLevel: String(person.year_level) }} /><ArchiveAccount id={person.id} archived={!!person.profile?.archived_at} /></div>,
+                <div key={person.id} className="flex gap-2">
+                  <PersonEditor
+                    type="students"
+                    id={person.id}
+                    initialValues={{
+                      fullName: profileName(person.profile),
+                      studentNumber: person.student_number,
+                      course: person.course,
+                      yearLevel: String(person.year_level),
+                    }}
+                  />
+                  <ArchiveAccount
+                    id={person.id}
+                    archived={!!person.profile?.archived_at}
+                  />
+                </div>,
               ]
         )}
         emptyLabel={`No ${isFaculty ? "faculty" : "student"} records match your search.`}
@@ -1165,9 +1261,9 @@ function SearchInput({
   placeholder: string;
 }) {
   return (
-    <div className="relative border border-[#d9e1e8] bg-white p-3 shadow-[0_1px_2px_rgba(15,54,91,0.04)]">
+    <div className="relative border border-border bg-card p-3">
       <Search
-        className="absolute left-6 top-1/2 -translate-y-1/2 text-[#9ba6a4]"
+        className="absolute left-6 top-1/2 -translate-y-1/2 text-subtle"
         size={16}
       />
       <input
@@ -1175,7 +1271,7 @@ function SearchInput({
         onChange={event => onChange(event.target.value)}
         placeholder={placeholder}
         aria-label={placeholder}
-        className="h-11 w-full bg-[#f1f4f7] pl-10 pr-4 text-[12px] font-semibold text-[#163b5c] outline-none focus:ring-2 focus:ring-[#d2ece9]"
+        className="h-11 w-full bg-muted pl-10 pr-4 text-[12px] font-semibold text-foreground outline-none focus:ring-2 focus:ring-success-muted"
       />
     </div>
   );
@@ -1191,11 +1287,11 @@ function RecordTable({
   emptyLabel: string;
 }) {
   return (
-    <div className="overflow-hidden border border-[#d9e1e8] bg-white shadow-[0_1px_2px_rgba(15,54,91,0.04)]">
+    <div className="overflow-hidden border border-border bg-card">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[650px] text-left">
           <thead>
-            <tr className="border-b border-[#e7edf2] bg-[#f8fafc] text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#a2aeab]">
+            <tr className="border-b border-border/70 bg-background text-[10px] font-extrabold uppercase tracking-[0.14em] text-subtle">
               {headers.map(header => (
                 <th key={header} className="px-5 py-4">
                   {header}
@@ -1205,11 +1301,14 @@ function RecordTable({
           </thead>
           <tbody>
             {rows.map((row, index) => (
-              <tr key={`${row.join("-")}-${index}`} className="border-b border-[#e7edf2] last:border-0">
+              <tr
+                key={`${row.join("-")}-${index}`}
+                className="border-b border-border/70 last:border-0"
+              >
                 {row.map((cell, cellIndex) => (
                   <td
                     key={`${cell}-${cellIndex}`}
-                    className={`px-5 py-4 text-[11px] ${cellIndex === 0 ? "font-extrabold text-[#163b5c]" : "font-semibold text-[#70817f]"}`}
+                    className={`px-5 py-4 text-[11px] ${cellIndex === 0 ? "font-extrabold text-foreground" : "font-semibold text-muted-foreground"}`}
                   >
                     {cell}
                   </td>
@@ -1220,7 +1319,7 @@ function RecordTable({
               <tr>
                 <td
                   colSpan={headers.length}
-                  className="px-5 py-12 text-center text-[12px] font-semibold text-[#9aa6a3]"
+                  className="px-5 py-12 text-center text-[12px] font-semibold text-subtle"
                 >
                   {emptyLabel}
                 </td>
@@ -1235,7 +1334,7 @@ function RecordTable({
 
 function LoadingPanel({ label }: { label: string }) {
   return (
-    <div className="border border-[#d9e1e8] bg-white p-8 text-center text-[12px] font-semibold text-[#70817f]">
+    <div className="rounded-xl border border-border bg-card p-8 text-center text-[12px] font-semibold text-muted-foreground">
       {label}
     </div>
   );
@@ -1243,7 +1342,7 @@ function LoadingPanel({ label }: { label: string }) {
 
 function EmptyPanel({ label }: { label: string }) {
   return (
-    <div className="border border-dashed border-[#d9e1e8] bg-white p-8 text-center text-[12px] font-semibold text-[#70817f]">
+    <div className="border border-dashed border-border bg-card p-8 text-center text-[12px] font-semibold text-muted-foreground">
       {label}
     </div>
   );
@@ -1276,7 +1375,7 @@ function ReportsConnected() {
     return (
       <div
         role="alert"
-        className="border border-[#e3bdb7] bg-[#fff0ed] p-6 text-[12px] font-semibold text-[#875143]"
+        className="border border-destructive/40 bg-destructive-muted p-6 text-[12px] font-semibold text-destructive"
       >
         {report.error?.message ?? "Report data could not be loaded."}
       </div>
@@ -1287,7 +1386,8 @@ function ReportsConnected() {
     new Set(data.faculty.map(faculty => faculty.department))
   ).sort();
   const faculty = data.faculty.filter(
-    person => department === "All departments" || person.department === department
+    person =>
+      department === "All departments" || person.department === department
   );
   const periodLabel = data.activePeriod
     ? `${data.activePeriod.semester} · ${data.activePeriod.school_year}`
@@ -1295,21 +1395,21 @@ function ReportsConnected() {
 
   return (
     <>
-      <div className="mb-5 flex flex-wrap items-center gap-3 border border-[#d9e1e8] bg-white p-3">
-        <label className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#9aa6a3]">
+      <div className="mb-5 flex flex-wrap items-center gap-3 border border-border bg-card p-3">
+        <label className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-subtle">
           Department
         </label>
         <select
           value={department}
           onChange={event => setDepartment(event.target.value)}
-          className="h-10 border border-[#e2e7e2] bg-white px-3 text-[11px] font-bold text-[#607370] outline-none"
+          className="h-10 border border-border/70 bg-card px-3 text-[11px] font-bold text-muted-foreground outline-none"
         >
           <option>All departments</option>
           {departments.map(item => (
             <option key={item}>{item}</option>
           ))}
         </select>
-        <span className="ml-auto text-[11px] font-semibold text-[#70817f]">
+        <span className="ml-auto text-[11px] font-semibold text-muted-foreground">
           {periodLabel}
         </span>
       </div>
@@ -1319,40 +1419,50 @@ function ReportsConnected() {
         <EmptyPanel label="No scored evaluations are available for this period and department yet." />
       ) : (
         <div className="grid gap-5 xl:grid-cols-[1.3fr_0.7fr]">
-          <section className="border border-[#d9e1e8] bg-white p-5 shadow-[0_1px_2px_rgba(15,54,91,0.04)] sm:p-6">
-            <SectionEyebrow color="coral">Ranked overview</SectionEyebrow>
-            <h2 className="font-display text-[23px] text-[#163b5c]">
+          <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
+            <h2 className="font-display text-[23px] text-foreground">
               Faculty performance
             </h2>
-            <p className="mt-1 text-[11px] text-[#94a19e]">
-              {data.responseCount} submitted evaluation{data.responseCount === 1 ? "" : "s"}
+            <p className="mt-1 text-[11px] text-subtle">
+              {data.responseCount} submitted evaluation
+              {data.responseCount === 1 ? "" : "s"}
             </p>
             <div className="mt-8 space-y-5">
               {faculty.map((person, index) => {
                 const score = Number(person.overall_score);
                 return (
-                  <div key={person.faculty_id} className="flex items-center gap-3">
-                    <span className="w-5 text-center font-display text-[18px] text-[#adb8b5]">
+                  <div
+                    key={person.faculty_id}
+                    className="flex items-center gap-3"
+                  >
+                    <span className="w-5 text-center font-display text-[18px] text-subtle">
                       {String(index + 1).padStart(2, "0")}
                     </span>
                     <Avatar name={person.faculty_name} tone="teal" size="sm" />
                     <div className="min-w-0 flex-1">
                       <div className="mb-1.5 flex items-center justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="truncate text-[11px] font-extrabold text-[#163b5c]">
+                          <p className="truncate text-[11px] font-extrabold text-foreground">
                             {person.faculty_name}
                           </p>
-                          <p className="text-[10px] text-[#70817f]">{person.department}</p>
+                          <p className="text-[10px] text-muted-foreground">
+                            {person.department}
+                          </p>
                         </div>
-                        <span className="font-display text-[18px] text-[#163b5c]">
+                        <span className="font-display text-[18px] text-foreground">
                           {score.toFixed(2)}
                         </span>
                       </div>
-                      <div className="h-2 overflow-hidden bg-[#edf1ed]">
-                        <div className="h-full bg-[#4f82a8]" style={{ width: `${(score / 4) * 100}%` }} />
+                      <div className="h-2 overflow-hidden bg-muted">
+                        <div
+                          className="h-full bg-info"
+                          style={{ width: `${(score / 4) * 100}%` }}
+                        />
                       </div>
-                      <p className="mt-1 text-[10px] text-[#70817f]">
-                        {person.response_count} response{Number(person.response_count) === 1 ? "" : "s"} · {person.interpretation}
+                      <p className="mt-1 text-[10px] text-muted-foreground">
+                        {person.response_count} response
+                        {Number(person.response_count) === 1 ? "" : "s"} ·{" "}
+                        {person.interpretation}
                       </p>
                     </div>
                   </div>
@@ -1360,24 +1470,26 @@ function ReportsConnected() {
               })}
             </div>
           </section>
-          <section className="border border-[#d9e1e8] bg-[#edf2f6] p-5 shadow-[0_1px_2px_rgba(15,54,91,0.04)] sm:p-6">
-            <SectionEyebrow color="teal">Score breakdown</SectionEyebrow>
-            <h2 className="font-display text-[23px] text-[#163b5c]">
+          <section className="border border-border bg-muted p-5 sm:p-6">
+            <h2 className="font-display text-[23px] text-foreground">
               Category averages
             </h2>
             <div className="mt-8 space-y-6">
               {data.categoryScores.map(category => (
                 <div key={category.name}>
                   <div className="mb-2 flex items-end justify-between">
-                    <span className="text-[11px] font-extrabold text-[#5d716e]">
+                    <span className="text-[11px] font-extrabold text-muted-foreground">
                       {category.name}
                     </span>
-                    <span className="font-display text-[25px] text-[#163b5c]">
+                    <span className="font-display text-[25px] text-foreground">
                       {category.score.toFixed(2)}
                     </span>
                   </div>
-                  <div className="h-3 overflow-hidden bg-white">
-                    <div className="h-full bg-[#d2ad45]" style={{ width: `${(category.score / 4) * 100}%` }} />
+                  <div className="h-3 overflow-hidden bg-card">
+                    <div
+                      className="h-full bg-accent"
+                      style={{ width: `${(category.score / 4) * 100}%` }}
+                    />
                   </div>
                 </div>
               ))}
@@ -1409,17 +1521,21 @@ function FacultyDashboardConnected() {
   const [tab, setTab] = useState<"summary" | "history">("summary");
   const overview = useQuery({
     queryKey: ["dashboard", "faculty-overview"],
-    queryFn: () => api<{ data: FacultyOverview }>("/dashboard/faculty-overview"),
+    queryFn: () =>
+      api<{ data: FacultyOverview }>("/dashboard/faculty-overview"),
   });
   if (overview.isLoading)
-    return <LoadingPanel label="Loading your evaluation results from Supabase…" />;
+    return (
+      <LoadingPanel label="Loading your evaluation results from Supabase…" />
+    );
   if (overview.error || !overview.data)
     return (
       <div
         role="alert"
-        className="border border-[#e3bdb7] bg-[#fff0ed] p-6 text-[12px] font-semibold text-[#875143]"
+        className="border border-destructive/40 bg-destructive-muted p-6 text-[12px] font-semibold text-destructive"
       >
-        {overview.error?.message ?? "Faculty dashboard data could not be loaded."}
+        {overview.error?.message ??
+          "Faculty dashboard data could not be loaded."}
       </div>
     );
 
@@ -1437,14 +1553,14 @@ function FacultyDashboardConnected() {
           value={score?.toFixed(2) ?? "—"}
           note={data.interpretation ?? "No scored evaluations yet"}
           icon={Star}
-          tone="bg-[#f2e6bd]"
+          tone="bg-warning-muted"
         />
         <StatCard
           label="Responses received"
           value={String(data.responseCount)}
           note={periodLabel}
           icon={ClipboardCheck}
-          tone="bg-[#dce8f2]"
+          tone="bg-info-muted"
         />
         <StatCard
           label="Categories scored"
@@ -1455,45 +1571,60 @@ function FacultyDashboardConnected() {
               : "No category averages yet"
           }
           icon={BookOpen}
-          tone="bg-[#ead9d0]"
+          tone="bg-destructive-muted"
         />
       </div>
-      <div className="mt-6 flex w-fit gap-1 bg-[#f1f4ef] p-1">
+      <div className="mt-6 flex w-fit gap-1 bg-muted p-1">
         <button
           onClick={() => setTab("summary")}
-          className={`px-4 py-2 text-[11px] font-extrabold ${tab === "summary" ? "bg-white text-[#163b5c] shadow-sm" : "text-[#879794]"}`}
+          className={`px-4 py-2 text-[11px] font-extrabold ${tab === "summary" ? "bg-card text-foreground shadow-sm" : "text-subtle"}`}
         >
           Score summary
         </button>
         <button
           onClick={() => setTab("history")}
-          className={`px-4 py-2 text-[11px] font-extrabold ${tab === "history" ? "bg-white text-[#163b5c] shadow-sm" : "text-[#879794]"}`}
+          className={`px-4 py-2 text-[11px] font-extrabold ${tab === "history" ? "bg-card text-foreground shadow-sm" : "text-subtle"}`}
         >
           History
         </button>
       </div>
       {tab === "summary" ? (
-        <section className="mt-4 border border-[#d9e1e8] bg-white p-6 shadow-[0_1px_2px_rgba(15,54,91,0.04)] sm:p-8">
-          <SectionEyebrow color="teal">Your feedback profile</SectionEyebrow>
+        <section className="mt-4 rounded-xl border border-border bg-card p-6 sm:p-8">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
             <div>
-              <h2 className="font-display text-[27px] text-[#163b5c]">
+              <h2 className="font-display text-[27px] text-foreground">
                 Current-period category averages
               </h2>
-              <p className="mt-1 text-[11px] leading-relaxed text-[#94a19e]">
-                {periodLabel}. Results only appear after student evaluations are submitted.
+              <p className="mt-1 text-[11px] leading-relaxed text-subtle">
+                {periodLabel}. Results only appear after student evaluations are
+                submitted.
               </p>
             </div>
-            <div className="bg-[#e3edf4] px-4 py-3 text-center">
-              <p className="font-display text-[30px] leading-none text-[#275b83]">
+            <div className="bg-info-muted px-4 py-3 text-center">
+              <p className="font-display text-[30px] leading-none text-info">
                 {score?.toFixed(2) ?? "—"}
               </p>
-              <p className="mt-1 text-[9px] font-extrabold uppercase tracking-wider text-[#61938a]">
+              <p className="mt-1 text-[9px] font-extrabold uppercase tracking-wider text-success">
                 {data.interpretation ?? "Awaiting responses"}
               </p>
             </div>
           </div>
-          {!!data.criteria?.length && <div className="my-6 space-y-3"><h3 className="font-semibold">Question breakdown</h3>{data.criteria.map(q => <div key={q.id} className="flex justify-between gap-4 border-b py-2 text-sm"><span>{q.description}</span><span className="tabular-nums">{Number(q.score).toFixed(2)} / 4</span></div>)}</div>}
+          {!!data.criteria?.length && (
+            <div className="my-6 space-y-3">
+              <h3 className="font-semibold">Question breakdown</h3>
+              {data.criteria.map(q => (
+                <div
+                  key={q.id}
+                  className="flex justify-between gap-4 border-b py-2 text-sm"
+                >
+                  <span>{q.description}</span>
+                  <span className="tabular-nums">
+                    {Number(q.score).toFixed(2)} / 4
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
           {data.categoryScores.length === 0 ? (
             <EmptyPanel label="No scored responses have been recorded for the active period." />
           ) : (
@@ -1501,16 +1632,18 @@ function FacultyDashboardConnected() {
               {data.categoryScores.map((category, index) => (
                 <div key={category.name}>
                   <div className="mb-2 flex items-center justify-between">
-                    <span className="text-[12px] font-extrabold text-[#526664]">
+                    <span className="text-[12px] font-extrabold text-muted-foreground">
                       {category.name}
                     </span>
-                    <span className="font-display text-[22px] text-[#163b5c]">
+                    <span className="font-display text-[22px] text-foreground">
                       {category.score.toFixed(2)}
                     </span>
                   </div>
-                  <div className="h-3 overflow-hidden bg-[#edf1ed]">
+                  <div className="h-3 overflow-hidden bg-muted">
                     <div
-                      className={index % 2 ? "h-full bg-[#4f82a8]" : "h-full bg-[#d2ad45]"}
+                      className={
+                        index % 2 ? "h-full bg-info" : "h-full bg-accent"
+                      }
                       style={{ width: `${(category.score / 4) * 100}%` }}
                     />
                   </div>
@@ -1520,9 +1653,8 @@ function FacultyDashboardConnected() {
           )}
         </section>
       ) : (
-        <section className="mt-4 border border-[#d9e1e8] bg-white p-6 shadow-[0_1px_2px_rgba(15,54,91,0.04)]">
-          <SectionEyebrow color="teal">Available periods</SectionEyebrow>
-          <h2 className="font-display text-[25px] text-[#163b5c]">
+        <section className="mt-4 rounded-xl border border-border bg-card p-6">
+          <h2 className="font-display text-[25px] text-foreground">
             Evaluation history
           </h2>
           <RecordTable
@@ -1674,22 +1806,22 @@ function AdminListPage({
   if (isCriteria)
     return (
       <div className="space-y-4">
-        <div className="flex flex-col gap-3 border border-[#d9e1e8] bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative min-w-0 flex-1 sm:max-w-md">
             <Search
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9ba6a4]"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-subtle"
               size={16}
             />
             <input
               value={search}
               onChange={event => setSearch(event.target.value)}
               placeholder="Search criteria..."
-              className="h-11 w-full bg-[#f1f4f7] pl-10 pr-4 text-[12px] font-semibold text-[#163b5c] outline-none focus:ring-2 focus:ring-[#d2ece9]"
+              className="h-11 w-full bg-muted pl-10 pr-4 text-[12px] font-semibold text-foreground outline-none focus:ring-2 focus:ring-success-muted"
             />
           </div>
           <Button
             onClick={() => setShowModal(true)}
-            className="h-11 bg-[#163b5c] px-4 text-[11px] font-extrabold text-white hover:bg-[#234e73]"
+            className="h-11 bg-primary px-4 text-[11px] font-extrabold text-primary-foreground hover:bg-primary/90"
           >
             <Plus size={15} /> Add criterion
           </Button>
@@ -1697,23 +1829,23 @@ function AdminListPage({
         {criteria.map(group => (
           <div
             key={group.id}
-            className="border border-[#d9e1e8] bg-white p-5 shadow-[0_1px_2px_rgba(15,54,91,0.04)] sm:p-6"
+            className="rounded-xl border border-border bg-card p-5 sm:p-6"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex gap-3">
-                <div className="flex h-10 w-10 items-center justify-center bg-[#dce8f2] text-[#275b83]">
+                <div className="flex h-10 w-10 items-center justify-center bg-info-muted text-info">
                   <BookOpen size={18} />
                 </div>
                 <div>
-                  <h3 className="font-display text-[21px] text-[#163b5c]">
+                  <h3 className="font-display text-[21px] text-foreground">
                     {group.title}
                   </h3>
-                  <p className="mt-1 text-[11px] text-[#94a19e]">
+                  <p className="mt-1 text-[11px] text-subtle">
                     {group.description}
                   </p>
                 </div>
               </div>
-              <span className="bg-[#eef5f8] px-3 py-1.5 text-[10px] font-extrabold text-[#275b83]">
+              <span className="bg-info-muted px-3 py-1.5 text-[10px] font-extrabold text-info">
                 {group.weight}% weight
               </span>
             </div>
@@ -1723,11 +1855,11 @@ function AdminListPage({
     );
   return (
     <>
-      <div className="mb-4 flex flex-col gap-3 border border-[#d9e1e8] bg-white p-3 shadow-[0_1px_2px_rgba(15,54,91,0.04)]">
+      <div className="mb-4 flex flex-col gap-3 border border-border bg-card p-3">
         <div className="flex flex-col gap-2 lg:flex-row">
           <div className="relative min-w-0 flex-1">
             <Search
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9ba6a4]"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-subtle"
               size={16}
             />
             <input
@@ -1738,13 +1870,13 @@ function AdminListPage({
                   ? "Search faculty by name, department, or ID"
                   : "Search students by name, course, or ID"
               }
-              className="h-11 w-full bg-[#f1f4f7] pl-10 pr-4 text-[12px] font-semibold text-[#163b5c] outline-none focus:ring-2 focus:ring-[#d2ece9]"
+              className="h-11 w-full bg-muted pl-10 pr-4 text-[12px] font-semibold text-foreground outline-none focus:ring-2 focus:ring-success-muted"
             />
           </div>
           <select
             value={department}
             onChange={event => setDepartment(event.target.value)}
-            className="h-11 border border-[#d9e1e8] bg-white px-3 text-[11px] font-bold text-[#526664] outline-none"
+            className="h-11 border border-border bg-card px-3 text-[11px] font-bold text-muted-foreground outline-none"
           >
             <option>All departments</option>
             <option>BS Computer Science</option>
@@ -1754,7 +1886,7 @@ function AdminListPage({
           <select
             value={status}
             onChange={event => setStatus(event.target.value)}
-            className="h-11 border border-[#d9e1e8] bg-white px-3 text-[11px] font-bold text-[#526664] outline-none"
+            className="h-11 border border-border bg-card px-3 text-[11px] font-bold text-muted-foreground outline-none"
           >
             <option>All statuses</option>
             <option>Active</option>
@@ -1763,26 +1895,26 @@ function AdminListPage({
           </select>
           <Button
             onClick={() => setShowModal(true)}
-            className="h-11 bg-[#d2ad45] px-4 text-[11px] font-extrabold text-white hover:bg-[#b18d2e]"
+            className="h-11 bg-accent px-4 text-[11px] font-extrabold text-accent-foreground hover:bg-accent/90"
           >
             <Plus size={15} /> Add {isFaculty ? "faculty" : "student"}
           </Button>
         </div>
         {selected.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e7edf2] pt-3">
-            <span className="text-[11px] font-extrabold text-[#163b5c]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3">
+            <span className="text-[11px] font-extrabold text-foreground">
               {selected.length} selected
             </span>
             <div className="flex gap-2">
               <button
                 onClick={() => bulk("Export")}
-                className="border border-[#d9e1e8] px-3 py-2 text-[10px] font-extrabold text-[#526664]"
+                className="border border-border px-3 py-2 text-[10px] font-extrabold text-muted-foreground"
               >
                 Export
               </button>
               <button
                 onClick={() => bulk(isFaculty ? "Archive" : "Message")}
-                className="bg-[#163b5c] px-3 py-2 text-[10px] font-extrabold text-white"
+                className="bg-primary px-3 py-2 text-[10px] font-extrabold text-primary-foreground"
               >
                 {isFaculty ? "Archive" : "Message"}
               </button>
@@ -1790,11 +1922,11 @@ function AdminListPage({
           </div>
         )}
       </div>
-      <div className="table-surface overflow-hidden border border-[#d9e1e8] bg-white shadow-[0_1px_2px_rgba(15,54,91,0.04)]">
+      <div className="table-surface overflow-hidden border border-border bg-card">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-left">
             <thead>
-              <tr className="border-b border-[#e7edf2] bg-[#f8fafc] text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#a2aeab]">
+              <tr className="border-b border-border/70 bg-background text-[10px] font-extrabold uppercase tracking-[0.14em] text-subtle">
                 <th className="w-10 px-5 py-4">
                   <input
                     type="checkbox"
@@ -1822,7 +1954,7 @@ function AdminListPage({
                 return (
                   <tr
                     key={id}
-                    className={`border-b border-[#e7edf2] last:border-0 ${checked ? "bg-[#f7fbfc]" : ""}`}
+                    className={`border-b border-border/70 last:border-0 ${checked ? "bg-info-muted/40" : ""}`}
                   >
                     <td className="px-5 py-4">
                       <input
@@ -1846,24 +1978,24 @@ function AdminListPage({
                           <Avatar name={row.name} tone="teal" size="sm" />
                         )}
                         <div>
-                          <p className="text-[11px] font-extrabold text-[#163b5c]">
+                          <p className="text-[11px] font-extrabold text-foreground">
                             {row.name}
                           </p>
-                          <p className="mt-0.5 text-[10px] text-[#9aa6a3]">
+                          <p className="mt-0.5 text-[10px] text-subtle">
                             {isFaculty ? row.position : row.id}
                           </p>
                         </div>
                       </div>
                     </td>
-                    <td className="py-4 text-[11px] font-semibold text-[#70817f]">
+                    <td className="py-4 text-[11px] font-semibold text-muted-foreground">
                       {isFaculty ? row.department : row.course}
                     </td>
-                    <td className="py-4 text-[11px] font-semibold text-[#70817f]">
+                    <td className="py-4 text-[11px] font-semibold text-muted-foreground">
                       {isFaculty ? row.evaluations : row.year}
                     </td>
                     <td className="py-4">
                       <span
-                        className={`px-2.5 py-1 text-[9px] font-extrabold ${displayStatus === "On leave" ? "bg-[#f2e6bd] text-[#80651e]" : "bg-[#e3edf4] text-[#275b83]"}`}
+                        className={`px-2.5 py-1 text-[9px] font-extrabold ${displayStatus === "On leave" ? "bg-warning-muted text-warning" : "bg-info-muted text-info"}`}
                       >
                         {displayStatus}
                       </span>
@@ -1875,7 +2007,7 @@ function AdminListPage({
                             "Record actions will be connected to the backend later."
                           )
                         }
-                        className="dark-table-action p-2 text-[#9ba6a4] hover:bg-[#f1f4f7]"
+                        className="p-2 text-subtle hover:bg-muted"
                       >
                         <MoreHorizontal size={17} />
                       </button>
@@ -1887,7 +2019,7 @@ function AdminListPage({
                 <tr>
                   <td
                     colSpan={6}
-                    className="py-12 text-center text-[12px] font-semibold text-[#9aa6a3]"
+                    className="py-12 text-center text-[12px] font-semibold text-subtle"
                   >
                     No records match these filters.
                   </td>
@@ -1896,7 +2028,7 @@ function AdminListPage({
             </tbody>
           </table>
         </div>
-        <div className="flex items-center justify-between border-t border-[#e7edf2] px-5 py-4 text-[10px] font-bold text-[#9ba6a4]">
+        <div className="flex items-center justify-between border-t border-border/70 px-5 py-4 text-[10px] font-bold text-subtle">
           <span>
             Showing {filtered.length} of {rows.length} records
           </span>
@@ -1906,7 +2038,7 @@ function AdminListPage({
               setDepartment("All departments");
               setStatus("All statuses");
             }}
-            className="text-[#2c9992]"
+            className="text-success"
           >
             Clear filters
           </button>
@@ -1914,28 +2046,28 @@ function AdminListPage({
       </div>
       {showModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#163b5c]/30 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-primary/30 p-4"
           onClick={() => setShowModal(false)}
         >
           <div
-            className="w-full max-w-md border border-[#d9e1e8] bg-white p-6"
+            className="w-full max-w-md border border-border bg-card p-6"
             onClick={event => event.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-[22px] text-[#163b5c]">
+              <h3 className="font-display text-[22px] text-foreground">
                 Add {isFaculty ? "faculty member" : "student"}
               </h3>
               <button onClick={() => setShowModal(false)}>
                 <X size={18} />
               </button>
             </div>
-            <p className="mt-3 text-[12px] leading-relaxed text-[#70817f]">
+            <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">
               This frontend form is ready for backend wiring. Your selected
               filters and table state remain intact.
             </p>
             <Button
               onClick={() => setShowModal(false)}
-              className="mt-6 w-full bg-[#163b5c] text-white"
+              className="mt-6 w-full bg-primary text-primary-foreground"
             >
               Close preview
             </Button>
@@ -1950,12 +2082,12 @@ function ReportsPage() {
   const [department, setDepartment] = useState("All departments");
   return (
     <>
-      <div className="mb-5 flex flex-col gap-3 rounded-[18px] border border-[#d9e1e8] bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-5 flex flex-col gap-3 rounded-[18px] border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap gap-2">
           <select
             value={department}
             onChange={event => setDepartment(event.target.value)}
-            className="h-10 rounded-[8px] border border-[#e2e7e2] bg-white px-3 text-[11px] font-bold text-[#607370] outline-none"
+            className="h-10 rounded-[8px] border border-border/70 bg-card px-3 text-[11px] font-bold text-muted-foreground outline-none"
           >
             <option>All departments</option>
             <option>BS Computer Science</option>
@@ -1964,7 +2096,7 @@ function ReportsPage() {
           </select>
           <button
             onClick={() => toast("Period selector is ready for API wiring.")}
-            className="flex h-10 items-center gap-2 rounded-[8px] border border-[#e2e7e2] px-3 text-[11px] font-bold text-[#607370]"
+            className="flex h-10 items-center gap-2 rounded-[8px] border border-border/70 px-3 text-[11px] font-bold text-muted-foreground"
           >
             <Filter size={14} /> First semester 2026–2027
           </button>
@@ -1975,20 +2107,19 @@ function ReportsPage() {
               "CSV export is a frontend placeholder until the report endpoint is connected."
             )
           }
-          className="h-10 rounded-[8px] bg-[#163b5c] px-4 text-[11px] font-extrabold text-white hover:bg-[#234e73]"
+          className="h-10 rounded-[8px] bg-primary px-4 text-[11px] font-extrabold text-primary-foreground hover:bg-primary/90"
         >
           <Download size={15} /> Export report
         </Button>
       </div>
       <div className="grid gap-5 xl:grid-cols-[1.3fr_0.7fr]">
-        <div className="border border-[#d9e1e8] bg-white p-5 shadow-[0_1px_2px_rgba(15,54,91,0.04)] sm:p-6">
+        <div className="rounded-xl border border-border bg-card p-5 sm:p-6">
           <div className="flex items-start justify-between">
             <div>
-              <SectionEyebrow color="coral">Ranked overview</SectionEyebrow>
-              <h2 className="font-display text-[23px] text-[#163b5c]">
+              <h2 className="font-display text-[23px] text-foreground">
                 Faculty performance
               </h2>
-              <p className="mt-1 text-[11px] text-[#94a19e]">
+              <p className="mt-1 text-[11px] text-subtle">
                 {department} · 1,096 submitted forms
               </p>
             </div>
@@ -1996,7 +2127,7 @@ function ReportsPage() {
               onClick={() =>
                 toast("Chart range controls are a frontend preview.")
               }
-              className="rounded-lg p-2 text-[#9ba6a4] hover:bg-[#f1f4f7]"
+              className="rounded-lg p-2 text-subtle hover:bg-muted"
             >
               <MoreHorizontal size={18} />
             </button>
@@ -2004,22 +2135,22 @@ function ReportsPage() {
           <div className="mt-8 space-y-5">
             {faculty.map((person, index) => (
               <div key={person.id} className="flex items-center gap-3">
-                <span className="w-4 text-center font-display text-[18px] text-[#adb8b5]">
+                <span className="w-4 text-center font-display text-[18px] text-subtle">
                   0{index + 1}
                 </span>
                 <Avatar name={person.name} tone={person.tone} size="sm" />
                 <div className="min-w-0 flex-1">
                   <div className="mb-1.5 flex items-center justify-between gap-3">
-                    <p className="truncate text-[11px] font-extrabold text-[#163b5c]">
+                    <p className="truncate text-[11px] font-extrabold text-foreground">
                       {person.name}
                     </p>
-                    <span className="font-display text-[18px] text-[#163b5c]">
+                    <span className="font-display text-[18px] text-foreground">
                       {person.score}
                     </span>
                   </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-[#edf1ed]">
+                  <div className="h-2 overflow-hidden rounded-full bg-muted">
                     <div
-                      className={`h-full rounded-full ${index === 0 ? "bg-[#d2ad45]" : index === 1 ? "bg-[#4f82a8]" : index === 2 ? "bg-[#e7cf83]" : "bg-[#a99bc7]"}`}
+                      className={`h-full rounded-full ${index === 0 ? "bg-accent" : index === 1 ? "bg-info" : index === 2 ? "bg-accent" : "bg-info"}`}
                       style={{ width: `${(person.score / 4) * 100}%` }}
                     />
                   </div>
@@ -2028,29 +2159,28 @@ function ReportsPage() {
             ))}
           </div>
         </div>
-        <div className="rounded-[12px] border border-[#d9e1e8] bg-[#edf2f6] p-5 shadow-[0_2px_10px_rgba(15,54,91,0.05)] sm:p-6">
-          <SectionEyebrow color="teal">Score breakdown</SectionEyebrow>
-          <h2 className="font-display text-[23px] text-[#163b5c]">
+        <div className="rounded-[12px] border border-border bg-muted p-5 shadow-[0_2px_10px_rgba(15,54,91,0.05)] sm:p-6">
+          <h2 className="font-display text-[23px] text-foreground">
             Where the pulse is strongest
           </h2>
           <div className="mt-8 space-y-7">
             {chartData.map(item => (
               <div key={item.label}>
                 <div className="mb-2 flex items-end justify-between">
-                  <span className="text-[11px] font-extrabold text-[#5d716e]">
+                  <span className="text-[11px] font-extrabold text-muted-foreground">
                     {item.label}
                   </span>
-                  <span className="font-display text-[25px] text-[#163b5c]">
+                  <span className="font-display text-[25px] text-foreground">
                     {item.value}
                   </span>
                 </div>
-                <div className="h-3 overflow-hidden rounded-full bg-white">
+                <div className="h-3 overflow-hidden rounded-full bg-card">
                   <div
                     className={`h-full rounded-full ${item.color}`}
                     style={{ width: item.width }}
                   />
                 </div>
-                <p className="mt-2 text-[10px] text-[#8c9d98]">
+                <p className="mt-2 text-[10px] text-subtle">
                   {item.label === "Academic"
                     ? "Clear, prepared, and knowledgeable"
                     : item.label === "Learning"
@@ -2060,11 +2190,11 @@ function ReportsPage() {
               </div>
             ))}
           </div>
-          <div className="mt-9 rounded-[10px] bg-white px-4 py-3">
-            <div className="flex items-center gap-2 text-[10px] font-extrabold text-[#2c9992]">
+          <div className="mt-9 rounded-[10px] bg-card px-4 py-3">
+            <div className="flex items-center gap-2 text-[10px] font-extrabold text-success">
               <ShieldCheck size={15} /> All scores use the 4-point Likert scale
             </div>
-            <p className="mt-1 pl-5 text-[10px] leading-relaxed text-[#8c9d98]">
+            <p className="mt-1 pl-5 text-[10px] leading-relaxed text-subtle">
               3.25–4.00 is interpreted as Strongly Agree.
             </p>
           </div>
@@ -2082,60 +2212,61 @@ function StudentDashboard({
   return (
     <>
       <div className="grid gap-4 md:grid-cols-[1.15fr_0.85fr]">
-        <div className="relative overflow-hidden rounded-[12px] border-l-4 border-[#d2ad45] bg-[#f3e8bd] p-6 shadow-[0_12px_30px_rgba(234,178,95,0.18)] sm:p-8">
+        <div className="relative overflow-hidden rounded-[12px] border border-border/70 bg-warning-muted p-6 shadow-sm sm:p-8">
           <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full border-[24px] border-white/15" />
           <div className="absolute -bottom-16 right-16 h-36 w-36 rounded-full border-[18px] border-[#203d40]/10" />
           <div className="relative max-w-md">
-            <div className="mb-6 flex h-10 w-10 items-center justify-center rounded-[8px] bg-white/40 text-[#785519]">
+            <div className="mb-6 flex h-10 w-10 items-center justify-center rounded-[8px] bg-card/40 text-warning-foreground">
               <Sparkles size={19} />
             </div>
-            <h2 className="font-display text-[32px] leading-tight text-[#163b5c]">
+            <h2 className="font-display text-[32px] leading-tight text-foreground">
               Your feedback matters to the people teaching you.
             </h2>
-            <p className="mt-3 max-w-sm text-[12px] font-semibold leading-relaxed text-[#695124]">
+            <p className="mt-3 max-w-sm text-[12px] font-semibold leading-relaxed text-warning-foreground">
               Take a few minutes to share thoughtful feedback with the faculty
               members guiding your semester.
             </p>
             <Button
               onClick={() => onNavigate("/student/evaluate/1")}
-              className="mt-7 rounded-[8px] bg-[#163b5c] px-4 py-3 text-[11px] font-extrabold text-white hover:bg-[#234e73]"
+              className="mt-7 rounded-[8px] bg-primary px-4 py-3 text-[11px] font-extrabold text-primary-foreground hover:bg-primary/90"
             >
               Start an evaluation <ArrowDownRight size={15} />
             </Button>
           </div>
         </div>
-        <div className="rounded-[12px] border border-[#d9e1e8] bg-[#163b5c] p-6 text-white shadow-[0_4px_16px_rgba(15,54,91,0.12)] sm:p-8">
-          <SectionEyebrow color="saffron">Semester progress</SectionEyebrow>
+        <div className="rounded-[12px] border border-border bg-primary p-6 text-primary-foreground shadow-[0_4px_16px_rgba(15,54,91,0.12)] sm:p-8">
           <div className="mt-3 flex items-end justify-between">
             <h2 className="font-display text-[44px] leading-none">
               1{" "}
-              <span className="font-sans text-[18px] font-semibold text-white/45">
+              <span className="font-sans text-[18px] font-semibold text-primary-foreground/45">
                 of 3
               </span>
             </h2>
-            <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#eab25f]">
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-accent">
               submitted
             </span>
           </div>
-          <div className="mt-6 h-2 overflow-hidden rounded-full bg-white/15">
-            <div className="h-full w-1/3 rounded-full bg-[#e7cf83]" />
+          <div className="mt-6 h-2 overflow-hidden rounded-full bg-primary-foreground/15">
+            <div className="h-full w-1/3 rounded-full bg-accent" />
           </div>
-          <p className="mt-4 text-[11px] leading-relaxed text-white/55">
+          <p className="mt-4 text-[11px] leading-relaxed text-primary-foreground/55">
             You have 2 faculty evaluations left to complete before{" "}
-            <span className="font-bold text-white/80">September 27</span>.
+            <span className="font-bold text-primary-foreground/80">
+              September 27
+            </span>
+            .
           </p>
         </div>
       </div>
       <div className="mt-7 flex items-center justify-between">
         <div>
-          <SectionEyebrow color="saffron">To do next</SectionEyebrow>
-          <h2 className="font-display text-[25px] text-[#163b5c]">
+          <h2 className="font-display text-[25px] text-foreground">
             Faculty waiting for your feedback
           </h2>
         </div>
         <button
           onClick={() => onNavigate("/student/history")}
-          className="hidden items-center gap-1 text-[11px] font-extrabold text-[#9b7a25] sm:flex"
+          className="hidden items-center gap-1 text-[11px] font-extrabold text-warning sm:flex"
         >
           View history <ArrowUpRight size={14} />
         </button>
@@ -2144,34 +2275,34 @@ function StudentDashboard({
         {pendingFaculty.map((person, index) => (
           <div
             key={person.id}
-            className="group border border-[#d9e1e8] bg-white p-5 shadow-[0_1px_2px_rgba(15,54,91,0.04)] transition hover:border-[#b9c9d8] hover:shadow-[0_18px_34px_rgba(32,61,64,0.08)]"
+            className="group border border-border bg-card p-5 transition hover:border-info/40 hover:shadow-[0_18px_34px_rgba(32,61,64,0.08)]"
           >
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-3">
                 <Avatar name={person.name} tone={person.tone} />
                 <div>
-                  <p className="text-[12px] font-extrabold text-[#163b5c]">
+                  <p className="text-[12px] font-extrabold text-foreground">
                     {person.name}
                   </p>
-                  <p className="mt-1 text-[10px] text-[#9aa6a3]">
+                  <p className="mt-1 text-[10px] text-subtle">
                     {person.position}
                   </p>
                 </div>
               </div>
-              <span className="rounded-full bg-[#fff3df] px-2 py-1 text-[9px] font-extrabold text-[#9a6d20]">
+              <span className="rounded-full bg-warning-muted px-2 py-1 text-[9px] font-extrabold text-warning">
                 Pending
               </span>
             </div>
-            <div className="mt-5 flex items-center justify-between border-t border-[#e7edf2] pt-4">
+            <div className="mt-5 flex items-center justify-between border-t border-border/70 pt-4">
               <div>
-                <p className="text-[10px] font-extrabold text-[#607370]">
+                <p className="text-[10px] font-extrabold text-muted-foreground">
                   {person.course}
                 </p>
-                <p className="mt-1 text-[10px] text-[#a0aaa8]">{person.due}</p>
+                <p className="mt-1 text-[10px] text-subtle">{person.due}</p>
               </div>
               <button
                 onClick={() => onNavigate(`/student/evaluate/${person.id}`)}
-                className="flex items-center gap-1 rounded-[8px] bg-[#163b5c] px-3 py-2.5 text-[10px] font-extrabold text-white transition hover:bg-[#234e73]"
+                className="flex items-center gap-1 rounded-[8px] bg-primary px-3 py-2.5 text-[10px] font-extrabold text-primary-foreground transition hover:bg-primary/90"
               >
                 Evaluate <ChevronRight size={13} />
               </button>
@@ -2179,13 +2310,13 @@ function StudentDashboard({
           </div>
         ))}
       </div>
-      <div className="mt-7 rounded-[10px] border border-[#d9e1e8] bg-[#edf2f6] p-5">
+      <div className="mt-7 rounded-[10px] border border-border bg-muted p-5">
         <div className="flex items-start gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-white text-[#2c9992]">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-card text-success">
             <LifeBuoy size={17} />
           </div>
           <div>
-            <p className="text-[11px] font-extrabold text-[#385c59]">
+            <p className="text-[11px] font-extrabold text-success">
               A little reminder
             </p>
             <p className="mt-1 text-[11px] leading-relaxed text-[#7c918b]">
@@ -2201,17 +2332,16 @@ function StudentDashboard({
 
 function StudentHistory() {
   return (
-    <div className="rounded-[12px] border border-[#d9e1e8] bg-white shadow-[0_2px_10px_rgba(15,54,91,0.05)]">
-      <div className="border-b border-[#e7edf2] p-5 sm:p-6">
-        <SectionEyebrow color="saffron">Your submissions</SectionEyebrow>
-        <h2 className="font-display text-[25px] text-[#163b5c]">
+    <div className="rounded-[12px] border border-border bg-card shadow-[0_2px_10px_rgba(15,54,91,0.05)]">
+      <div className="border-b border-border/70 p-5 sm:p-6">
+        <h2 className="font-display text-[25px] text-foreground">
           Evaluation history
         </h2>
-        <p className="mt-1 text-[11px] text-[#94a19e]">
+        <p className="mt-1 text-[11px] text-subtle">
           Submitted evaluations are final and cannot be edited.
         </p>
       </div>
-      <div className="divide-y divide-[#edf0eb]">
+      <div className="divide-y divide-border/70">
         {[
           {
             person: faculty[3],
@@ -2231,22 +2361,22 @@ function StudentHistory() {
             <div className="flex items-center gap-3">
               <Avatar name={item.person.name} tone={item.person.tone} />
               <div>
-                <p className="text-[12px] font-extrabold text-[#163b5c]">
+                <p className="text-[12px] font-extrabold text-foreground">
                   {item.person.name}
                 </p>
-                <p className="mt-1 text-[10px] text-[#9aa6a3]">{item.course}</p>
+                <p className="mt-1 text-[10px] text-subtle">{item.course}</p>
               </div>
             </div>
             <div className="flex items-center gap-6 sm:pr-3">
               <div>
-                <p className="text-[9px] font-extrabold uppercase tracking-wider text-[#abb5b2]">
+                <p className="text-[9px] font-extrabold uppercase tracking-wider text-subtle">
                   Submitted
                 </p>
-                <p className="mt-1 text-[11px] font-semibold text-[#607370]">
+                <p className="mt-1 text-[11px] font-semibold text-muted-foreground">
                   {item.date}
                 </p>
               </div>
-              <span className="rounded-full bg-[#e3edf4] px-2.5 py-1 text-[9px] font-extrabold text-[#275b83]">
+              <span className="rounded-full bg-info-muted px-2.5 py-1 text-[9px] font-extrabold text-info">
                 Submitted
               </span>
             </div>
@@ -2285,21 +2415,20 @@ function EvaluationPage({
     : "—";
   if (step === "done")
     return (
-      <div className="mx-auto max-w-2xl rounded-[14px] border border-[#d9e1e8] bg-white p-8 text-center shadow-[0_12px_30px_rgba(32,61,64,0.06)] sm:p-12">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#dce8f2] text-[#275b83]">
+      <div className="mx-auto max-w-2xl rounded-[14px] border border-border bg-card p-8 text-center shadow-[0_12px_30px_rgba(32,61,64,0.06)] sm:p-12">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-info-muted text-info">
           <Check size={28} />
         </div>
-        <SectionEyebrow color="teal">Submission complete</SectionEyebrow>
-        <h2 className="font-display text-[34px] text-[#163b5c]">
+        <h2 className="font-display text-[34px] text-foreground">
           Thank you for your feedback.
         </h2>
-        <p className="mx-auto mt-3 max-w-md text-[12px] leading-relaxed text-[#80918c]">
+        <p className="mx-auto mt-3 max-w-md text-[12px] leading-relaxed text-subtle">
           Your response about {selectedFaculty.name} has been securely recorded
           for the first semester of 2026–2027.
         </p>
         <Button
           onClick={() => onNavigate("/student/dashboard")}
-          className="mt-8 rounded-[8px] bg-[#163b5c] px-5 py-3 text-[11px] font-extrabold text-white hover:bg-[#234e73]"
+          className="mt-8 rounded-[8px] bg-primary px-5 py-3 text-[11px] font-extrabold text-primary-foreground hover:bg-primary/90"
         >
           Return to overview
         </Button>
@@ -2309,41 +2438,38 @@ function EvaluationPage({
     <div className="mx-auto max-w-4xl">
       <button
         onClick={() => onNavigate("/student/dashboard")}
-        className="mb-6 flex items-center gap-2 text-[11px] font-extrabold text-[#8d9b98] hover:text-[#163b5c]"
+        className="mb-6 flex items-center gap-2 text-[11px] font-extrabold text-subtle hover:text-foreground"
       >
         <ArrowLeft size={15} /> Back to overview
       </button>
-      <div className="mb-5 rounded-[12px] bg-[#163b5c] p-6 text-white sm:p-8">
+      <div className="mb-5 rounded-[12px] bg-primary p-6 text-primary-foreground sm:p-8">
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-start">
           <div className="flex items-center gap-4">
             <Avatar name={selectedFaculty.name} tone="coral" size="lg" />
             <div>
-              <SectionEyebrow color="saffron">
-                Faculty evaluation
-              </SectionEyebrow>
-              <h1 className="font-display text-[29px] text-white">
+              <h1 className="font-display text-[29px] text-primary-foreground">
                 {selectedFaculty.name}
               </h1>
-              <p className="mt-1 text-[11px] text-white/55">
+              <p className="mt-1 text-[11px] text-primary-foreground/55">
                 {selectedFaculty.position} · {selectedFaculty.department}
               </p>
             </div>
           </div>
           <div className="sm:text-right">
-            <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/45">
+            <p className="text-[10px] font-extrabold uppercase tracking-wider text-primary-foreground/45">
               Progress
             </p>
-            <p className="mt-1 font-display text-[24px] text-[#eab25f]">
+            <p className="mt-1 font-display text-[24px] text-accent">
               {answered}{" "}
-              <span className="font-sans text-[13px] text-white/45">
+              <span className="font-sans text-[13px] text-primary-foreground/45">
                 / {totalQuestions}
               </span>
             </p>
           </div>
         </div>
-        <div className="mt-7 h-1.5 overflow-hidden rounded-full bg-white/15">
+        <div className="mt-7 h-1.5 overflow-hidden rounded-full bg-primary-foreground/15">
           <div
-            className="h-full rounded-full bg-[#e7cf83] transition-all duration-300"
+            className="h-full rounded-full bg-accent transition-all duration-300"
             style={{
               width: `${Math.max(4, (answered / totalQuestions) * 100)}%`,
             }}
@@ -2351,18 +2477,17 @@ function EvaluationPage({
         </div>
       </div>
       {step === "review" ? (
-        <div className="rounded-[12px] border border-[#d9e1e8] bg-white p-6 shadow-[0_2px_10px_rgba(15,54,91,0.05)] sm:p-8">
-          <SectionEyebrow color="teal">Review before submitting</SectionEyebrow>
-          <h2 className="font-display text-[27px] text-[#163b5c]">
+        <div className="rounded-[12px] border border-border bg-card p-6 shadow-[0_2px_10px_rgba(15,54,91,0.05)] sm:p-8">
+          <h2 className="font-display text-[27px] text-foreground">
             Your feedback is ready.
           </h2>
           <div className="mt-6 grid gap-3 sm:grid-cols-3">
             {criteria.map(item => (
-              <div key={item.id} className="rounded-[10px] bg-[#edf2f6] p-4">
-                <p className="text-[10px] font-extrabold text-[#6b7f7b]">
+              <div key={item.id} className="rounded-[10px] bg-muted p-4">
+                <p className="text-[10px] font-extrabold text-muted-foreground">
                   {item.title}
                 </p>
-                <p className="mt-2 font-display text-[26px] text-[#163b5c]">
+                <p className="mt-2 font-display text-[26px] text-foreground">
                   {(
                     Object.entries(ratings)
                       .slice(0, item.count)
@@ -2376,24 +2501,24 @@ function EvaluationPage({
               </div>
             ))}
           </div>
-          <div className="mt-5 rounded-[10px] border border-[#e7edf2] p-4">
-            <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#9aa6a3]">
+          <div className="mt-5 rounded-[10px] border border-border/70 p-4">
+            <p className="text-[10px] font-extrabold uppercase tracking-wider text-subtle">
               Overall comment
             </p>
-            <p className="mt-2 text-[12px] leading-relaxed text-[#607370]">
+            <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">
               {comment || "No comment added."}
             </p>
           </div>
           <div className="mt-7 flex flex-col-reverse justify-between gap-3 sm:flex-row sm:items-center">
             <button
               onClick={() => setStep("form")}
-              className="rounded-[8px] px-4 py-3 text-[11px] font-extrabold text-[#80918c] hover:bg-[#f1f4f7]"
+              className="rounded-[8px] px-4 py-3 text-[11px] font-extrabold text-subtle hover:bg-muted"
             >
               Edit responses
             </button>
             <Button
               onClick={() => setStep("done")}
-              className="rounded-[8px] bg-[#d2ad45] px-5 py-3 text-[11px] font-extrabold text-white hover:bg-[#b18d2e]"
+              className="rounded-[8px] bg-accent px-5 py-3 text-[11px] font-extrabold text-accent-foreground hover:bg-accent/90"
             >
               <Check size={15} /> Submit evaluation
             </Button>
@@ -2404,29 +2529,18 @@ function EvaluationPage({
           {criteria.map(group => (
             <div
               key={group.id}
-              className="border border-[#d9e1e8] bg-white p-5 shadow-[0_1px_2px_rgba(15,54,91,0.04)] sm:p-7"
+              className="rounded-xl border border-border bg-card p-5 sm:p-7"
             >
               <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
                 <div>
-                  <SectionEyebrow
-                    color={
-                      group.color === "teal"
-                        ? "teal"
-                        : group.color === "saffron"
-                          ? "saffron"
-                          : "coral"
-                    }
-                  >
-                    {group.weight}% of overall score
-                  </SectionEyebrow>
-                  <h2 className="font-display text-[23px] text-[#163b5c]">
+                  <h2 className="font-display text-[23px] text-foreground">
                     {group.title}
                   </h2>
-                  <p className="mt-1 text-[11px] text-[#94a19e]">
-                    {group.description}
+                  <p className="mt-1 text-[11px] text-subtle">
+                    {group.description} · {group.weight}% of overall score
                   </p>
                 </div>
-                <span className="text-[10px] font-bold text-[#a0aaa8]">
+                <span className="text-[10px] font-bold text-subtle">
                   {Math.min(group.count, answered)} / {group.count} answered
                 </span>
               </div>
@@ -2443,10 +2557,10 @@ function EvaluationPage({
                   return (
                     <div
                       key={id}
-                      className="border-t border-[#e7edf2] pt-5 first:border-t-0 first:pt-0"
+                      className="border-t border-border/70 pt-5 first:border-t-0 first:pt-0"
                     >
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <p className="max-w-lg text-[12px] font-semibold leading-relaxed text-[#526664]">
+                        <p className="max-w-lg text-[12px] font-semibold leading-relaxed text-muted-foreground">
                           <span className="mr-2 text-[10px] font-extrabold text-[#c6cfcc]">
                             {String(index + 1).padStart(2, "0")}
                           </span>
@@ -2457,7 +2571,7 @@ function EvaluationPage({
                             <button
                               key={value}
                               onClick={() => handleRating(id, value)}
-                              className={`rounded-[8px] px-1 py-2.5 text-center transition ${ratings[id] === value ? "bg-[#163b5c] text-white shadow-[0_6px_12px_rgba(32,61,64,0.14)]" : "bg-[#f4f6f2] text-[#82918e] hover:bg-[#e6f1ed] hover:text-[#2c9992]"}`}
+                              className={`rounded-[8px] px-1 py-2.5 text-center transition ${ratings[id] === value ? "bg-primary text-primary-foreground shadow-[0_6px_12px_rgba(32,61,64,0.14)]" : "bg-muted text-subtle hover:bg-success-muted hover:text-success"}`}
                             >
                               <span className="block font-display text-[17px]">
                                 {value}
@@ -2475,21 +2589,20 @@ function EvaluationPage({
               </div>
             </div>
           ))}
-          <div className="border border-[#d9e1e8] bg-white p-5 shadow-[0_1px_2px_rgba(15,54,91,0.04)] sm:p-7">
-            <SectionEyebrow color="coral">One last thought</SectionEyebrow>
-            <h2 className="font-display text-[23px] text-[#163b5c]">
+          <div className="rounded-xl border border-border bg-card p-5 sm:p-7">
+            <h2 className="font-display text-[23px] text-foreground">
               Anything else to share?
             </h2>
             <textarea
               value={comment}
               onChange={event => setComment(event.target.value)}
               placeholder="Share a specific observation or suggestion (optional)"
-              className="mt-5 min-h-[115px] w-full resize-none rounded-[10px] border border-[#e1e7e1] bg-[#f8fafc] p-4 text-[12px] font-semibold leading-relaxed text-[#163b5c] outline-none placeholder:text-[#a6b0ae] focus:border-[#2c9992] focus:ring-2 focus:ring-[#d2ece9]"
+              className="mt-5 min-h-[115px] w-full resize-none rounded-[10px] border border-border/70 bg-background p-4 text-[12px] font-semibold leading-relaxed text-foreground outline-none placeholder:text-[#a6b0ae] focus:border-success focus:ring-2 focus:ring-success-muted"
             />
             <div className="mt-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-              <p className="text-[10px] font-semibold text-[#9aa6a3]">
+              <p className="text-[10px] font-semibold text-subtle">
                 Your average so far:{" "}
-                <span className="font-display text-[18px] text-[#163b5c]">
+                <span className="font-display text-[18px] text-foreground">
                   {computedAverage}
                 </span>{" "}
                 / 4.00
@@ -2497,7 +2610,7 @@ function EvaluationPage({
               <Button
                 disabled={answered < totalQuestions}
                 onClick={() => setStep("review")}
-                className="rounded-[8px] bg-[#163b5c] px-5 py-3 text-[11px] font-extrabold text-white hover:bg-[#234e73] disabled:cursor-not-allowed disabled:bg-[#d3dbd7]"
+                className="rounded-[8px] bg-primary px-5 py-3 text-[11px] font-extrabold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-[#d3dbd7]"
               >
                 Review responses <ChevronRight size={15} />
               </Button>
@@ -2519,7 +2632,7 @@ function FacultyDashboard() {
           value="3.72"
           note="Strongly Agree · 4-point scale"
           icon={Star}
-          tone="bg-[#f2e6bd]"
+          tone="bg-warning-muted"
           trend="0.18"
         />
         <StatCard
@@ -2527,7 +2640,7 @@ function FacultyDashboard() {
           value="48"
           note="Across 3 active subjects"
           icon={ClipboardCheck}
-          tone="bg-[#dce8f2]"
+          tone="bg-info-muted"
           trend="9"
         />
         <StatCard
@@ -2535,51 +2648,48 @@ function FacultyDashboard() {
           value="3.78"
           note="40% of overall score"
           icon={BookOpen}
-          tone="bg-[#ead9d0]"
+          tone="bg-destructive-muted"
         />
         <StatCard
           label="Learning experience"
           value="3.69"
           note="35% of overall score"
           icon={Sparkles}
-          tone="bg-[#e3e0ef]"
+          tone="bg-info-muted"
         />
       </div>
-      <div className="mt-6 flex gap-1 rounded-[8px] bg-[#f1f4ef] p-1 w-fit">
+      <div className="mt-6 flex gap-1 rounded-[8px] bg-muted p-1 w-fit">
         <button
           onClick={() => setTab("summary")}
-          className={`rounded-lg px-4 py-2 text-[11px] font-extrabold ${tab === "summary" ? "bg-white text-[#163b5c] shadow-sm" : "text-[#879794]"}`}
+          className={`rounded-lg px-4 py-2 text-[11px] font-extrabold ${tab === "summary" ? "bg-card text-foreground shadow-sm" : "text-subtle"}`}
         >
           Score summary
         </button>
         <button
           onClick={() => setTab("history")}
-          className={`rounded-lg px-4 py-2 text-[11px] font-extrabold ${tab === "history" ? "bg-white text-[#163b5c] shadow-sm" : "text-[#879794]"}`}
+          className={`rounded-lg px-4 py-2 text-[11px] font-extrabold ${tab === "history" ? "bg-card text-foreground shadow-sm" : "text-subtle"}`}
         >
           History
         </button>
       </div>
       {tab === "summary" ? (
         <div className="mt-4 grid gap-5 xl:grid-cols-[1.2fr_0.8fr]">
-          <div className="rounded-[12px] border border-[#d9e1e8] bg-white p-6 shadow-[0_2px_10px_rgba(15,54,91,0.05)] sm:p-8">
+          <div className="rounded-[12px] border border-border bg-card p-6 shadow-[0_2px_10px_rgba(15,54,91,0.05)] sm:p-8">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
               <div>
-                <SectionEyebrow color="teal">
-                  Your feedback profile
-                </SectionEyebrow>
-                <h2 className="font-display text-[27px] text-[#163b5c]">
+                <h2 className="font-display text-[27px] text-foreground">
                   What students are noticing.
                 </h2>
-                <p className="mt-1 max-w-lg text-[11px] leading-relaxed text-[#94a19e]">
+                <p className="mt-1 max-w-lg text-[11px] leading-relaxed text-subtle">
                   Your results are aggregated across student evaluations and
                   presented as a read-only summary.
                 </p>
               </div>
-              <div className="rounded-[10px] bg-[#e3edf4] px-4 py-3 text-center">
-                <p className="font-display text-[30px] leading-none text-[#275b83]">
+              <div className="rounded-[10px] bg-info-muted px-4 py-3 text-center">
+                <p className="font-display text-[30px] leading-none text-info">
                   3.72
                 </p>
-                <p className="mt-1 text-[9px] font-extrabold uppercase tracking-wider text-[#61938a]">
+                <p className="mt-1 text-[9px] font-extrabold uppercase tracking-wider text-success">
                   Strongly Agree
                 </p>
               </div>
@@ -2588,20 +2698,20 @@ function FacultyDashboard() {
               {chartData.map(item => (
                 <div key={item.label}>
                   <div className="mb-2 flex items-center justify-between">
-                    <span className="text-[12px] font-extrabold text-[#526664]">
+                    <span className="text-[12px] font-extrabold text-muted-foreground">
                       {item.label}
                     </span>
-                    <span className="font-display text-[22px] text-[#163b5c]">
+                    <span className="font-display text-[22px] text-foreground">
                       {item.value}
                     </span>
                   </div>
-                  <div className="h-3 overflow-hidden rounded-full bg-[#edf1ed]">
+                  <div className="h-3 overflow-hidden rounded-full bg-muted">
                     <div
                       className={`h-full rounded-full ${item.color}`}
                       style={{ width: item.width }}
                     />
                   </div>
-                  <div className="mt-2 flex justify-between text-[9px] font-bold text-[#a0aaa8]">
+                  <div className="mt-2 flex justify-between text-[9px] font-bold text-subtle">
                     <span>
                       {item.label === "Academic"
                         ? "Subject mastery & clarity"
@@ -2621,49 +2731,42 @@ function FacultyDashboard() {
               ))}
             </div>
           </div>
-          <div className="rounded-[12px] bg-[#163b5c] p-6 text-white shadow-[0_4px_16px_rgba(15,54,91,0.12)] sm:p-8">
-            <SectionEyebrow color="saffron">How to read this</SectionEyebrow>
-            <h2 className="font-display text-[27px] text-white">
+          <div className="rounded-[12px] bg-primary p-6 text-primary-foreground shadow-[0_4px_16px_rgba(15,54,91,0.12)] sm:p-8">
+            <h2 className="font-display text-[27px] text-primary-foreground">
               Read your results with context.
             </h2>
             <div className="mt-8 space-y-5">
               <div className="flex gap-3">
-                <div className="font-display text-[25px] text-[#eab25f]">
-                  01
-                </div>
+                <div className="font-display text-[25px] text-accent">01</div>
                 <div>
-                  <p className="text-[11px] font-extrabold text-white/90">
+                  <p className="text-[11px] font-extrabold text-primary-foreground/90">
                     4.00 is the highest score
                   </p>
-                  <p className="mt-1 text-[10px] leading-relaxed text-white/50">
+                  <p className="mt-1 text-[10px] leading-relaxed text-primary-foreground/50">
                     The evaluation uses a four-point Likert scale with no
                     neutral response.
                   </p>
                 </div>
               </div>
               <div className="flex gap-3">
-                <div className="font-display text-[25px] text-[#eab25f]">
-                  02
-                </div>
+                <div className="font-display text-[25px] text-accent">02</div>
                 <div>
-                  <p className="text-[11px] font-extrabold text-white/90">
+                  <p className="text-[11px] font-extrabold text-primary-foreground/90">
                     Scores are aggregated
                   </p>
-                  <p className="mt-1 text-[10px] leading-relaxed text-white/50">
+                  <p className="mt-1 text-[10px] leading-relaxed text-primary-foreground/50">
                     Individual student responses remain confidential in this
                     view.
                   </p>
                 </div>
               </div>
               <div className="flex gap-3">
-                <div className="font-display text-[25px] text-[#eab25f]">
-                  03
-                </div>
+                <div className="font-display text-[25px] text-accent">03</div>
                 <div>
-                  <p className="text-[11px] font-extrabold text-white/90">
+                  <p className="text-[11px] font-extrabold text-primary-foreground/90">
                     Use the breakdown to grow
                   </p>
-                  <p className="mt-1 text-[10px] leading-relaxed text-white/50">
+                  <p className="mt-1 text-[10px] leading-relaxed text-primary-foreground/50">
                     The category view can guide conversations and development
                     plans.
                   </p>
@@ -2676,22 +2779,21 @@ function FacultyDashboard() {
                   "Printable report will be wired to the export endpoint later."
                 )
               }
-              className="mt-9 flex items-center gap-2 rounded-[8px] bg-white/10 px-4 py-3 text-[11px] font-extrabold text-white hover:bg-white/15"
+              className="mt-9 flex items-center gap-2 rounded-[8px] bg-primary-foreground/10 px-4 py-3 text-[11px] font-extrabold text-primary-foreground hover:bg-primary-foreground/15"
             >
               <Download size={15} /> Download my report
             </button>
           </div>
         </div>
       ) : (
-        <div className="mt-4 rounded-[12px] border border-[#d9e1e8] bg-white p-6 shadow-[0_2px_10px_rgba(15,54,91,0.05)]">
-          <SectionEyebrow color="teal">Past periods</SectionEyebrow>
-          <h2 className="font-display text-[25px] text-[#163b5c]">
+        <div className="mt-4 rounded-[12px] border border-border bg-card p-6 shadow-[0_2px_10px_rgba(15,54,91,0.05)]">
+          <h2 className="font-display text-[25px] text-foreground">
             Evaluation history
           </h2>
           <div className="mt-5 overflow-x-auto">
             <table className="w-full min-w-[560px] text-left">
               <thead>
-                <tr className="border-b border-[#e7edf2] text-[10px] font-extrabold uppercase tracking-wider text-[#a2aeab]">
+                <tr className="border-b border-border/70 text-[10px] font-extrabold uppercase tracking-wider text-subtle">
                   <th className="pb-3">Period</th>
                   <th className="pb-3">Responses</th>
                   <th className="pb-3">Overall score</th>
@@ -2706,15 +2808,15 @@ function FacultyDashboard() {
                 ].map(row => (
                   <tr
                     key={row[0]}
-                    className="border-b border-[#e7edf2] last:border-0"
+                    className="border-b border-border/70 last:border-0"
                   >
-                    <td className="py-4 text-[11px] font-extrabold text-[#163b5c]">
+                    <td className="py-4 text-[11px] font-extrabold text-foreground">
                       {row[0]}
                     </td>
-                    <td className="py-4 text-[11px] font-semibold text-[#70817f]">
+                    <td className="py-4 text-[11px] font-semibold text-muted-foreground">
                       {row[1]}
                     </td>
-                    <td className="py-4 font-display text-[20px] text-[#163b5c]">
+                    <td className="py-4 font-display text-[20px] text-foreground">
                       {row[2]}
                     </td>
                     <td className="py-4 text-right">
@@ -2722,7 +2824,7 @@ function FacultyDashboard() {
                         onClick={() =>
                           toast("Report download is a frontend placeholder.")
                         }
-                        className="dark-table-action text-[10px] font-extrabold text-[#2c9992]"
+                        className="text-[10px] font-extrabold text-success"
                       >
                         View report{" "}
                         <ArrowUpRight size={13} className="inline" />
@@ -2750,8 +2852,7 @@ function LoginPage() {
 
   useGSAP(
     () => {
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-        return;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
       const timeline = gsap.timeline({ defaults: { ease: "power3.out" } });
       timeline
@@ -2761,24 +2862,12 @@ function LoginPage() {
           { yPercent: 110, opacity: 0, stagger: 0.1, duration: 0.8 },
           "-=0.25"
         )
-        .from(".login-copy, .login-actions", { y: 18, opacity: 0, duration: 0.6 }, "-=0.4")
+        .from(
+          ".login-copy, .login-actions",
+          { y: 18, opacity: 0, duration: 0.6 },
+          "-=0.4"
+        )
         .from(".login-form", { x: 30, opacity: 0, duration: 0.75 }, "-=0.5");
-
-      gsap.fromTo(
-        ".login-media",
-        { scale: 0.86, opacity: 0.3 },
-        {
-          scale: 1,
-          opacity: 1,
-          ease: "none",
-          scrollTrigger: {
-            trigger: ".login-media",
-            start: "top bottom",
-            end: "bottom top",
-            scrub: true,
-          },
-        }
-      );
     },
     { scope: loginRoot, dependencies: [forgotMode] }
   );
@@ -2819,65 +2908,56 @@ function LoginPage() {
   return (
     <main
       ref={loginRoot}
-      className="login-page min-h-screen w-full max-w-full overflow-x-hidden bg-[#0a1d31] text-white"
+      className="login-page min-h-screen w-full max-w-full overflow-x-hidden bg-[#0a1d31] text-primary-foreground"
     >
-      <div className="relative min-h-screen overflow-hidden bg-[radial-gradient(circle_at_18%_14%,rgba(56,109,146,0.42),transparent_32%),radial-gradient(circle_at_78%_86%,rgba(205,169,69,0.18),transparent_26%)]">
+      <div className="relative min-h-screen overflow-hidden bg-[#0a1d31]">
         <div className="login-nav absolute inset-x-0 top-0 z-20 flex items-center justify-between px-6 py-6 sm:px-10 lg:px-14">
-          <Logo />
-          <span className="hidden items-center gap-2 text-[11px] font-semibold text-white/70 sm:flex">
-            <ShieldCheck size={15} className="text-[#f1cf67]" /> Protected access
+          <Logo inverse />
+          <span className="hidden items-center gap-2 text-[11px] font-semibold text-[#0a1d31]/70 lg:flex">
+            <ShieldCheck size={15} className="text-warning" /> Protected access
           </span>
         </div>
 
         <div className="mx-auto grid min-h-screen max-w-[1600px] grid-flow-dense lg:grid-cols-12">
           <section className="relative flex min-h-[660px] flex-col justify-end overflow-hidden px-6 pb-12 pt-32 sm:px-10 sm:pb-16 lg:col-span-7 lg:min-h-screen lg:px-14 lg:pb-20">
             <div
-              className="login-media absolute inset-0 bg-cover bg-center opacity-60 grayscale contrast-125"
-              style={{
-                backgroundImage:
-                  "linear-gradient(90deg, rgba(7, 24, 41, 0.97) 0%, rgba(7, 24, 41, 0.82) 49%, rgba(7, 24, 41, 0.32) 100%), url('https://picsum.photos/seed/olac-learning-community/1920/1280')",
-              }}
+              className="absolute inset-x-6 top-28 h-px bg-white/15 sm:inset-x-10 lg:inset-x-14"
               aria-hidden="true"
             />
             <div className="relative z-10 max-w-2xl">
-              <h1 className="login-display max-w-2xl text-[clamp(2.75rem,5vw,5rem)] font-bold leading-[0.92] tracking-[-0.065em] text-white">
-                <span className="login-title-word inline-block">Clear feedback</span>{" "}
+              <h1 className="font-display max-w-2xl text-[clamp(2.75rem,5vw,5rem)] font-bold leading-[0.98] tracking-[-0.035em] text-primary-foreground">
+                <span className="login-title-word inline-block">
+                  Clear feedback
+                </span>{" "}
                 <span className="login-title-word inline-block">builds a</span>{" "}
-                <span className="login-title-word inline-flex items-center gap-3">
+                <span className="login-title-word inline-block text-[#f1cf67]">
                   stronger
-                  <span
-                    className="inline-block h-9 w-20 rounded-full bg-cover bg-center sm:h-12 sm:w-28"
-                    style={{
-                      backgroundImage:
-                        "url('https://picsum.photos/seed/olac-classroom/480/240')",
-                    }}
-                    aria-hidden="true"
-                  />
                 </span>{" "}
                 <span className="login-title-word inline-block">college.</span>
               </h1>
-              <p className="login-copy mt-7 max-w-xl text-[15px] leading-7 text-white/75 sm:text-[17px]">
-                A private workspace for thoughtful student feedback, faculty growth,
-                and a more responsive learning community at Our Lady of Assumption College.
+              <p className="login-copy mt-7 max-w-xl text-[15px] leading-7 text-primary-foreground/75 sm:text-[17px]">
+                A private workspace for thoughtful student feedback, faculty
+                growth, and a more responsive learning community at Our Lady of
+                Assumption College.
               </p>
               <div className="login-actions mt-9 flex flex-wrap gap-3">
                 <button
                   type="button"
                   onClick={showSignIn}
-                  className="bg-[#f6f1e6] px-5 py-3 text-[12px] font-extrabold text-[#0a1d31] transition hover:bg-white"
+                  className="bg-[#f6f1e6] px-5 py-3 text-[12px] font-extrabold text-[#0a1d31] transition hover:bg-card"
                 >
                   Sign in
                 </button>
                 <button
                   type="button"
                   onClick={showForgotPassword}
-                  className="border border-white/35 bg-white/5 px-5 py-3 text-[12px] font-extrabold text-white transition hover:bg-white/15"
+                  className="border border-primary-foreground/35 bg-primary-foreground/5 px-5 py-3 text-[12px] font-extrabold text-primary-foreground transition hover:bg-primary-foreground/15"
                 >
                   Reset password
                 </button>
               </div>
             </div>
-            <div className="relative z-10 mt-12 grid grid-flow-dense divide-y divide-white/15 border-y border-white/15 text-white/70 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <div className="relative z-10 mt-12 grid grid-flow-dense divide-y divide-white/15 border-y border-white/15 text-primary-foreground/70 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
               {[
                 ["Students", "Share experience with confidence."],
                 ["Faculty", "Understand patterns, not identities."],
@@ -2890,7 +2970,7 @@ function LoginPage() {
                   <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#f1cf67]">
                     {title}
                   </p>
-                  <p className="mt-2 max-w-[15rem] text-[11px] leading-5 text-white/60 transition duration-700 group-hover:text-white">
+                  <p className="mt-2 max-w-[15rem] text-[11px] leading-5 text-primary-foreground/60 transition duration-700 group-hover:text-primary-foreground">
                     {detail}
                   </p>
                 </div>
@@ -2898,15 +2978,15 @@ function LoginPage() {
             </div>
           </section>
 
-          <section className="relative flex items-center bg-[#f6f1e6] px-6 py-16 text-[#0a1d31] sm:px-10 lg:col-span-5 lg:px-14">
-            <form onSubmit={submit} className="login-form mx-auto w-full max-w-md">
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#526664]">
-                {forgotMode ? "Account recovery" : "Welcome back"}
-              </p>
-              <h2 className="login-display mt-4 text-[clamp(2.35rem,4.2vw,4rem)] font-bold leading-[0.95] tracking-[-0.055em] text-[#0a1d31]">
+          <section className="login-panel relative flex items-center bg-[#f6f1e6] px-6 py-16 text-[#0a1d31] sm:px-10 lg:col-span-5 lg:px-14">
+            <form
+              onSubmit={submit}
+              className="login-form mx-auto w-full max-w-md"
+            >
+              <h2 className="font-display text-[clamp(2.35rem,4.2vw,4rem)] font-bold leading-[1.02] tracking-[-0.035em] text-[#0a1d31]">
                 {forgotMode ? "Choose a new path in." : "Enter your workspace."}
               </h2>
-              <p className="mt-5 max-w-sm text-[13px] leading-6 text-[#526664]">
+              <p className="mt-5 max-w-sm text-[13px] leading-6 text-muted-foreground">
                 {forgotMode
                   ? "Enter the email registered to your account and we will send a secure reset link."
                   : "Use the email and password assigned to your student, faculty, or administrator account."}
@@ -2914,7 +2994,10 @@ function LoginPage() {
 
               <div className="mt-10 space-y-6">
                 <div>
-                  <label className="block text-[11px] font-extrabold text-[#163b5c]" htmlFor="email">
+                  <label
+                    className="block text-[11px] font-extrabold text-foreground"
+                    htmlFor="email"
+                  >
                     Email address
                   </label>
                   <input
@@ -2930,7 +3013,10 @@ function LoginPage() {
                 </div>
                 {!forgotMode && (
                   <div>
-                    <label className="block text-[11px] font-extrabold text-[#163b5c]" htmlFor="password">
+                    <label
+                      className="block text-[11px] font-extrabold text-foreground"
+                      htmlFor="password"
+                    >
                       Password
                     </label>
                     <input
@@ -2947,12 +3033,16 @@ function LoginPage() {
               </div>
 
               {forgotMode && resetSent && (
-                <p className="mt-6 border-l-2 border-[#2c9992] bg-[#e2f0ed] px-4 py-3 text-[12px] leading-5 text-[#175b59]">
-                  If this email belongs to a configured account, a password reset link is on its way.
+                <p className="mt-6 rounded-lg border border-success/40 bg-[#e2f0ed] px-4 py-3 text-[12px] leading-5 text-[#175b59]">
+                  If this email belongs to a configured account, a password
+                  reset link is on its way.
                 </p>
               )}
               {(formError || error) && (
-                <p role="alert" className="mt-6 border-l-2 border-[#b05248] bg-[#f7e4df] px-4 py-3 text-[12px] leading-5 text-[#7c382e]">
+                <p
+                  role="alert"
+                  className="mt-6 rounded-lg border border-destructive/40 bg-[#f7e4df] px-4 py-3 text-[12px] leading-5 text-[#7c382e]"
+                >
                   {formError || error}
                 </p>
               )}
@@ -2960,7 +3050,7 @@ function LoginPage() {
               <Button
                 type="submit"
                 disabled={loading || resetSent}
-                className="mt-9 h-13 w-full bg-[#0a1d31] text-[12px] font-extrabold text-white hover:bg-[#163b5c] disabled:opacity-60"
+                className="mt-9 h-13 w-full bg-[#0a1d31] text-[12px] font-extrabold text-primary-foreground hover:bg-primary disabled:opacity-60"
               >
                 {loading
                   ? forgotMode
@@ -2977,8 +3067,9 @@ function LoginPage() {
               >
                 {forgotMode ? "Return to sign in" : "Forgot your password?"}
               </button>
-              <p className="mt-9 border-t border-[#cfd8d7] pt-5 text-[10px] leading-5 text-[#70817f]">
-                Access is role-based. Individual evaluation responses remain confidential and are only presented in aggregate.
+              <p className="mt-9 border-t border-[#cfd8d7] pt-5 text-[10px] leading-5 text-muted-foreground">
+                Access is role-based. Individual evaluation responses remain
+                confidential and are only presented in aggregate.
               </p>
             </form>
           </section>
@@ -3017,31 +3108,31 @@ function ResetPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#163b5c] p-4 text-white sm:p-8">
-      <div className="mx-auto flex min-h-[calc(100vh-32px)] max-w-xl flex-col justify-center bg-[#f8fafc] p-6 text-[#163b5c] shadow-[0_24px_80px_rgba(0,0,0,0.2)] sm:min-h-[calc(100vh-64px)] sm:p-10">
+    <div className="min-h-screen bg-primary p-4 text-primary-foreground sm:p-8">
+      <div className="mx-auto flex min-h-[calc(100vh-32px)] max-w-xl flex-col justify-center bg-background p-6 text-foreground shadow-[0_24px_80px_rgba(0,0,0,0.2)] sm:min-h-[calc(100vh-64px)] sm:p-10">
         <Logo />
-        <div className="mt-10 border-t-4 border-[#d2ad45] bg-white p-6 shadow-[0_18px_40px_rgba(32,61,64,0.08)] sm:p-8">
+        <div className="mt-10 border-t-4 border-accent bg-card p-6 shadow-[0_18px_40px_rgba(32,61,64,0.08)] sm:p-8">
           <h1 className="font-display text-[29px]">Choose a new password</h1>
           {updated ? (
             <>
-              <p className="mt-3 text-[13px] leading-6 text-[#607370]">
+              <p className="mt-3 text-[13px] leading-6 text-muted-foreground">
                 Your password has been updated. You can continue to your
                 workspace.
               </p>
               <a
                 href="/login"
-                className="mt-6 inline-flex h-11 w-full items-center justify-center bg-[#163b5c] text-[12px] font-extrabold text-white hover:bg-[#234e73]"
+                className="mt-6 inline-flex h-11 w-full items-center justify-center bg-primary text-[12px] font-extrabold text-primary-foreground hover:bg-primary/90"
               >
                 Return to sign in
               </a>
             </>
           ) : (
             <form onSubmit={submit}>
-              <p className="mt-3 text-[13px] leading-6 text-[#607370]">
+              <p className="mt-3 text-[13px] leading-6 text-muted-foreground">
                 Set a new password for your faculty evaluation account.
               </p>
               <label
-                className="mt-7 block text-[11px] font-bold text-[#526664]"
+                className="mt-7 block text-[11px] font-bold text-muted-foreground"
                 htmlFor="new-password"
               >
                 New password
@@ -3054,10 +3145,10 @@ function ResetPasswordPage() {
                 minLength={8}
                 value={password}
                 onChange={event => setPassword(event.target.value)}
-                className="mt-2 h-11 w-full border border-[#d9e1e8] bg-[#f8fafc] px-3 text-[13px] outline-none focus:border-[#4f82a8] focus:ring-2 focus:ring-[#dce8f2]"
+                className="mt-2 h-11 w-full border border-border bg-background px-3 text-[13px] outline-none focus:border-info focus:ring-2 focus:ring-info-muted"
               />
               <label
-                className="mt-5 block text-[11px] font-bold text-[#526664]"
+                className="mt-5 block text-[11px] font-bold text-muted-foreground"
                 htmlFor="confirm-password"
               >
                 Confirm new password
@@ -3070,12 +3161,12 @@ function ResetPasswordPage() {
                 minLength={8}
                 value={confirmation}
                 onChange={event => setConfirmation(event.target.value)}
-                className="mt-2 h-11 w-full border border-[#d9e1e8] bg-[#f8fafc] px-3 text-[13px] outline-none focus:border-[#4f82a8] focus:ring-2 focus:ring-[#dce8f2]"
+                className="mt-2 h-11 w-full border border-border bg-background px-3 text-[13px] outline-none focus:border-info focus:ring-2 focus:ring-info-muted"
               />
               {(formError || error) && (
                 <p
                   role="alert"
-                  className="mt-4 border-l-2 border-[#b05248] bg-[#fff0ed] px-3 py-2 text-[11px] font-semibold text-[#875143]"
+                  className="mt-4 rounded-lg border border-destructive/40 bg-destructive-muted px-3 py-2 text-[11px] font-semibold text-destructive"
                 >
                   {formError || error}
                 </p>
@@ -3083,7 +3174,7 @@ function ResetPasswordPage() {
               <Button
                 type="submit"
                 disabled={loading}
-                className="mt-6 h-11 w-full bg-[#163b5c] text-[12px] font-extrabold text-white hover:bg-[#234e73] disabled:opacity-60"
+                className="mt-6 h-11 w-full bg-primary text-[12px] font-extrabold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
               >
                 {loading ? "Updating password…" : "Update password"}
               </Button>
@@ -3102,8 +3193,6 @@ export default function Home() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const firstName = profile?.full_name.trim().split(/\s+/)[0] ?? "there";
   const activeRole = profile?.role ?? "student";
-  const setRole = () =>
-    toast("Your workspace is determined by your account role.");
   const navigate = (href: string) => router.push(href);
 
   useEffect(() => {
@@ -3120,7 +3209,7 @@ export default function Home() {
 
   if (loading)
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f8fafc] text-[12px] font-bold text-[#526664]">
+      <div className="flex min-h-screen items-center justify-center bg-background text-[12px] font-bold text-muted-foreground">
         Opening your workspace…
       </div>
     );
@@ -3182,7 +3271,11 @@ export default function Home() {
     ) : activeRole === "faculty" ? (
       <FacultyDashboardConnected />
     ) : currentKey === "dashboard" ? (
-      <><AdminDashboard onNavigate={navigate} /><RecentActivity /><AccountAdministration /></>
+      <>
+        <AdminDashboard onNavigate={navigate} />
+        <RecentActivity />
+        <AccountAdministration />
+      </>
     ) : currentKey === "reports" ? (
       <PerformanceReports />
     ) : currentKey === "forms" ? (
@@ -3197,7 +3290,6 @@ export default function Home() {
     <>
       <Shell
         role={activeRole}
-        setRole={setRole}
         currentKey={currentKey}
         title={pageByRole.title}
         eyebrow={pageByRole.eyebrow}
