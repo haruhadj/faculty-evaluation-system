@@ -11,7 +11,7 @@ if (!url || !publishableKey) {
 
 export const supabase = createClient(url, publishableKey, {
   auth: {
-    persistSession: false,
+    persistSession: true,
     autoRefreshToken: true,
     detectSessionInUrl: true,
   },

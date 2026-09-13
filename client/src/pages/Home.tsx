@@ -13,6 +13,14 @@ import { EvaluationMonitor } from "@/features/admin/EvaluationMonitor";
 import { PerformanceReports } from "@/features/admin/PerformanceReports";
 import { Button } from "@/components/ui/button";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   EvaluationConnected,
   StudentDashboardConnected,
   StudentHistoryConnected,
@@ -49,16 +57,13 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useGSAP } from "@gsap/react";
-import gsap from "gsap";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { progress } from "@/lib/progress";
 import { useTheme } from "../contexts/ThemeContext";
-
-gsap.registerPlugin(useGSAP);
 
 type Role = "admin" | "student" | "faculty";
 type RouteKey =
@@ -181,7 +186,7 @@ const roleInfo: Record<
     label: "Student",
     name: "Nadine Flores",
     initials: "NF",
-    color: "bg-[#c8685b]",
+    color: "bg-destructive",
   },
   faculty: {
     label: "Faculty member",
@@ -242,19 +247,38 @@ function Logo({
   compact?: boolean;
   inverse?: boolean;
 }) {
+  const logoSource = inverse
+    ? "/app-logo/app-logo-dark.png"
+    : "/app-logo/app-logo-light.png";
+
   return (
-    <div className={compact ? "text-center" : "border-l border-accent pl-3"}>
-      <p
-        className={`font-display leading-none ${compact ? "text-[13px] font-bold" : "text-[18px]"} ${inverse ? "text-primary-foreground" : "text-foreground"}`}
-      >
-        {compact ? "OLAC" : "Our Lady of Assumption"}
-      </p>
-      {!compact && (
-        <p
-          className={`mt-1 text-[9px] font-bold uppercase tracking-[0.13em] ${inverse ? "text-primary-foreground/60" : "text-subtle"}`}
-        >
-          College · Est. 1989
-        </p>
+    <div
+      className={`flex items-center ${compact ? "justify-center" : "gap-3"}`}
+    >
+      <span className="flex h-10 w-10 shrink-0 overflow-hidden rounded-xl">
+        <img
+          src={logoSource}
+          alt=""
+          width={1254}
+          height={1254}
+          className={`h-full w-full object-cover ${inverse ? "scale-[1.16]" : ""}`}
+        />
+      </span>
+      {compact ? (
+        <span className="sr-only">Our Lady of Assumption College</span>
+      ) : (
+        <span>
+          <span
+            className={`block font-display text-[18px] leading-none ${inverse ? "text-brand-foreground" : "text-foreground"}`}
+          >
+            Our Lady of Assumption
+          </span>
+          <span
+            className={`mt-1 block text-[9px] font-bold uppercase tracking-[0.13em] ${inverse ? "text-brand-foreground/65" : "text-subtle"}`}
+          >
+            College · Est. 1989
+          </span>
+        </span>
       )}
     </div>
   );
@@ -291,7 +315,7 @@ function StatCard({
           {value}
         </p>
         {trend && (
-          <span className="dark-trend-badge mb-0.5 flex items-center gap-1 border border-[#c9dce7] bg-info-muted px-2 py-1 text-[9px] font-extrabold text-info">
+          <span className="dark-trend-badge mb-0.5 flex items-center gap-1 border border-info/30 bg-info-muted px-2 py-1 text-[9px] font-extrabold text-info">
             <ArrowUpRight size={11} />
             {trend}
           </span>
@@ -309,7 +333,6 @@ function Sidebar({
   collapsed,
   onCollapse,
   onNavigate,
-  onSettings,
   mobile = false,
 }: {
   role: Role;
@@ -317,10 +340,8 @@ function Sidebar({
   collapsed: boolean;
   onCollapse: () => void;
   onNavigate: (href: string) => void;
-  onSettings: () => void;
   mobile?: boolean;
 }) {
-  const { signOut, profile } = useAuth();
   const adminNav: NavItem[] = [
     {
       label: "Dashboard",
@@ -389,13 +410,6 @@ function Sidebar({
   ];
   const items =
     role === "admin" ? adminNav : role === "student" ? studentNav : facultyNav;
-  const info = profile
-    ? {
-        ...roleInfo[role],
-        name: profile.full_name,
-        initials: initials(profile.full_name),
-      }
-    : roleInfo[role];
   return (
     <aside
       className={`${mobile ? "flex" : "hidden lg:flex"} sticky top-0 h-screen shrink-0 flex-col border-r border-sidebar-border bg-sidebar px-3 py-5 text-sidebar-foreground transition-all duration-200 ${collapsed ? "w-[76px]" : "w-[232px]"}`}
@@ -462,39 +476,7 @@ function Sidebar({
             </p>
           </div>
         )}
-        <button
-          className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-[12px] font-bold text-subtle transition hover:bg-sidebar-accent hover:text-sidebar-accent-foreground ${collapsed ? "justify-center px-0" : ""}`}
-          onClick={onSettings}
-        >
-          <Settings2 size={17} />
-          {!collapsed && "Settings"}
-        </button>
-        <button
-          className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-[12px] font-bold text-subtle transition hover:bg-destructive-muted hover:text-destructive ${collapsed ? "justify-center px-0" : ""}`}
-          onClick={() => void signOut()}
-        >
-          <LogOut size={17} />
-          {!collapsed && "Sign out"}
-        </button>
       </div>
-      {!collapsed && (
-        <div className="mt-5 flex items-center gap-3 border-t border-border px-2 pt-5">
-          <div
-            className={`flex h-9 w-9 items-center justify-center rounded-full text-[10px] font-extrabold text-primary-foreground ${info.color}`}
-          >
-            {info.initials}
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-[11px] font-extrabold text-sidebar-foreground">
-              {info.name}
-            </p>
-            <p className="mt-0.5 text-[10px] text-muted-foreground">
-              {info.label}
-            </p>
-          </div>
-          <ChevronDown className="ml-auto text-subtle" size={14} />
-        </div>
-      )}
     </aside>
   );
 }
@@ -510,7 +492,7 @@ function Topbar({
   onSettings: () => void;
 }) {
   const { theme, toggleTheme } = useTheme();
-  const { profile } = useAuth();
+  const { profile, signOut } = useAuth();
   const periods = useQuery({
     queryKey: ["evaluation-periods"],
     queryFn: () =>
@@ -572,19 +554,55 @@ function Topbar({
           />
           {info.label} portal
         </div>
-        <button className="flex items-center gap-2.5" onClick={onSettings}>
-          <div
-            className={`flex h-9 w-9 items-center justify-center rounded-full text-[10px] font-extrabold text-primary-foreground ${info.color}`}
-          >
-            {info.initials}
-          </div>
-          <span className="hidden text-left sm:block">
-            <span className="block text-[11px] font-extrabold text-foreground">
-              {info.name}
-            </span>
-            <span className="block text-[10px] text-subtle">{info.label}</span>
-          </span>
-        </button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              className="flex items-center gap-2.5 rounded-lg p-1.5 text-left transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label="Open account menu"
+            >
+              <div
+                className={`flex h-9 w-9 items-center justify-center rounded-full text-[10px] font-extrabold text-primary-foreground ${info.color}`}
+              >
+                {info.initials}
+              </div>
+              <span className="hidden sm:block">
+                <span className="block text-[11px] font-extrabold text-foreground">
+                  {info.name}
+                </span>
+                <span className="block text-[10px] text-subtle">
+                  {info.label}
+                </span>
+              </span>
+              <ChevronDown
+                size={14}
+                className="text-subtle"
+                aria-hidden="true"
+              />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuLabel className="font-normal">
+              <span className="block text-[11px] font-bold text-foreground">
+                {info.name}
+              </span>
+              <span className="block text-[10px] text-muted-foreground">
+                {info.label} portal
+              </span>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={onSettings}>
+              <Settings2 size={15} />
+              Account settings
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={() => void signOut()}
+            >
+              <LogOut size={15} />
+              Sign out
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </header>
   );
@@ -621,7 +639,6 @@ function Shell({
           collapsed={collapsed}
           onCollapse={() => setCollapsed(!collapsed)}
           onNavigate={onNavigate}
-          onSettings={onSettings}
         />
         {mobileOpen && (
           <div
@@ -653,7 +670,6 @@ function Shell({
                     setMobileOpen(false);
                     onNavigate(href);
                   }}
-                  onSettings={onSettings}
                 />
               </div>
             </div>
@@ -1107,8 +1123,10 @@ function AdminDataPage({
 
   if (type === "forms") {
     const monitor = (records.data?.data as
-      | { activePeriod: any | null; assignments: Array<any> }
-      | undefined) ?? { activePeriod: null, assignments: [] };
+      { activePeriod: any | null; assignments: Array<any> } | undefined) ?? {
+      activePeriod: null,
+      assignments: [],
+    };
     const filtered = monitor.assignments.filter((assignment: any) =>
       [
         profileName(assignment.faculty?.profile),
@@ -2214,7 +2232,7 @@ function StudentDashboard({
       <div className="grid gap-4 md:grid-cols-[1.15fr_0.85fr]">
         <div className="relative overflow-hidden rounded-[12px] border border-border/70 bg-warning-muted p-6 shadow-sm sm:p-8">
           <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full border-[24px] border-white/15" />
-          <div className="absolute -bottom-16 right-16 h-36 w-36 rounded-full border-[18px] border-[#203d40]/10" />
+          <div className="absolute -bottom-16 right-16 h-36 w-36 rounded-full border-[18px] border-foreground/10" />
           <div className="relative max-w-md">
             <div className="mb-6 flex h-10 w-10 items-center justify-center rounded-[8px] bg-card/40 text-warning-foreground">
               <Sparkles size={19} />
@@ -2319,7 +2337,7 @@ function StudentDashboard({
             <p className="text-[11px] font-extrabold text-success">
               A little reminder
             </p>
-            <p className="mt-1 text-[11px] leading-relaxed text-[#7c918b]">
+            <p className="mt-1 text-[11px] leading-relaxed text-subtle">
               Your responses are confidential and are only shared as part of an
               aggregated faculty report.
             </p>
@@ -2495,7 +2513,7 @@ function EvaluationPage({
                     Math.max(1, Math.min(item.count, answered))
                   ).toFixed(2)}
                 </p>
-                <p className="mt-1 text-[9px] font-bold uppercase tracking-wider text-[#9ba9a5]">
+                <p className="mt-1 text-[9px] font-bold uppercase tracking-wider text-subtle">
                   weighted preview
                 </p>
               </div>
@@ -2561,7 +2579,7 @@ function EvaluationPage({
                     >
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <p className="max-w-lg text-[12px] font-semibold leading-relaxed text-muted-foreground">
-                          <span className="mr-2 text-[10px] font-extrabold text-[#c6cfcc]">
+                          <span className="mr-2 text-[10px] font-extrabold text-subtle/60">
                             {String(index + 1).padStart(2, "0")}
                           </span>
                           {prompt}
@@ -2597,7 +2615,7 @@ function EvaluationPage({
               value={comment}
               onChange={event => setComment(event.target.value)}
               placeholder="Share a specific observation or suggestion (optional)"
-              className="mt-5 min-h-[115px] w-full resize-none rounded-[10px] border border-border/70 bg-background p-4 text-[12px] font-semibold leading-relaxed text-foreground outline-none placeholder:text-[#a6b0ae] focus:border-success focus:ring-2 focus:ring-success-muted"
+              className="mt-5 min-h-[115px] w-full resize-none rounded-[10px] border border-border/70 bg-background p-4 text-[12px] font-semibold leading-relaxed text-foreground outline-none placeholder:text-subtle focus:border-success focus:ring-2 focus:ring-success-muted"
             />
             <div className="mt-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <p className="text-[10px] font-semibold text-subtle">
@@ -2610,7 +2628,7 @@ function EvaluationPage({
               <Button
                 disabled={answered < totalQuestions}
                 onClick={() => setStep("review")}
-                className="rounded-[8px] bg-primary px-5 py-3 text-[11px] font-extrabold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-[#d3dbd7]"
+                className="rounded-[8px] bg-primary px-5 py-3 text-[11px] font-extrabold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-muted"
               >
                 Review responses <ChevronRight size={15} />
               </Button>
@@ -2848,30 +2866,6 @@ function LoginPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [forgotMode, setForgotMode] = useState(false);
   const [resetSent, setResetSent] = useState(false);
-  const loginRoot = useRef<HTMLDivElement>(null);
-
-  useGSAP(
-    () => {
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-      const timeline = gsap.timeline({ defaults: { ease: "power3.out" } });
-      timeline
-        .from(".login-nav", { y: -18, opacity: 0, duration: 0.65 })
-        .from(
-          ".login-title-word",
-          { yPercent: 110, opacity: 0, stagger: 0.1, duration: 0.8 },
-          "-=0.25"
-        )
-        .from(
-          ".login-copy, .login-actions",
-          { y: 18, opacity: 0, duration: 0.6 },
-          "-=0.4"
-        )
-        .from(".login-form", { x: 30, opacity: 0, duration: 0.75 }, "-=0.5");
-    },
-    { scope: loginRoot, dependencies: [forgotMode] }
-  );
-
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormError(null);
@@ -2906,14 +2900,17 @@ function LoginPage() {
   };
 
   return (
-    <main
-      ref={loginRoot}
-      className="login-page min-h-screen w-full max-w-full overflow-x-hidden bg-[#0a1d31] text-primary-foreground"
-    >
-      <div className="relative min-h-screen overflow-hidden bg-[#0a1d31]">
+    <main className="login-page min-h-screen w-full max-w-full overflow-x-hidden bg-brand text-brand-foreground">
+      <div className="relative min-h-screen overflow-hidden bg-brand">
         <div className="login-nav absolute inset-x-0 top-0 z-20 flex items-center justify-between px-6 py-6 sm:px-10 lg:px-14">
           <Logo inverse />
-          <span className="hidden items-center gap-2 text-[11px] font-semibold text-[#0a1d31]/70 lg:flex">
+          <a
+            href="#sign-in-form"
+            className="inline-flex items-center gap-1.5 text-[11px] font-bold text-brand-foreground underline decoration-brand-foreground/35 underline-offset-4 lg:hidden"
+          >
+            Sign in <ChevronDown size={14} aria-hidden="true" />
+          </a>
+          <span className="hidden items-center gap-2 text-[11px] font-semibold text-foreground/70 lg:flex">
             <ShieldCheck size={15} className="text-warning" /> Protected access
           </span>
         </div>
@@ -2925,39 +2922,23 @@ function LoginPage() {
               aria-hidden="true"
             />
             <div className="relative z-10 max-w-2xl">
-              <h1 className="font-display max-w-2xl text-[clamp(2.75rem,5vw,5rem)] font-bold leading-[0.98] tracking-[-0.035em] text-primary-foreground">
+              <h1 className="font-display max-w-2xl text-[clamp(2.75rem,5vw,5rem)] font-bold leading-[0.98] tracking-[-0.035em] text-brand-foreground">
                 <span className="login-title-word inline-block">
                   Clear feedback
                 </span>{" "}
                 <span className="login-title-word inline-block">builds a</span>{" "}
-                <span className="login-title-word inline-block text-[#f1cf67]">
+                <span className="login-title-word inline-block text-accent">
                   stronger
                 </span>{" "}
                 <span className="login-title-word inline-block">college.</span>
               </h1>
-              <p className="login-copy mt-7 max-w-xl text-[15px] leading-7 text-primary-foreground/75 sm:text-[17px]">
+              <p className="login-copy mt-7 max-w-xl text-[15px] leading-7 text-brand-foreground/75 sm:text-[17px]">
                 A private workspace for thoughtful student feedback, faculty
                 growth, and a more responsive learning community at Our Lady of
                 Assumption College.
               </p>
-              <div className="login-actions mt-9 flex flex-wrap gap-3">
-                <button
-                  type="button"
-                  onClick={showSignIn}
-                  className="bg-[#f6f1e6] px-5 py-3 text-[12px] font-extrabold text-[#0a1d31] transition hover:bg-card"
-                >
-                  Sign in
-                </button>
-                <button
-                  type="button"
-                  onClick={showForgotPassword}
-                  className="border border-primary-foreground/35 bg-primary-foreground/5 px-5 py-3 text-[12px] font-extrabold text-primary-foreground transition hover:bg-primary-foreground/15"
-                >
-                  Reset password
-                </button>
-              </div>
             </div>
-            <div className="relative z-10 mt-12 grid grid-flow-dense divide-y divide-white/15 border-y border-white/15 text-primary-foreground/70 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <div className="relative z-10 mt-12 grid grid-flow-dense divide-y divide-brand-foreground/15 border-y border-brand-foreground/15 text-brand-foreground/70 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
               {[
                 ["Students", "Share experience with confidence."],
                 ["Faculty", "Understand patterns, not identities."],
@@ -2967,10 +2948,10 @@ function LoginPage() {
                   key={title}
                   className="group min-h-24 px-0 py-4 first:pt-4 sm:px-5 sm:py-2 sm:first:pl-0"
                 >
-                  <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#f1cf67]">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-accent">
                     {title}
                   </p>
-                  <p className="mt-2 max-w-[15rem] text-[11px] leading-5 text-primary-foreground/60 transition duration-700 group-hover:text-primary-foreground">
+                  <p className="mt-2 max-w-[15rem] text-[11px] leading-5 text-brand-foreground/60 transition duration-700 group-hover:text-brand-foreground">
                     {detail}
                   </p>
                 </div>
@@ -2978,12 +2959,13 @@ function LoginPage() {
             </div>
           </section>
 
-          <section className="login-panel relative flex items-center bg-[#f6f1e6] px-6 py-16 text-[#0a1d31] sm:px-10 lg:col-span-5 lg:px-14">
+          <section className="login-panel relative flex items-center bg-card px-6 py-16 text-foreground sm:px-10 lg:col-span-5 lg:px-14">
             <form
+              id="sign-in-form"
               onSubmit={submit}
-              className="login-form mx-auto w-full max-w-md"
+              className="login-form mx-auto w-full max-w-md scroll-mt-6"
             >
-              <h2 className="font-display text-[clamp(2.35rem,4.2vw,4rem)] font-bold leading-[1.02] tracking-[-0.035em] text-[#0a1d31]">
+              <h2 className="font-display text-[clamp(2.35rem,4.2vw,4rem)] font-bold leading-[1.02] tracking-[-0.035em] text-foreground">
                 {forgotMode ? "Choose a new path in." : "Enter your workspace."}
               </h2>
               <p className="mt-5 max-w-sm text-[13px] leading-6 text-muted-foreground">
@@ -3007,7 +2989,7 @@ function LoginPage() {
                     required
                     value={email}
                     onChange={event => setEmail(event.target.value)}
-                    className="mt-2 h-13 w-full border-b-2 border-[#b9c7cf] bg-transparent px-0 text-[15px] text-[#0a1d31] outline-none placeholder:text-[#8a989f] focus:border-[#0a1d31]"
+                    className="mt-2 h-13 w-full border-b-2 border-input bg-transparent px-0 text-[15px] text-foreground outline-none placeholder:text-subtle focus:border-brand"
                     placeholder="name@olac.edu.ph"
                   />
                 </div>
@@ -3026,14 +3008,14 @@ function LoginPage() {
                       required
                       value={password}
                       onChange={event => setPassword(event.target.value)}
-                      className="mt-2 h-13 w-full border-b-2 border-[#b9c7cf] bg-transparent px-0 text-[15px] text-[#0a1d31] outline-none focus:border-[#0a1d31]"
+                      className="mt-2 h-13 w-full border-b-2 border-input bg-transparent px-0 text-[15px] text-foreground outline-none focus:border-brand"
                     />
                   </div>
                 )}
               </div>
 
               {forgotMode && resetSent && (
-                <p className="mt-6 rounded-lg border border-success/40 bg-[#e2f0ed] px-4 py-3 text-[12px] leading-5 text-[#175b59]">
+                <p className="mt-6 rounded-lg border border-success/40 bg-success-muted px-4 py-3 text-[12px] leading-5 text-success">
                   If this email belongs to a configured account, a password
                   reset link is on its way.
                 </p>
@@ -3041,7 +3023,7 @@ function LoginPage() {
               {(formError || error) && (
                 <p
                   role="alert"
-                  className="mt-6 rounded-lg border border-destructive/40 bg-[#f7e4df] px-4 py-3 text-[12px] leading-5 text-[#7c382e]"
+                  className="mt-6 rounded-lg border border-destructive/40 bg-destructive-muted px-4 py-3 text-[12px] leading-5 text-destructive"
                 >
                   {formError || error}
                 </p>
@@ -3050,7 +3032,7 @@ function LoginPage() {
               <Button
                 type="submit"
                 disabled={loading || resetSent}
-                className="mt-9 h-13 w-full bg-[#0a1d31] text-[12px] font-extrabold text-primary-foreground hover:bg-primary disabled:opacity-60"
+                className="mt-9 h-13 w-full bg-primary text-[12px] font-extrabold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
               >
                 {loading
                   ? forgotMode
@@ -3063,11 +3045,11 @@ function LoginPage() {
               <button
                 type="button"
                 onClick={forgotMode ? showSignIn : showForgotPassword}
-                className="mt-5 w-full text-center text-[12px] font-bold text-[#1d6980] underline decoration-[#1d6980]/35 underline-offset-4 hover:text-[#0a1d31]"
+                className="mt-5 w-full text-center text-[12px] font-bold text-info underline decoration-info/35 underline-offset-4 hover:text-brand"
               >
                 {forgotMode ? "Return to sign in" : "Forgot your password?"}
               </button>
-              <p className="mt-9 border-t border-[#cfd8d7] pt-5 text-[10px] leading-5 text-muted-foreground">
+              <p className="mt-9 border-t border-border pt-5 text-[10px] leading-5 text-muted-foreground">
                 Access is role-based. Individual evaluation responses remain
                 confidential and are only presented in aggregate.
               </p>
@@ -3186,34 +3168,139 @@ function ResetPasswordPage() {
   );
 }
 
+function WorkspaceFrameLoading() {
+  return (
+    <main
+      className="relative min-h-screen overflow-hidden bg-background text-foreground"
+      role="status"
+      aria-live="polite"
+    >
+      <div className="flex min-h-screen" aria-hidden="true">
+        <aside className="hidden w-[232px] shrink-0 border-r border-sidebar-border bg-sidebar px-3 py-5 lg:block">
+          <div className="px-2">
+            <Logo />
+          </div>
+          <div className="mt-12 space-y-4 px-2">
+            <div className="h-2 w-24 rounded-sm bg-sidebar-accent" />
+            <div className="h-2 w-36 rounded-sm bg-sidebar-accent" />
+            <div className="h-2 w-28 rounded-sm bg-sidebar-accent" />
+          </div>
+        </aside>
+        <section className="min-w-0 flex-1">
+          <header className="flex h-[68px] items-center justify-between border-b border-border bg-card px-5 sm:px-8">
+            <div className="h-3 w-32 rounded-sm bg-muted" />
+            <div className="h-9 w-9 rounded-full bg-muted" />
+          </header>
+          <div className="mx-auto max-w-[1480px] px-5 pb-12 pt-7 sm:px-8 lg:px-12">
+            <div className="mb-8 border-b border-border pb-6">
+              <div className="h-11 w-72 max-w-full rounded-sm bg-muted" />
+              <div className="mt-3 h-3 w-44 max-w-[70%] rounded-sm bg-muted" />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="h-28 rounded-xl border border-border bg-card" />
+              <div className="h-28 rounded-xl border border-border bg-card" />
+              <div className="h-28 rounded-xl border border-border bg-card" />
+            </div>
+            <div className="mt-5 h-56 rounded-xl border border-border bg-card" />
+          </div>
+        </section>
+      </div>
+      <div className="absolute inset-x-0 bottom-10 flex justify-center px-6">
+        <div className="flex items-center gap-3 text-[12px] font-semibold text-muted-foreground">
+          <div className="workspace-loader" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </div>
+          Restoring secure session
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function WorkspaceBusyOverlay() {
+  return (
+    <div
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-background/70 px-6 text-foreground"
+      role="status"
+      aria-live="polite"
+    >
+      <div className="flex items-center gap-3 text-[12px] font-semibold text-foreground">
+        <div className="workspace-loader" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </div>
+        Updating workspace
+      </div>
+    </div>
+  );
+}
+
+function SessionRestoreScreen() {
+  return (
+    <main
+      className="min-h-screen bg-background text-foreground"
+      role="status"
+      aria-live="polite"
+    >
+      <span className="sr-only">Loading application</span>
+    </main>
+  );
+}
+
 export default function Home() {
   const location = usePathname() ?? "/";
   const router = useRouter();
-  const { session, profile, loading, recoveryMode } = useAuth();
+  const { session, profile, initializing, loading, recoveryMode } = useAuth();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const firstName = profile?.full_name.trim().split(/\s+/)[0] ?? "there";
   const activeRole = profile?.role ?? "student";
-  const navigate = (href: string) => router.push(href);
+  const navigate = (href: string) => {
+    const currentUrl = `${location}${window.location.search}`;
+    if (href === currentUrl) return;
+
+    progress.startNavigation();
+    router.push(href);
+  };
 
   useEffect(() => {
+    if (initializing || recoveryMode) return;
+
+    if (!session) {
+      if (location !== "/login") {
+        progress.startNavigation();
+        router.replace("/login");
+      }
+      return;
+    }
+
     if (
-      !recoveryMode &&
       profile &&
       (location === "/" ||
         location === "/login" ||
         !location.startsWith(`/${profile.role}`))
     ) {
+      progress.startNavigation();
       router.replace(roleRoutes[profile.role]);
     }
-  }, [location, profile, recoveryMode, router]);
+  }, [initializing, location, profile, recoveryMode, router, session]);
 
-  if (loading)
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background text-[12px] font-bold text-muted-foreground">
-        Opening your workspace…
-      </div>
-    );
   if (recoveryMode) return <ResetPasswordPage />;
+  if (session && !profile) return <WorkspaceFrameLoading />;
+  const isRedirectingToLogin =
+    !initializing && !session && location !== "/login";
+  const profileRole = profile?.role;
+  const isRedirectingToWorkspace =
+    !initializing &&
+    Boolean(profileRole) &&
+    (location === "/" ||
+      location === "/login" ||
+      !location.startsWith(`/${profileRole}`));
+  if (initializing || isRedirectingToLogin || isRedirectingToWorkspace) {
+    return <SessionRestoreScreen />;
+  }
   if (!session || !profile) return <LoginPage />;
 
   const currentKey: RouteKey = location.includes("/evaluate/")
@@ -3303,6 +3390,7 @@ export default function Home() {
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
       />
+      {loading && <WorkspaceBusyOverlay />}
     </>
   );
 }

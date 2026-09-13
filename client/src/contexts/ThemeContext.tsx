@@ -2,6 +2,17 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 
 type Theme = "light" | "dark";
 
+function resolveTheme(defaultTheme: Theme): Theme {
+  if (typeof window === "undefined") return defaultTheme;
+
+  const stored = window.localStorage.getItem("faculty-pulse-theme");
+  if (stored === "dark" || stored === "light") return stored;
+
+  return window.matchMedia("(prefers-color-scheme: dark)").matches
+    ? "dark"
+    : defaultTheme;
+}
+
 interface ThemeContextType {
   theme: Theme;
   toggleTheme?: () => void;
@@ -21,14 +32,13 @@ export function ThemeProvider({
   defaultTheme = "light",
   switchable = false,
 }: ThemeProviderProps) {
-  const [theme, setTheme] = useState<Theme>(() => {
-    if (!switchable || typeof window === "undefined") return defaultTheme;
-    const stored = window.localStorage.getItem("faculty-pulse-theme");
-    if (stored === "dark" || stored === "light") return stored;
-    return window.matchMedia("(prefers-color-scheme: dark)").matches
-      ? "dark"
-      : defaultTheme;
-  });
+  const [theme, setTheme] = useState<Theme>(() =>
+    switchable ? resolveTheme(defaultTheme) : defaultTheme
+  );
+
+  useEffect(() => {
+    if (switchable) setTheme(resolveTheme(defaultTheme));
+  }, [defaultTheme, switchable]);
 
   useEffect(() => {
     const root = document.documentElement;

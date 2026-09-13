@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { AppProviders } from "../client/src/AppProviders";
+import { NavigationProgress } from "../client/src/lib/NavigationProgress";
 import "../client/src/index.css";
 
 export const metadata: Metadata = {
@@ -11,7 +14,14 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body>{children}</body>
+      <body>
+        <AppProviders>
+          <Suspense fallback={null}>
+            <NavigationProgress />
+          </Suspense>
+          {children}
+        </AppProviders>
+      </body>
     </html>
   );
 }

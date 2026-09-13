@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -16,6 +17,7 @@ export type ClientProfile = { id: string; full_name: string; role: Role };
 type AuthContextValue = {
   session: Session | null;
   profile: ClientProfile | null;
+  initializing: boolean;
   loading: boolean;
   error: string | null;
   recoveryMode: boolean;
@@ -31,11 +33,14 @@ export const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<ClientProfile | null>(null);
+  const [initializing, setInitializing] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [recoveryMode, setRecoveryMode] = useState(false);
+  const profileRequest = useRef(0);
 
   const loadProfile = useCallback(async (nextSession: Session | null) => {
+    const requestId = ++profileRequest.current;
     setSession(nextSession);
     if (!nextSession) {
       setProfile(null);
@@ -44,9 +49,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     try {
       const result = await api<{ profile: ClientProfile }>("/auth/me");
+      if (requestId !== profileRequest.current) return;
       setProfile(result.profile);
       setError(null);
     } catch (cause) {
+      if (requestId !== profileRequest.current) return;
       setProfile(null);
       setError(
         cause instanceof Error
@@ -54,23 +61,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           : "Your profile could not be loaded"
       );
     } finally {
-      setLoading(false);
+      if (requestId === profileRequest.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
+    let mounted = true;
     if (
       typeof window !== "undefined" &&
       ["recovery", "invite"].includes(new URLSearchParams(window.location.hash.slice(1)).get("type") ?? "")
     ) {
       setRecoveryMode(true);
     }
-    supabase.auth.getSession().then(({ data }) => loadProfile(data.session));
+    const restoreSession = async () => {
+      try {
+        const { data, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) setError(sessionError.message);
+        await loadProfile(sessionError ? null : data.session);
+      } catch (cause) {
+        if (mounted) {
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : "Your session could not be restored"
+          );
+        }
+        await loadProfile(null);
+      } finally {
+        if (mounted) setInitializing(false);
+      }
+    };
+    void restoreSession();
     const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === "INITIAL_SESSION") return;
       if (event === "PASSWORD_RECOVERY") setRecoveryMode(true);
-      queueMicrotask(() => loadProfile(nextSession));
+      queueMicrotask(() => void loadProfile(nextSession));
     });
-    return () => data.subscription.unsubscribe();
+    return () => {
+      mounted = false;
+      data.subscription.unsubscribe();
+    };
   }, [loadProfile]);
 
   const signIn = useCallback(
@@ -133,10 +163,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
-    setSession(null);
-    setProfile(null);
+    await loadProfile(null);
     setRecoveryMode(false);
-  }, []);
+  }, [loadProfile]);
 
   const refreshProfile = useCallback(async () => {
     if (!session) return;
@@ -148,6 +177,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       session,
       profile,
+      initializing,
       loading,
       error,
       recoveryMode,
@@ -160,6 +190,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [
       session,
       profile,
+      initializing,
       loading,
       error,
       recoveryMode,
