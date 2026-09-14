@@ -1,11 +1,11 @@
 {
     "schema_version": 2,
-    "commit": "d62208cadc23cdc0dfd0e710c0f33db3ce4069ac",
-    "indexed_at": "2026-09-14T14:39:01Z",
+    "commit": "6d63f5e6b2c6d63f8d5599d1e285c22b450754c0",
+    "indexed_at": "2026-09-14T14:49:03Z",
     "project": "home-haruhadj-faculty-evaluation-system",
-    "nodes": 1583,
-    "edges": 4197,
-    "original_size": 7995392,
-    "compressed_size": 1359360,
+    "nodes": 1581,
+    "edges": 4182,
+    "original_size": 7929856,
+    "compressed_size": 1360794,
     "compression_level": 3
 }
