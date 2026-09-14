@@ -5,7 +5,6 @@ import {
   createStudentSchema,
   criterionSchema,
   listQuerySchema,
-  passwordResetRequestSchema,
   profileUpdateSchema,
   submitEvaluationSchema,
   updateFacultySchema,
@@ -15,7 +14,6 @@ import {
 } from "@shared/schemas";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Hono } from "hono";
-import { cors } from "hono/cors";
 import { administration } from "./administration";
 import { getDb } from "./db";
 import { sql } from "drizzle-orm";
@@ -35,42 +33,8 @@ import {
 
 export const api = new Hono<ApiEnvironment>();
 
-api.use(
-  "*",
-  cors({
-    origin: origin => origin,
-    allowHeaders: ["Authorization", "Content-Type"],
-    allowMethods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-  })
-);
 api.get("/health", c =>
   c.json({ ok: true, service: "faculty-evaluation-api" })
-);
-
-api.post(
-  "/auth/password-reset/check",
-  zValidator("json", passwordResetRequestSchema),
-  async c => {
-    const { email } = c.req.valid("json");
-    const admin = adminClientOrThrow();
-    const user = await findAuthUserByEmail(admin, email.trim());
-    if (!user) {
-      throw new HTTPException(404, {
-        message: "No configured account found for this email",
-      });
-    }
-    const profileResult = await admin
-      .from("profiles")
-      .select("id")
-      .eq("id", user.id)
-      .maybeSingle();
-    if (profileResult.error || !profileResult.data) {
-      throw new HTTPException(404, {
-        message: "No configured account found for this email",
-      });
-    }
-    return c.json({ configured: true });
-  }
 );
 
 registerAuthentication(api);

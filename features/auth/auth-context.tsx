@@ -150,10 +150,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null);
 
     try {
-      await api("/auth/password-reset/check", {
-        method: "POST",
-        body: JSON.stringify({ email: email.trim() }),
-      });
       const redirectTo =
         typeof window === "undefined"
           ? undefined

@@ -1,12 +1,16 @@
 import "dotenv/config";
 import assert from "node:assert/strict";
 import postgres from "postgres";
+import { verificationEmail } from "./verification-env";
 
-const db = postgres(process.env.DATABASE_URL!, { prepare: false, max: 2 });
+if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
+const db = postgres(process.env.DATABASE_URL, { prepare: false, max: 2 });
+const studentEmail = verificationEmail("Student");
+const facultyEmail = verificationEmail("Faculty");
 const rollback = new Error("verification rollback");
 try {
   const [assignment] =
-    await db`select a.* from public.faculty_assignments a join public.evaluation_periods p on p.id=a.period_id where p.is_active and a.student_id=(select id from auth.users where email='test.student@olac.local') and a.faculty_id=(select id from auth.users where email='test.faculty@olac.local') and not exists(select 1 from public.evaluation_forms f where f.period_id=a.period_id and f.student_id=a.student_id and f.faculty_id=a.faculty_id) limit 1`;
+    await db`select a.* from public.faculty_assignments a join public.evaluation_periods p on p.id=a.period_id where p.is_active and a.student_id=(select id from auth.users where email=${studentEmail}) and a.faculty_id=(select id from auth.users where email=${facultyEmail}) and not exists(select 1 from public.evaluation_forms f where f.period_id=a.period_id and f.student_id=a.student_id and f.faculty_id=a.faculty_id) limit 1`;
   assert(assignment, "An unsubmitted testing assignment is required");
   const questions =
     await db`select criteria_id from public.period_questions where period_id=${assignment.period_id}`;

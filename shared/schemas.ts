@@ -7,10 +7,6 @@ export const profileUpdateSchema = z.object({
   fullName: z.string().trim().min(2).max(120),
 });
 
-export const passwordResetRequestSchema = z.object({
-  email: z.email(),
-});
-
 export const createFacultySchema = z.object({
   fullName: z.string().trim().min(2).max(120),
   employeeNumber: z.string().trim().min(1).max(40),

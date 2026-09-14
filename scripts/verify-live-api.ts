@@ -1,7 +1,7 @@
 import "dotenv/config";
-import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { createClient } from "@supabase/supabase-js";
+import { verificationAccounts } from "./verification-env";
 // Set VERIFY_API_URL to exercise the deployed Next.js/Hono boundary.
 const remoteUrl = process.env.VERIFY_API_URL;
 const api = remoteUrl ? null : (await import("../server/app")).api;
@@ -10,14 +10,8 @@ const request = (path: string, headers: Record<string, string>) =>
     ? fetch(`${remoteUrl.replace(/\/$/, "")}${path}`, { headers })
     : api!.request(path, { headers });
 
-const accounts = [
-  ...readFileSync("TEST_ACCOUNTS.md", "utf8").matchAll(
-    /\| (Administrator|Student|Faculty) \| `([^`]+)` \| `([^`]+)` \|/g
-  ),
-];
-assert.equal(accounts.length, 3);
 assert.equal((await request("/admin/accounts", {})).status, 401);
-for (const [, role, email, password] of accounts) {
+for (const { role, email, password } of verificationAccounts()) {
   const client = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,

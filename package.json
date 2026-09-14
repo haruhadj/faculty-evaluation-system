@@ -21,7 +21,9 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
-    "seed:test-accounts": "tsx scripts/seed-test-accounts.ts"
+    "seed:verification-fixtures": "tsx scripts/seed-verification-fixtures.ts",
+    "admin:convert": "tsx scripts/convert-test-admin.ts",
+    "admin:remove-test-accounts": "tsx scripts/remove-test-accounts.ts"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

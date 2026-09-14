@@ -18,4 +18,12 @@ describe("Hono API", () => {
       message: "Sign in to continue",
     });
   });
+
+  it("does not grant cross-origin access", async () => {
+    const response = await api.request("/health", {
+      headers: { Origin: "https://untrusted.example" },
+    });
+
+    expect(response.headers.get("access-control-allow-origin")).toBeNull();
+  });
 });

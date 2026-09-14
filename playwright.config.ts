@@ -5,6 +5,7 @@ const baseUrl = "http://127.0.0.1:3002";
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
+  workers: 2,
   retries: process.env.CI ? 2 : 0,
   use: {
     baseURL: baseUrl,

@@ -20,13 +20,13 @@ bun run build
 bun run start
 ```
 
-To verify the deployed API against the existing testing accounts without a local service-role key:
+To verify the deployed API with three private, runtime-only accounts:
 
 ```bash
 DOTENV_CONFIG_PATH=.env.local VERIFY_API_URL=https://faculty-evaluation-system-zeta.vercel.app/api bun run verify:api
 ```
 
-Vercel may redact sensitive production variables when pulling the environment. Such placeholders cannot run the local database verification scripts. The API check uses caller authentication and performs no record writes or invitations.
+Set `VERIFY_ADMIN_EMAIL`, `VERIFY_ADMIN_PASSWORD`, `VERIFY_STUDENT_EMAIL`, `VERIFY_STUDENT_PASSWORD`, `VERIFY_FACULTY_EMAIL`, and `VERIFY_FACULTY_PASSWORD` in the ignored environment file first. Vercel may redact sensitive production variables when pulling the environment. Such placeholders cannot run the local database verification scripts. The API check uses caller authentication and performs no record writes or invitations.
 
 PDF reports embed licensed fonts for extended Latin, Greek, Cyrillic and Chinese text. Characters outside the bundled fonts return an export error recommending CSV, which preserves the original text.
 
@@ -54,7 +54,9 @@ values ('AUTH_USER_UUID', 'Administrator name', 'admin');
 
 After that, the Hono middleware derives every workspace from `profiles.role`; changing the URL cannot grant another role.
 
-For a disposable local test setup, add the server-only `SUPABASE_SERVICE_ROLE_KEY` to `.env` and run `pnpm seed:test-accounts`. It creates one admin, one student, one faculty account, and a student-to-faculty assignment. The command prints the credentials and is intentionally unavailable with the publishable key alone.
+For disposable verification fixtures, add the server-only `SUPABASE_SERVICE_ROLE_KEY` and the `VERIFY_*` values from `.env.example` to an ignored environment file, then run `bun run seed:verification-fixtures`. It creates only the configured student and faculty records plus their assignment, and never prints passwords.
+
+The one-time client handoff uses `bun run admin:convert` to convert the legacy administrator into `admin@faculty-evaluation.local`. It requires `LEGACY_ADMIN_EMAIL`, `ADMIN_DISPLAY_NAME`, and `ADMIN_INITIAL_PASSWORD` only in the ignored environment file. The local-only administrator cannot receive password-reset mail; transfer its generated password securely and use an operator-led password rotation when required.
 
 ## Architecture
 

@@ -1,14 +1,20 @@
 import "dotenv/config";
 import postgres from "postgres";
 import assert from "node:assert/strict";
+import { verificationEmail } from "./verification-env";
 
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
 const db = postgres(process.env.DATABASE_URL, { prepare: false, max: 1 });
+const verificationEmails = [
+  verificationEmail("Administrator"),
+  verificationEmail("Student"),
+  verificationEmail("Faculty"),
+];
 const rollback = new Error("Verification rollback");
 try {
   await db.begin(async tx => {
     const profiles =
-      await tx`select id,role from public.profiles where archived_at is null and id in (select id from auth.users where email in ('test.admin@olac.local','test.student@olac.local','test.faculty@olac.local'))`;
+      await tx`select id,role from public.profiles where archived_at is null and id in (select id from auth.users where email = any(${verificationEmails}))`;
     const admin = profiles.find(p => p.role === "admin")!;
     const student = profiles.find(p => p.role === "student")!;
     const faculty = profiles.find(p => p.role === "faculty")!;
