@@ -236,15 +236,17 @@ function Avatar({
 function Logo({
   compact = false,
   inverse = false,
+  href,
 }: {
   compact?: boolean;
   inverse?: boolean;
+  href?: string;
 }) {
   const logoSource = inverse
     ? "/app-logo/app-logo-dark.png"
     : "/app-logo/app-logo-light.png";
 
-  return (
+  const logo = (
     <div
       className={`flex items-center ${compact ? "justify-center" : "gap-3"}`}
     >
@@ -274,6 +276,17 @@ function Logo({
         </span>
       )}
     </div>
+  );
+
+  if (!href) return logo;
+  return (
+    <a
+      href={href}
+      aria-label="Go to the default workspace"
+      className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+    >
+      {logo}
+    </a>
   );
 }
 
@@ -410,7 +423,7 @@ function Sidebar({
       <div
         className={`flex items-center ${collapsed ? "justify-center" : "justify-between px-2"}`}
       >
-        <Logo compact={collapsed} />
+        <Logo compact={collapsed} href={defaultWorkspacePath[role]} />
         {!collapsed && (
           <button
             onClick={onCollapse}
@@ -522,7 +535,7 @@ function Topbar({
           <Menu size={20} />
         </button>
         <div className="lg:hidden">
-          <Logo compact />
+          <Logo compact href={defaultWorkspacePath[role]} />
         </div>
         <div className="hidden items-center gap-2 text-[10px] font-semibold text-subtle sm:flex">
           <span>OLAC</span>
@@ -639,32 +652,20 @@ function Shell({
             onClick={() => setMobileOpen(false)}
           >
             <div
-              className="h-full w-[270px] bg-background p-4"
+              className="h-full w-[270px] bg-background"
               onClick={event => event.stopPropagation()}
             >
-              <div className="flex items-center justify-between">
-                <Logo />
-                <button
-                  onClick={() => setMobileOpen(false)}
-                  aria-label="Close navigation"
-                  className="rounded-lg p-2 text-subtle"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-              <div className="-mx-4 mt-8">
-                <Sidebar
-                  mobile
-                  role={role}
-                  currentKey={currentKey}
-                  collapsed={false}
-                  onCollapse={() => setMobileOpen(false)}
-                  onNavigate={href => {
-                    setMobileOpen(false);
-                    onNavigate(href);
-                  }}
-                />
-              </div>
+              <Sidebar
+                mobile
+                role={role}
+                currentKey={currentKey}
+                collapsed={false}
+                onCollapse={() => setMobileOpen(false)}
+                onNavigate={href => {
+                  setMobileOpen(false);
+                  onNavigate(href);
+                }}
+              />
             </div>
           </div>
         )}
@@ -2895,47 +2896,38 @@ function LoginPage() {
   return (
     <main className="login-page min-h-screen w-full max-w-full overflow-x-hidden bg-brand text-brand-foreground">
       <div className="relative min-h-screen overflow-hidden bg-brand">
-        <div className="login-nav absolute inset-x-0 top-0 z-20 flex items-center justify-between px-6 py-6 sm:px-10 lg:px-14">
-          <Logo inverse />
+        <div className="login-nav absolute inset-x-0 top-0 z-20 flex items-center justify-between px-5 py-5 sm:px-8 sm:py-7 lg:px-12">
+          <Logo inverse href="/login" />
           <a
             href="#sign-in-form"
             className="inline-flex items-center gap-1.5 text-[11px] font-bold text-brand-foreground underline decoration-brand-foreground/35 underline-offset-4 lg:hidden"
           >
             Sign in <ChevronDown size={14} aria-hidden="true" />
           </a>
-          <span className="hidden items-center gap-2 text-[11px] font-semibold text-foreground/70 lg:flex">
-            <ShieldCheck size={15} className="text-warning" /> Protected access
-          </span>
         </div>
 
-        <div className="mx-auto grid min-h-screen max-w-[1600px] grid-flow-dense lg:grid-cols-12">
-          <section className="relative flex min-h-[660px] flex-col justify-end overflow-hidden px-6 pb-12 pt-32 sm:px-10 sm:pb-16 lg:col-span-7 lg:min-h-screen lg:px-14 lg:pb-20">
+        <div className="mx-auto grid min-h-screen max-w-[1600px] grid-flow-dense lg:grid-cols-[1.1fr_0.9fr]">
+          <section className="relative flex min-h-[620px] flex-col justify-center overflow-hidden px-5 pb-10 pt-28 sm:px-8 sm:pb-14 lg:min-h-screen lg:px-12 lg:pb-16">
             <div
-              className="absolute inset-x-6 top-28 h-px bg-white/15 sm:inset-x-10 lg:inset-x-14"
+              className="absolute inset-x-5 top-24 h-px bg-white/15 sm:inset-x-8 lg:inset-x-12"
               aria-hidden="true"
             />
-            <div className="relative z-10 max-w-2xl">
-              <h1 className="font-display max-w-2xl text-[clamp(2.75rem,5vw,5rem)] font-bold leading-[0.98] tracking-[-0.035em] text-brand-foreground">
-                <span className="login-title-word inline-block">
-                  Clear feedback
-                </span>{" "}
-                <span className="login-title-word inline-block">builds a</span>{" "}
-                <span className="login-title-word inline-block text-accent">
-                  stronger
-                </span>{" "}
-                <span className="login-title-word inline-block">college.</span>
+            <div className="relative z-10 max-w-[760px]">
+              <h1 className="font-display max-w-2xl text-[clamp(2.7rem,4.25vw,4.5rem)] font-bold leading-[1.01] tracking-[-0.035em] text-brand-foreground">
+                Feedback that moves{" "}
+                <span className="text-accent">teaching forward.</span>
               </h1>
-              <p className="login-copy mt-7 max-w-xl text-[15px] leading-7 text-brand-foreground/75 sm:text-[17px]">
-                A private workspace for thoughtful student feedback, faculty
-                growth, and a more responsive learning community at Our Lady of
-                Assumption College.
+              <p className="login-copy mt-6 max-w-xl text-[14px] leading-7 text-brand-foreground/75 sm:text-[16px]">
+                A secure evaluation workspace for students to share thoughtful
+                feedback, faculty to understand patterns, and administrators to
+                improve the process.
               </p>
             </div>
-            <div className="relative z-10 mt-12 grid grid-flow-dense divide-y divide-brand-foreground/15 border-y border-brand-foreground/15 text-brand-foreground/70 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <div className="relative z-10 mt-14 grid max-w-3xl grid-flow-dense divide-y divide-brand-foreground/15 border-y border-brand-foreground/15 text-brand-foreground/70 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
               {[
-                ["Students", "Share experience with confidence."],
-                ["Faculty", "Understand patterns, not identities."],
-                ["Administrators", "Keep the evaluation cycle accountable."],
+                ["Students", "Share thoughtful feedback."],
+                ["Faculty", "Read patterns with context."],
+                ["Administrators", "Keep every cycle on track."],
               ].map(([title, detail]) => (
                 <div
                   key={title}
@@ -2952,22 +2944,24 @@ function LoginPage() {
             </div>
           </section>
 
-          <section className="login-panel relative flex items-center bg-card px-6 py-16 text-foreground sm:px-10 lg:col-span-5 lg:px-14">
+          <section className="login-panel relative flex items-center border-border/70 bg-card px-5 py-16 text-foreground sm:px-10 lg:border-l lg:px-16 xl:px-20">
             <form
               id="sign-in-form"
               onSubmit={submit}
               className="login-form mx-auto w-full max-w-md scroll-mt-6"
             >
-              <h2 className="font-display text-[clamp(2.35rem,4.2vw,4rem)] font-bold leading-[1.02] tracking-[-0.035em] text-foreground">
-                {forgotMode ? "Choose a new path in." : "Enter your workspace."}
+              <h2 className="font-display text-[clamp(2.2rem,3.7vw,3.5rem)] font-bold leading-[1.04] tracking-[-0.035em] text-foreground">
+                {forgotMode
+                  ? "Reset your password."
+                  : "Sign in to your workspace."}
               </h2>
               <p className="mt-5 max-w-sm text-[13px] leading-6 text-muted-foreground">
                 {forgotMode
-                  ? "Enter the email registered to your account and we will send a secure reset link."
-                  : "Use the email and password assigned to your student, faculty, or administrator account."}
+                  ? "Enter your account email and we’ll send a secure reset link."
+                  : "One secure space for student evaluations, faculty insights, and administrative review."}
               </p>
 
-              <div className="mt-10 space-y-6">
+              <div className="mt-9 space-y-5">
                 <div>
                   <label
                     className="block text-[11px] font-extrabold text-foreground"
@@ -2982,8 +2976,8 @@ function LoginPage() {
                     required
                     value={email}
                     onChange={event => setEmail(event.target.value)}
-                    className="mt-2 h-13 w-full border-b-2 border-input bg-transparent px-0 text-[15px] text-foreground outline-none placeholder:text-subtle focus:border-brand"
-                    placeholder="name@olac.edu.ph"
+                    className="mt-2 h-12 w-full rounded-lg border border-input bg-background px-3 text-[14px] text-foreground outline-none placeholder:text-subtle focus:border-brand focus:ring-2 focus:ring-info-muted"
+                    placeholder="name@faculty-evaluation.edu.ph"
                   />
                 </div>
                 {!forgotMode && (
@@ -3000,7 +2994,7 @@ function LoginPage() {
                       required
                       value={password}
                       onChange={event => setPassword(event.target.value)}
-                      className="mt-2 h-13 w-full border-b-2 border-input bg-transparent px-0 text-[15px] text-foreground outline-none focus:border-brand"
+                      className="mt-2 h-12 w-full rounded-lg border border-input bg-background px-3 text-[14px] text-foreground outline-none focus:border-brand focus:ring-2 focus:ring-info-muted"
                     />
                   </div>
                 )}
@@ -3024,7 +3018,7 @@ function LoginPage() {
               <Button
                 type="submit"
                 disabled={loading || resetSent}
-                className="mt-9 h-13 w-full bg-primary text-[12px] font-extrabold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+                className="mt-8 h-12 w-full rounded-lg bg-primary text-[12px] font-extrabold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
               >
                 {loading
                   ? forgotMode
@@ -3032,16 +3026,16 @@ function LoginPage() {
                     : "Signing in…"
                   : forgotMode
                     ? "Send reset link"
-                    : "Sign in securely"}
+                    : "Sign in"}
               </Button>
               <button
                 type="button"
                 onClick={forgotMode ? showSignIn : showForgotPassword}
-                className="mt-5 w-full text-center text-[12px] font-bold text-info underline decoration-info/35 underline-offset-4 hover:text-brand"
+                className="mt-4 w-full text-center text-[12px] font-bold text-info underline decoration-info/35 underline-offset-4 hover:text-brand"
               >
                 {forgotMode ? "Return to sign in" : "Forgot your password?"}
               </button>
-              <p className="mt-9 border-t border-border pt-5 text-[10px] leading-5 text-muted-foreground">
+              <p className="mt-8 border-t border-border pt-5 text-[10px] leading-5 text-muted-foreground">
                 Access is role-based. Individual evaluation responses remain
                 confidential and are only presented in aggregate.
               </p>
@@ -3084,7 +3078,7 @@ function ResetPasswordPage() {
   return (
     <div className="min-h-screen bg-primary p-4 text-primary-foreground sm:p-8">
       <div className="mx-auto flex min-h-[calc(100vh-32px)] max-w-xl flex-col justify-center bg-background p-6 text-foreground shadow-[0_24px_80px_rgba(0,0,0,0.2)] sm:min-h-[calc(100vh-64px)] sm:p-10">
-        <Logo />
+        <Logo href="/login" />
         <div className="mt-10 border-t-4 border-accent bg-card p-6 shadow-[0_18px_40px_rgba(32,61,64,0.08)] sm:p-8">
           <h1 className="font-display text-[29px]">Choose a new password</h1>
           {updated ? (
@@ -3168,7 +3162,7 @@ function WorkspaceFrameLoading() {
       <div className="flex min-h-screen" aria-hidden="true">
         <aside className="hidden w-[232px] shrink-0 border-r border-sidebar-border bg-sidebar px-3 py-5 lg:block">
           <div className="px-2">
-            <Logo />
+            <Logo href="/" />
           </div>
           <div className="mt-12 space-y-4 px-2">
             <div className="h-2 w-24 rounded-sm bg-sidebar-accent" />
