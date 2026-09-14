@@ -5,7 +5,7 @@ A role-aware faculty evaluation platform for Our Lady of Assumption College Inc.
 ## Local workflow
 
 ```bash
-bun install
+pnpm install
 bun run dev
 ```
 
