@@ -14,3 +14,18 @@ test("keeps sign-in actionable on a phone viewport", async ({ page }) => {
 
   await expect(page.getByRole("button", { name: /sign in/i })).toBeVisible();
 });
+
+test("lets users reveal and hide the sign-in password", async ({ page }) => {
+  await page.goto("/");
+
+  const password = page.getByRole("textbox", { name: "Password" });
+  await password.fill("example-password");
+  await expect(password).toHaveAttribute("type", "password");
+
+  await page.getByRole("button", { name: "Show password" }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await expect(password).toHaveValue("example-password");
+
+  await page.getByRole("button", { name: "Hide password" }).click();
+  await expect(password).toHaveAttribute("type", "password");
+});

@@ -14,6 +14,7 @@ import { StudentImport } from "@/features/admin/StudentImport";
 import { EvaluationMonitor } from "@/features/admin/EvaluationMonitor";
 import { PerformanceReports } from "@/features/admin/PerformanceReports";
 import { Button } from "@/components/ui/button";
+import { PasswordInput } from "@/components/PasswordInput";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -2993,9 +2994,8 @@ function LoginPage() {
                     >
                       Password
                     </label>
-                    <input
+                    <PasswordInput
                       id="password"
-                      type="password"
                       autoComplete="current-password"
                       required
                       value={password}
@@ -3111,9 +3111,8 @@ function ResetPasswordPage() {
               >
                 New password
               </label>
-              <input
+              <PasswordInput
                 id="new-password"
-                type="password"
                 autoComplete="new-password"
                 required
                 minLength={8}
@@ -3127,9 +3126,8 @@ function ResetPasswordPage() {
               >
                 Confirm new password
               </label>
-              <input
+              <PasswordInput
                 id="confirm-password"
-                type="password"
                 autoComplete="new-password"
                 required
                 minLength={8}
