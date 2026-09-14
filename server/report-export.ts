@@ -41,10 +41,14 @@ export async function performancePdf(rows: PerformanceRow[]) {
   );
   const characterSets = fonts.map(font => new Set(font.getCharacterSet()));
   const fontFor = (character: string) => {
-    const index = characterSets.findIndex(set => set.has(character.codePointAt(0)!));
-    if (index < 0) throw new HTTPException(422, {
-      message: "This report contains characters the PDF fonts cannot render. Export CSV to preserve the original text.",
-    });
+    const index = characterSets.findIndex(set =>
+      set.has(character.codePointAt(0)!)
+    );
+    if (index < 0)
+      throw new HTTPException(422, {
+        message:
+          "This report contains characters the PDF fonts cannot render. Export CSV to preserve the original text.",
+      });
     return fonts[index];
   };
   let page = pdf.addPage();
@@ -54,7 +58,10 @@ export async function performancePdf(rows: PerformanceRow[]) {
     let line = "";
     let width = 0;
     for (const character of safe) {
-      const characterWidth = fontFor(character).widthOfTextAtSize(character, size);
+      const characterWidth = fontFor(character).widthOfTextAtSize(
+        character,
+        size
+      );
       if (width + characterWidth > 490 && line) {
         print(line);
         line = "";
@@ -81,7 +88,10 @@ export async function performancePdf(rows: PerformanceRow[]) {
       };
       for (const character of value) {
         const font = fontFor(character);
-        if (font !== currentFont) { flush(); currentFont = font; }
+        if (font !== currentFont) {
+          flush();
+          currentFont = font;
+        }
         run += character;
       }
       flush();

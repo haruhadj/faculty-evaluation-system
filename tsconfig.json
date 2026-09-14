@@ -1,62 +1,42 @@
 {
   "include": [
-    "client/src/App.tsx",
-    "client/src/main.tsx",
-    "client/src/pages/Home.tsx",
-    "client/src/pages/NotFound.tsx",
-    "client/src/contexts/AuthContext.tsx",
-    "client/src/contexts/ThemeContext.tsx",
-    "client/src/hooks/useAuth.ts",
-    "client/src/hooks/useMobile.tsx",
-    "client/src/features/**/*",
-    "client/src/lib/**/*",
-    "client/src/components/ui/**/*",
-    "client/src/components/ErrorBoundary.tsx",
+    "app/**/*.ts",
+    "app/**/*.tsx",
+    "components/**/*",
+    "contexts/**/*",
+    "features/**/*",
+    "hooks/**/*",
+    "lib/**/*",
     "shared/**/*",
     "drizzle/schema.ts",
     "server/app.ts",
+    "server/http.ts",
     "server/db.ts",
     "server/index.ts",
     "server/supabase.ts",
-    "vite.config.ts",
     ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts"
+    ".next/dev/types/**/*.ts",
+    ".next-e2e/types/**/*.ts",
+    ".next-e2e/dev/types/**/*.ts"
   ],
-  "exclude": [
-    "node_modules",
-    "build",
-    "dist",
-    "**/*.test.ts",
-    "client/src/lib/trpc.ts"
-  ],
+  "exclude": ["node_modules", "build", "dist", "**/*.test.ts", "lib/trpc.ts"],
   "compilerOptions": {
     "incremental": true,
     "tsBuildInfoFile": "./node_modules/typescript/tsbuildinfo",
     "noEmit": true,
     "module": "ESNext",
     "strict": true,
-    "lib": [
-      "esnext",
-      "dom",
-      "dom.iterable"
-    ],
+    "lib": ["esnext", "dom", "dom.iterable"],
     "jsx": "react-jsx",
     "esModuleInterop": true,
     "skipLibCheck": true,
     "allowImportingTsExtensions": true,
     "moduleResolution": "bundler",
     "baseUrl": ".",
-    "types": [
-      "node",
-      "vite/client"
-    ],
+    "types": ["node"],
     "paths": {
-      "@/*": [
-        "./client/src/*"
-      ],
-      "@shared/*": [
-        "./shared/*"
-      ]
+      "@/*": ["./*"],
+      "@shared/*": ["./shared/*"]
     },
     "target": "ES2017",
     "allowJs": true,

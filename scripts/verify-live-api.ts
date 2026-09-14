@@ -56,23 +56,52 @@ for (const [, role, email, password] of accounts) {
       );
     }
     if (role !== "Administrator") {
-      for (const path of ["/admin/accounts", "/admin/activity", "/students", "/evaluations/monitor", "/reports/faculty-performance", "/reports/faculty-performance/export?format=csv", "/reports/faculty-performance/export?format=pdf"]) {
-        assert.equal((await request(path, headers)).status, 403, `${role} must not access ${path}`);
+      for (const path of [
+        "/admin/accounts",
+        "/admin/activity",
+        "/students",
+        "/evaluations/monitor",
+        "/reports/faculty-performance",
+        "/reports/faculty-performance/export?format=csv",
+        "/reports/faculty-performance/export?format=pdf",
+      ]) {
+        assert.equal(
+          (await request(path, headers)).status,
+          403,
+          `${role} must not access ${path}`
+        );
       }
       const activity = await client.from("admin_activity").select("id");
-      assert(!activity.data?.length, `${role} must not read admin activity directly`);
+      assert(
+        !activity.data?.length,
+        `${role} must not read admin activity directly`
+      );
     }
     if (role === "Faculty") {
-      assert.equal((await request("/evaluations/faculty/00000000-0000-4000-8000-000000000000/summary", headers)).status, 403);
+      assert.equal(
+        (
+          await request(
+            "/evaluations/faculty/00000000-0000-4000-8000-000000000000/summary",
+            headers
+          )
+        ).status,
+        403
+      );
       for (const table of ["evaluation_forms", "evaluation_scores"]) {
         const result = await client.from(table).select("id");
-        assert(!result.data?.length, "Faculty must not read individual responses directly");
+        assert(
+          !result.data?.length,
+          "Faculty must not read individual responses directly"
+        );
       }
     }
     if (role === "Student") {
       const result = await client.from("evaluation_forms").select("student_id");
       assert.ifError(result.error);
-      assert(result.data.every(row => row.student_id === login.data.user!.id), "Student must only read their own submissions");
+      assert(
+        result.data.every(row => row.student_id === login.data.user!.id),
+        "Student must only read their own submissions"
+      );
     }
     console.log(
       `PASS: ${role} login, ${paths.length} live API reads and role checks`

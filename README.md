@@ -54,7 +54,7 @@ values ('AUTH_USER_UUID', 'Administrator name', 'admin');
 
 After that, the Hono middleware derives every workspace from `profiles.role`; changing the URL cannot grant another role.
 
-For a disposable local test setup, add the server-only `SUPABASE_SERVICE_ROLE_KEY` to `.env` and run `bun run seed:test-accounts`. It creates one admin, one student, one faculty account, and a student-to-faculty assignment. The command prints the credentials and is intentionally unavailable with the publishable key alone.
+For a disposable local test setup, add the server-only `SUPABASE_SERVICE_ROLE_KEY` to `.env` and run `pnpm seed:test-accounts`. It creates one admin, one student, one faculty account, and a student-to-faculty assignment. The command prints the credentials and is intentionally unavailable with the publishable key alone.
 
 ## Architecture
 
@@ -63,7 +63,7 @@ For a disposable local test setup, add the server-only `SUPABASE_SERVICE_ROLE_KE
 - `shared/schemas.ts` — Zod request contracts shared across boundaries.
 - `drizzle/schema.ts` — typed PostgreSQL schema.
 - `drizzle/0000_clean_azazel.sql` — database constraints, RLS, reports, and atomic evaluation submission.
-- `client/src/contexts/AuthContext.tsx` — Supabase login/session-to-profile bridge.
+- `features/auth/auth-context.tsx` — Supabase login/session-to-profile bridge.
 - `PRODUCT.md` and `DESIGN.md` — durable product and interface decisions extracted from the XML briefs.
 
 The old Manus scaffold files under `server/_core` and unused demo components are not part of the active build. They can be removed once no generated references are needed for comparison.

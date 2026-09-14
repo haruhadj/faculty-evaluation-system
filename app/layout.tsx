@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { AppProviders } from "../client/src/AppProviders";
-import { NavigationProgress } from "../client/src/lib/NavigationProgress";
-import "../client/src/index.css";
+import { NavigationProgress } from "@/lib/NavigationProgress";
+import { AppProviders } from "./providers";
+import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Faculty Evaluation System · OLAC",

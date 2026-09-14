@@ -35,13 +35,19 @@ describe("report exports", () => {
     expect(document.getPageCount()).toBe(1);
   });
   it("paginates long names and reports", async () => {
-    const document = await PDFDocument.load(await performancePdf(
-      Array.from({ length: 20 }, () => ({ ...row, faculty_name: "王".repeat(120) }))
-    ));
+    const document = await PDFDocument.load(
+      await performancePdf(
+        Array.from({ length: 20 }, () => ({
+          ...row,
+          faculty_name: "王".repeat(120),
+        }))
+      )
+    );
     expect(document.getPageCount()).toBeGreaterThan(1);
   });
   it("rejects missing glyphs instead of silently changing names", async () => {
-    await expect(performancePdf([{ ...row, faculty_name: "Name \u{10FFFF}" }]))
-      .rejects.toThrow("Export CSV");
+    await expect(
+      performancePdf([{ ...row, faculty_name: "Name \u{10FFFF}" }])
+    ).rejects.toThrow("Export CSV");
   });
 });

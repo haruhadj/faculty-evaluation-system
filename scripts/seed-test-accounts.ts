@@ -7,7 +7,9 @@ if (!url) {
   throw new Error("NEXT_PUBLIC_SUPABASE_URL is missing from .env.");
 }
 if (!serviceRoleKey) {
-  throw new Error("SUPABASE_SERVICE_ROLE_KEY is missing from .env; the publishable key cannot create accounts.");
+  throw new Error(
+    "SUPABASE_SERVICE_ROLE_KEY is missing from .env; the publishable key cannot create accounts."
+  );
 }
 
 const supabase = createClient(url, serviceRoleKey, {
@@ -63,25 +65,21 @@ for (const account of accounts) {
     .upsert({ id: user.id, full_name: account.fullName, role: account.role });
   if (profile.error) throw profile.error;
   if (account.role === "student") {
-    const result = await supabase
-      .from("students")
-      .upsert({
-        id: user.id,
-        student_number: account.studentNumber,
-        course: account.course,
-        year_level: account.yearLevel,
-      });
+    const result = await supabase.from("students").upsert({
+      id: user.id,
+      student_number: account.studentNumber,
+      course: account.course,
+      year_level: account.yearLevel,
+    });
     if (result.error) throw result.error;
   }
   if (account.role === "faculty") {
-    const result = await supabase
-      .from("faculty")
-      .upsert({
-        id: user.id,
-        employee_number: account.employeeNumber,
-        department: account.department,
-        position: account.position,
-      });
+    const result = await supabase.from("faculty").upsert({
+      id: user.id,
+      employee_number: account.employeeNumber,
+      department: account.department,
+      position: account.position,
+    });
     if (result.error) throw result.error;
   }
   console.log(
@@ -107,14 +105,12 @@ const { data: period } = await supabase
   .eq("is_active", true)
   .single();
 if (student && faculty && period) {
-  const assignment = await supabase
-    .from("faculty_assignments")
-    .upsert({
-      student_id: student.id,
-      faculty_id: faculty.id,
-      period_id: period.id,
-      course_code: "CS 204",
-    });
+  const assignment = await supabase.from("faculty_assignments").upsert({
+    student_id: student.id,
+    faculty_id: faculty.id,
+    period_id: period.id,
+    course_code: "CS 204",
+  });
   if (assignment.error) throw assignment.error;
 }
 

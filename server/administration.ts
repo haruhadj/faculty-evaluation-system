@@ -40,12 +40,10 @@ administration.patch(
   zValidator("json", archiveSchema),
   async c => {
     checked(
-      await c
-        .get("supabase")
-        .rpc("archive_account", {
-          p_id: c.req.valid("param").id,
-          p_archive: c.req.valid("json").archived,
-        })
+      await c.get("supabase").rpc("archive_account", {
+        p_id: c.req.valid("param").id,
+        p_archive: c.req.valid("json").archived,
+      })
     );
     return c.json({ success: true });
   }

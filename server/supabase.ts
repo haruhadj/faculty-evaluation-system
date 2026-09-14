@@ -8,7 +8,12 @@ import type { Role } from "@shared/schemas";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
 
-export type AuthProfile = { id: string; full_name: string; role: Role; archived_at?: string | null };
+export type AuthProfile = {
+  id: string;
+  full_name: string;
+  role: Role;
+  archived_at?: string | null;
+};
 
 function assertSupabaseConfig() {
   if (!url || !publishableKey)

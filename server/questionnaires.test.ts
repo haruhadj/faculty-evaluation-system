@@ -50,18 +50,16 @@ describe("questionnaire administration", () => {
   );
 
   it("updates the question template for future periods", async () => {
-    const update = vi
-      .fn()
-      .mockReturnValue({
-        eq: () => ({
-          select: () => ({
-            single: async () => ({
-              data: { id: questionId, weight: 2 },
-              error: null,
-            }),
+    const update = vi.fn().mockReturnValue({
+      eq: () => ({
+        select: () => ({
+          single: async () => ({
+            data: { id: questionId, weight: 2 },
+            error: null,
           }),
         }),
-      });
+      }),
+    });
     authenticate({ from: () => ({ update }) });
     const response = await request(`/criteria/${questionId}`, { weight: 2 });
     expect(response.status).toBe(200);
@@ -71,18 +69,16 @@ describe("questionnaire administration", () => {
   });
 
   it("updates an unused category name and ordering", async () => {
-    const update = vi
-      .fn()
-      .mockReturnValue({
-        eq: () => ({
-          select: () => ({
-            single: async () => ({
-              data: { id: categoryId, name: "Academic", order_index: 2 },
-              error: null,
-            }),
+    const update = vi.fn().mockReturnValue({
+      eq: () => ({
+        select: () => ({
+          single: async () => ({
+            data: { id: categoryId, name: "Academic", order_index: 2 },
+            error: null,
           }),
         }),
-      });
+      }),
+    });
     authenticate({
       from: (table: string) =>
         table === "criteria"

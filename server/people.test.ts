@@ -43,12 +43,10 @@ describe("student provisioning", () => {
           listUsers: vi
             .fn()
             .mockResolvedValue({ data: { users: [] }, error: null }),
-          inviteUserByEmail: vi
-            .fn()
-            .mockResolvedValue({
-              data: { user: { id: "new-id" } },
-              error: null,
-            }),
+          inviteUserByEmail: vi.fn().mockResolvedValue({
+            data: { user: { id: "new-id" } },
+            error: null,
+          }),
         },
       },
       from: (table: string) => ({

@@ -15,7 +15,7 @@ without generic SaaS color treatments or decorative gradients.
 - `public/app-logo/app-logo-dark.png` is used only on the navy login hero and
   other inverse surfaces. It is scaled inside a clipped square so its opaque
   export padding is not visible.
-- The shared `Logo` component in `client/src/pages/Home.tsx` owns this choice;
+- The shared `Logo` component in `features/workspace/WorkspaceRoute.tsx` owns this choice;
   consumers should not select or recreate the assets themselves.
 
 ## Color tokens

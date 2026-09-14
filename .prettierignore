@@ -6,10 +6,15 @@ node_modules/
 dist/
 build/
 *.dist
+.next/
+.next-e2e/
 
 # Generated files
 *.tsbuildinfo
 coverage/
+playwright-report/
+test-results/
+.codebase-memory/
 
 # Package files
 package-lock.json
