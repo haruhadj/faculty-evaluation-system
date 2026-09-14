@@ -150,15 +150,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null);
 
     try {
-      const redirectTo =
-        typeof window === "undefined"
-          ? undefined
-          : `${window.location.origin}/login`;
-      const { error: resetError } = await supabase.auth.resetPasswordForEmail(
-        email.trim(),
-        { redirectTo }
-      );
-      if (resetError) throw resetError;
+      await api("/auth/forgot-password", {
+        method: "POST",
+        body: JSON.stringify({ email: email.trim() }),
+      });
     } catch (cause) {
       setError(getErrorMessage(cause, "Password reset could not be requested"));
       throw cause;

@@ -2,7 +2,7 @@ import "dotenv/config";
 import assert from "node:assert/strict";
 import { createClient } from "@supabase/supabase-js";
 
-const targetEmail = "admin@faculty-evaluation.local";
+const targetEmail = "admin@faculty-evaluation.edu.ph";
 const requiredEnvironment = (name: string) => {
   const value = process.env[name]?.trim();
   assert(value, `${name} is required`);

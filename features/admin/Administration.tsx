@@ -5,6 +5,7 @@ import {
   periodSchema,
   assignmentSchema,
   createFacultySchema,
+  passwordSchema,
 } from "@shared/schemas";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -393,6 +394,21 @@ export function AccountAdministration() {
                 {account.archived_at ? "Archived" : "Active"}
               </span>
               <div className="flex gap-2">
+                {!account.archived_at && (
+                  <AdminForm
+                    title="Set password"
+                    path={`/admin/accounts/${account.id}/password`}
+                    method="PATCH"
+                    fields={[
+                      {
+                        name: "password",
+                        label: "New password",
+                        type: "password",
+                      },
+                    ]}
+                    schema={passwordSchema}
+                  />
+                )}
                 <ArchiveAccount
                   id={account.id}
                   archived={!!account.archived_at}

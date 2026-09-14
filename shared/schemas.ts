@@ -7,6 +7,10 @@ export const profileUpdateSchema = z.object({
   fullName: z.string().trim().min(2).max(120),
 });
 
+export const passwordSchema = z.object({
+  password: z.string().min(8).max(128),
+});
+
 export const createFacultySchema = z.object({
   fullName: z.string().trim().min(2).max(120),
   employeeNumber: z.string().trim().min(1).max(40),

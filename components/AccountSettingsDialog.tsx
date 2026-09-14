@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Check, LockKeyhole, Moon, Sun, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { PasswordInput } from "@/components/PasswordInput";
 import { useAuth } from "@/hooks/useAuth";
 import { api } from "@/lib/api";
 import { useTheme } from "@/contexts/ThemeContext";
@@ -15,13 +16,21 @@ export function AccountSettingsDialog({
   open,
   onClose,
 }: AccountSettingsDialogProps) {
-  const { session, profile, refreshProfile } = useAuth();
+  const { session, profile, refreshProfile, updatePassword } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [fullName, setFullName] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [passwordConfirmation, setPasswordConfirmation] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (open) setFullName(profile?.full_name ?? "");
+    if (open) {
+      setFullName(profile?.full_name ?? "");
+      setNewPassword("");
+      setPasswordConfirmation("");
+      setFormError(null);
+    }
   }, [open, profile?.full_name]);
 
   useEffect(() => {
@@ -36,23 +45,40 @@ export function AccountSettingsDialog({
   if (!open || !profile) return null;
 
   const trimmedName = fullName.trim();
-  const canSave = trimmedName.length >= 2 && trimmedName.length <= 120;
+  const hasPasswordChange =
+    newPassword.length > 0 || passwordConfirmation.length > 0;
+  const passwordIsValid =
+    !hasPasswordChange ||
+    (newPassword.length >= 8 && newPassword === passwordConfirmation);
+  const canSave =
+    trimmedName.length >= 2 && trimmedName.length <= 120 && passwordIsValid;
   const roleLabel =
     profile.role.charAt(0).toUpperCase() + profile.role.slice(1);
 
   const save = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!canSave || saving) return;
+    setFormError(null);
     setSaving(true);
     try {
       await api("/auth/profile", {
         method: "PATCH",
         body: JSON.stringify({ fullName: trimmedName }),
       });
+      if (hasPasswordChange) await updatePassword(newPassword);
       await refreshProfile();
-      toast.success("Account details updated");
+      toast.success(
+        hasPasswordChange
+          ? "Account details and password updated"
+          : "Account details updated"
+      );
       onClose();
     } catch (cause) {
+      setFormError(
+        cause instanceof Error
+          ? cause.message
+          : "Your changes could not be saved"
+      );
       toast.error(
         cause instanceof Error
           ? cause.message
@@ -146,6 +172,57 @@ export function AccountSettingsDialog({
 
             <div className="border-t border-border pt-5">
               <p className="text-[11px] font-bold text-muted-foreground">
+                Change password
+              </p>
+              <p className="mt-1 text-[10px] leading-5 text-subtle">
+                Use at least 8 characters. Leave both fields empty to keep your
+                current password.
+              </p>
+              <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="account-new-password"
+                    className="text-[11px] font-bold text-muted-foreground"
+                  >
+                    New password
+                  </label>
+                  <PasswordInput
+                    id="account-new-password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    value={newPassword}
+                    onChange={event => setNewPassword(event.target.value)}
+                    className="mt-2 h-11 w-full rounded-lg border border-input bg-background px-3 text-[13px] outline-none focus:border-info focus:ring-2 focus:ring-info-muted"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="account-confirm-password"
+                    className="text-[11px] font-bold text-muted-foreground"
+                  >
+                    Confirm password
+                  </label>
+                  <PasswordInput
+                    id="account-confirm-password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    value={passwordConfirmation}
+                    onChange={event =>
+                      setPasswordConfirmation(event.target.value)
+                    }
+                    className="mt-2 h-11 w-full rounded-lg border border-input bg-background px-3 text-[13px] outline-none focus:border-info focus:ring-2 focus:ring-info-muted"
+                  />
+                </div>
+              </div>
+              {hasPasswordChange && !passwordIsValid && (
+                <p className="mt-2 text-[10px] font-semibold text-destructive">
+                  Passwords must match and contain at least 8 characters.
+                </p>
+              )}
+            </div>
+
+            <div className="border-t border-border pt-5">
+              <p className="text-[11px] font-bold text-muted-foreground">
                 Appearance
               </p>
               <button
@@ -173,6 +250,14 @@ export function AccountSettingsDialog({
               </button>
             </div>
 
+            {formError && (
+              <p
+                role="alert"
+                className="rounded-lg border border-destructive/40 bg-destructive-muted px-3 py-2.5 text-[10px] leading-5 text-destructive"
+              >
+                {formError}
+              </p>
+            )}
             <p className="rounded-lg border border-border bg-warning-muted px-3 py-2.5 text-[10px] leading-5 text-warning-foreground">
               Evaluation responses remain confidential. Your account details do
               not change how submitted evaluations are reported.

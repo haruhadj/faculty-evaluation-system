@@ -1,4 +1,5 @@
 import { zValidator } from "@hono/zod-validator";
+import { z } from "zod";
 import {
   categorySchema,
   createFacultySchema,
@@ -16,6 +17,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { Hono } from "hono";
 import { administration } from "./administration";
 import { getDb } from "./db";
+import { ENV } from "./_core/env";
 import { sql } from "drizzle-orm";
 import {
   performanceCsv,
@@ -44,6 +46,33 @@ api.get("/auth/me", c =>
     user: { id: c.get("user").id, email: c.get("user").email },
     profile: c.get("profile"),
   })
+);
+api.post(
+  "/auth/forgot-password",
+  zValidator("json", z.object({ email: z.email() })),
+  async c => {
+    const email = c.req.valid("json").email.trim();
+    const admin = adminClientOrThrow();
+    const user = await findAuthUserByEmail(admin, email);
+    const profile = user
+      ? unwrap(
+          await admin
+            .from("profiles")
+            .select("id,archived_at")
+            .eq("id", user.id)
+            .maybeSingle()
+        )
+      : null;
+    if (user && profile && !profile.archived_at) {
+      const actionLink = await createPasswordRecoveryLink(
+        admin,
+        email,
+        c.req.url
+      );
+      await sendPasswordResetEmail(email, actionLink);
+    }
+    return c.json({ sent: true });
+  }
 );
 api.route("/admin", administration);
 api.post(
@@ -239,6 +268,49 @@ async function findAuthUserByEmail(admin: SupabaseClient, email: string) {
     if (user) return user;
     if (result.data.users.length < 1000) return null;
   }
+}
+
+async function createPasswordRecoveryLink(
+  admin: SupabaseClient,
+  email: string,
+  requestUrl: string
+) {
+  const result = await admin.auth.admin.generateLink({
+    type: "recovery",
+    email,
+    options: { redirectTo: new URL("/login", requestUrl).toString() },
+  });
+  if (result.error || !result.data.properties?.action_link)
+    throw new HTTPException(503, {
+      message: "Password reset is temporarily unavailable. Try again.",
+    });
+  return result.data.properties.action_link;
+}
+
+async function sendPasswordResetEmail(email: string, actionLink: string) {
+  const apiKey = ENV.resendApiKey;
+  const from = ENV.resendFromEmail;
+  if (!apiKey || !from)
+    throw new HTTPException(503, {
+      message: "Password reset email is not configured",
+    });
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from,
+      to: [email],
+      subject: "Reset your Faculty Evaluation password",
+      html: `<p>We received a request to reset your Faculty Evaluation password.</p><p><a href="${actionLink}">Choose a new password</a></p><p>This link expires for your security. If you did not request this, you can ignore this email.</p>`,
+    }),
+  });
+  if (!response.ok)
+    throw new HTTPException(503, {
+      message: "Password reset email could not be sent. Try again.",
+    });
 }
 
 async function listFaculty(c: any) {

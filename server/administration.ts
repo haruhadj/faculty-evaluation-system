@@ -4,11 +4,13 @@ import { HTTPException } from "hono/http-exception";
 import {
   archiveSchema,
   assignmentSchema,
+  passwordSchema,
   periodSchema,
   resourceIdSchema,
 } from "@shared/schemas";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AuthProfile } from "./supabase";
+import { adminClientOrThrow } from "./http";
 
 export const administration = new Hono<{
   Variables: { profile: AuthProfile; supabase: SupabaseClient };
@@ -45,6 +47,20 @@ administration.patch(
         p_archive: c.req.valid("json").archived,
       })
     );
+    return c.json({ success: true });
+  }
+);
+administration.patch(
+  "/accounts/:id/password",
+  zValidator("param", resourceIdSchema),
+  zValidator("json", passwordSchema),
+  async c => {
+    const result = await adminClientOrThrow().auth.admin.updateUserById(
+      c.req.valid("param").id,
+      { password: c.req.valid("json").password }
+    );
+    if (result.error)
+      throw new HTTPException(400, { message: result.error.message });
     return c.json({ success: true });
   }
 );
