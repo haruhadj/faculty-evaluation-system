@@ -1,0 +1,306 @@
+import { ChevronDown } from "lucide-react";
+import { useState } from "react";
+import { PasswordInput } from "@/components/PasswordInput";
+import { Button } from "@/components/ui/button";
+import { Logo } from "@/features/app-shell/WorkspaceShell";
+import { useAuth } from "@/hooks/useAuth";
+
+export function LoginPage() {
+  const { signIn, sendPasswordReset, loading, error } = useAuth();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
+  const [forgotMode, setForgotMode] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
+
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setFormError(null);
+    try {
+      if (forgotMode) {
+        await sendPasswordReset(email);
+        setResetSent(true);
+      } else {
+        await signIn(email, password);
+      }
+    } catch (cause) {
+      setFormError(
+        cause instanceof Error
+          ? cause.message
+          : forgotMode
+            ? "Password reset could not be requested"
+            : "Sign in failed"
+      );
+    }
+  };
+
+  const showForgotPassword = () => {
+    setForgotMode(true);
+    setResetSent(false);
+    setFormError(null);
+  };
+
+  const showSignIn = () => {
+    setForgotMode(false);
+    setResetSent(false);
+    setFormError(null);
+  };
+
+  return (
+    <main className="login-page min-h-screen w-full max-w-full overflow-x-hidden bg-brand text-brand-foreground">
+      <div className="relative min-h-screen overflow-hidden bg-brand">
+        <div className="login-nav absolute inset-x-0 top-0 z-20 flex items-center justify-between px-5 py-5 sm:px-8 sm:py-7 lg:px-12">
+          <Logo inverse href="/login" />
+          <a
+            href="#sign-in-form"
+            className="inline-flex items-center gap-1.5 text-[11px] font-bold text-brand-foreground underline decoration-brand-foreground/35 underline-offset-4 lg:hidden"
+          >
+            Sign in <ChevronDown size={14} aria-hidden="true" />
+          </a>
+        </div>
+
+        <div className="mx-auto grid min-h-screen max-w-[1600px] grid-flow-dense lg:grid-cols-[1.1fr_0.9fr]">
+          <section className="relative flex min-h-[620px] flex-col justify-center overflow-hidden px-5 pb-10 pt-28 sm:px-8 sm:pb-14 lg:min-h-screen lg:px-12 lg:pb-16">
+            <div
+              className="absolute inset-x-5 top-24 h-px bg-white/15 sm:inset-x-8 lg:inset-x-12"
+              aria-hidden="true"
+            />
+            <div className="relative z-10 max-w-[760px]">
+              <h1 className="font-display max-w-2xl text-[clamp(2.7rem,4.25vw,4.5rem)] font-bold leading-[1.01] tracking-[-0.035em] text-brand-foreground">
+                Feedback that moves{" "}
+                <span className="text-accent">teaching forward.</span>
+              </h1>
+              <p className="login-copy mt-6 max-w-xl text-[14px] leading-7 text-brand-foreground/75 sm:text-[16px]">
+                A secure evaluation workspace for students to share thoughtful
+                feedback, faculty to understand patterns, and administrators to
+                improve the process.
+              </p>
+            </div>
+            <div className="relative z-10 mt-14 grid max-w-3xl grid-flow-dense divide-y divide-brand-foreground/15 border-y border-brand-foreground/15 text-brand-foreground/70 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+              {[
+                ["Students", "Share thoughtful feedback."],
+                ["Faculty", "Read patterns with context."],
+                ["Administrators", "Keep every cycle on track."],
+              ].map(([title, detail]) => (
+                <div
+                  key={title}
+                  className="group min-h-24 px-0 py-4 first:pt-4 sm:px-5 sm:py-2 sm:first:pl-0"
+                >
+                  <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-accent">
+                    {title}
+                  </p>
+                  <p className="mt-2 max-w-[15rem] text-[11px] leading-5 text-brand-foreground/60 transition duration-700 group-hover:text-brand-foreground">
+                    {detail}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="login-panel relative flex items-center border-border/70 bg-card px-5 py-16 text-foreground sm:px-10 lg:border-l lg:px-16 xl:px-20">
+            <form
+              id="sign-in-form"
+              onSubmit={submit}
+              className="login-form mx-auto w-full max-w-md scroll-mt-6"
+            >
+              <h2 className="font-display text-[clamp(2.2rem,3.7vw,3.5rem)] font-bold leading-[1.04] tracking-[-0.035em] text-foreground">
+                {forgotMode
+                  ? "Reset your password."
+                  : "Sign in to your workspace."}
+              </h2>
+              <p className="mt-5 max-w-sm text-[13px] leading-6 text-muted-foreground">
+                {forgotMode
+                  ? "Enter your account email and we’ll send a secure reset link."
+                  : "One secure space for student evaluations, faculty insights, and administrative review."}
+              </p>
+
+              <div className="mt-9 space-y-5">
+                <div>
+                  <label
+                    className="block text-[11px] font-extrabold text-foreground"
+                    htmlFor="email"
+                  >
+                    Email address
+                  </label>
+                  <input
+                    id="email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    value={email}
+                    onChange={event => setEmail(event.target.value)}
+                    className="mt-2 h-12 w-full rounded-lg border border-input bg-background px-3 text-[14px] text-foreground outline-none placeholder:text-subtle focus:border-brand focus:ring-2 focus:ring-info-muted"
+                    placeholder="name@faculty-evaluation.edu.ph"
+                  />
+                </div>
+                {!forgotMode && (
+                  <div>
+                    <label
+                      className="block text-[11px] font-extrabold text-foreground"
+                      htmlFor="password"
+                    >
+                      Password
+                    </label>
+                    <PasswordInput
+                      id="password"
+                      autoComplete="current-password"
+                      required
+                      value={password}
+                      onChange={event => setPassword(event.target.value)}
+                      className="mt-2 h-12 w-full rounded-lg border border-input bg-background px-3 text-[14px] text-foreground outline-none placeholder:text-subtle focus:border-brand focus:ring-2 focus:ring-info-muted"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {forgotMode && resetSent && (
+                <p className="mt-6 rounded-lg border border-success/40 bg-success-muted px-4 py-3 text-[12px] leading-5 text-success">
+                  If this email belongs to a configured account, a password
+                  reset link is on its way.
+                </p>
+              )}
+              {(formError || error) && (
+                <p
+                  role="alert"
+                  className="mt-6 rounded-lg border border-destructive/40 bg-destructive-muted px-4 py-3 text-[12px] leading-5 text-destructive"
+                >
+                  {formError || error}
+                </p>
+              )}
+
+              <Button
+                type="submit"
+                disabled={loading || resetSent}
+                className="mt-8 h-12 w-full rounded-lg bg-primary text-[12px] font-extrabold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+              >
+                {loading
+                  ? forgotMode
+                    ? "Sending reset link…"
+                    : "Signing in…"
+                  : forgotMode
+                    ? "Send reset link"
+                    : "Sign in"}
+              </Button>
+              <button
+                type="button"
+                onClick={forgotMode ? showSignIn : showForgotPassword}
+                className="mt-4 w-full text-center text-[12px] font-bold text-info underline decoration-info/35 underline-offset-4 hover:text-brand"
+              >
+                {forgotMode ? "Return to sign in" : "Forgot your password?"}
+              </button>
+              <p className="mt-8 border-t border-border pt-5 text-[10px] leading-5 text-muted-foreground">
+                Access is role-based. Individual evaluation responses remain
+                confidential and are only presented in aggregate.
+              </p>
+            </form>
+          </section>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+export function ResetPasswordPage() {
+  const { updatePassword, loading, error } = useAuth();
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
+  const [updated, setUpdated] = useState(false);
+
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setFormError(null);
+    if (password.length < 8) {
+      setFormError("Use a password with at least 8 characters.");
+      return;
+    }
+    if (password !== confirmation) {
+      setFormError("Passwords do not match.");
+      return;
+    }
+    try {
+      await updatePassword(password);
+      setUpdated(true);
+    } catch (cause) {
+      setFormError(
+        cause instanceof Error ? cause.message : "Password update failed"
+      );
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-primary p-4 text-primary-foreground sm:p-8">
+      <div className="mx-auto flex min-h-[calc(100vh-32px)] max-w-xl flex-col justify-center bg-background p-6 text-foreground shadow-[0_24px_80px_rgba(0,0,0,0.2)] sm:min-h-[calc(100vh-64px)] sm:p-10">
+        <Logo href="/login" />
+        <div className="mt-10 border-t-4 border-accent bg-card p-6 shadow-[0_18px_40px_rgba(32,61,64,0.08)] sm:p-8">
+          <h1 className="font-display text-[29px]">Choose a new password</h1>
+          {updated ? (
+            <>
+              <p className="mt-3 text-[13px] leading-6 text-muted-foreground">
+                Your password has been updated. You can continue to your
+                workspace.
+              </p>
+              <a
+                href="/login"
+                className="mt-6 inline-flex h-11 w-full items-center justify-center bg-primary text-[12px] font-extrabold text-primary-foreground hover:bg-primary/90"
+              >
+                Return to sign in
+              </a>
+            </>
+          ) : (
+            <form onSubmit={submit}>
+              <p className="mt-3 text-[13px] leading-6 text-muted-foreground">
+                Set a new password for your faculty evaluation account.
+              </p>
+              <label
+                className="mt-7 block text-[11px] font-bold text-muted-foreground"
+                htmlFor="new-password"
+              >
+                New password
+              </label>
+              <PasswordInput
+                id="new-password"
+                autoComplete="new-password"
+                required
+                minLength={8}
+                value={password}
+                onChange={event => setPassword(event.target.value)}
+                className="mt-2 h-11 w-full border border-border bg-background px-3 text-[13px] outline-none focus:border-info focus:ring-2 focus:ring-info-muted"
+              />
+              <label
+                className="mt-5 block text-[11px] font-bold text-muted-foreground"
+                htmlFor="confirm-password"
+              >
+                Confirm new password
+              </label>
+              <PasswordInput
+                id="confirm-password"
+                autoComplete="new-password"
+                required
+                minLength={8}
+                value={confirmation}
+                onChange={event => setConfirmation(event.target.value)}
+                className="mt-2 h-11 w-full border border-border bg-background px-3 text-[13px] outline-none focus:border-info focus:ring-2 focus:ring-info-muted"
+              />
+              {(formError || error) && (
+                <p
+                  role="alert"
+                  className="mt-4 rounded-lg border border-destructive/40 bg-destructive-muted px-3 py-2 text-[11px] font-semibold text-destructive"
+                >
+                  {formError || error}
+                </p>
+              )}
+              <Button
+                type="submit"
+                disabled={loading}
+                className="mt-6 h-11 w-full bg-primary text-[12px] font-extrabold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+              >
+                {loading ? "Updating password…" : "Update password"}
+              </Button>
+            </form>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

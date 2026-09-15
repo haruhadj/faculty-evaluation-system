@@ -4,9 +4,11 @@ import {
   createFacultySchema,
   createStudentSchema,
   criterionSchema,
+  facultyListQuerySchema,
   listQuerySchema,
   profileUpdateSchema,
   submitEvaluationSchema,
+  studentListQuerySchema,
   updateFacultySchema,
   updateStudentSchema,
   updateCriterionSchema,
@@ -101,7 +103,18 @@ api.patch("/auth/profile", zValidator("json", profileUpdateSchema), async c => {
   return c.json({ profile });
 });
 
-api.get("/faculty", zValidator("query", listQuerySchema), listFaculty);
+api.get("/faculty", zValidator("query", facultyListQuerySchema), listFaculty);
+api.get("/faculty/departments", requireRole("admin"), async c => {
+  const rows =
+    unwrap(
+      await c
+        .get("supabase")
+        .from("faculty")
+        .select("department")
+        .order("department")
+    ) ?? [];
+  return c.json({ data: [...new Set(rows.map(row => row.department))] });
+});
 api.post(
   "/faculty",
   requireRole("admin"),
@@ -125,9 +138,18 @@ api.delete(
 api.get(
   "/students",
   requireRole("admin"),
-  zValidator("query", listQuerySchema),
+  zValidator("query", studentListQuerySchema),
   listStudents
 );
+api.get("/students/courses", requireRole("admin"), async c => {
+  const rows =
+    unwrap(
+      await c.get("supabase").from("students").select("course").order("course")
+    ) ?? [];
+  return c.json({
+    data: [...new Set(rows.map(row => row.course))],
+  });
+});
 api.post(
   "/students",
   requireRole("admin"),
@@ -242,20 +264,37 @@ async function findAuthUserByEmail(admin: SupabaseClient, email: string) {
 }
 
 async function listFaculty(c: any) {
-  const { search, department } = c.req.valid("query");
+  const { search, department, status, page, pageSize } = c.req.valid("query");
   let query = c
     .get("supabase")
     .from("faculty")
     .select(
-      "id, employee_number, department, position, profile:profiles!inner(full_name,archived_at)"
+      "id, employee_number, department, position, profile:profiles!inner(full_name,archived_at)",
+      { count: "exact" }
     )
-    .order("department");
+    .order("department")
+    .order("employee_number");
   if (department) query = query.eq("department", department);
+  if (status === "active") query = query.is("profile.archived_at", null);
+  if (status === "archived")
+    query = query.not("profile.archived_at", "is", null);
   if (search)
     query = query.or(
-      `employee_number.ilike.%${search}%,department.ilike.%${search}%`
+      `employee_number.ilike.%${search}%,department.ilike.%${search}%,profile.full_name.ilike.%${search}%`
     );
-  return c.json({ data: unwrap(await query) });
+  const from = (page - 1) * pageSize;
+  const result = await query.range(from, from + pageSize - 1);
+  const data = unwrap(result) ?? [];
+  const total = result.count ?? 0;
+  return c.json({
+    data,
+    pagination: {
+      page,
+      pageSize,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    },
+  });
 }
 
 async function createFaculty(c: any) {
@@ -398,19 +437,39 @@ async function deletePerson(c: any) {
 }
 
 async function listStudents(c: any) {
-  const { search } = c.req.valid("query");
+  const { search, course, yearLevel, status, page, pageSize } =
+    c.req.valid("query");
   let query = c
     .get("supabase")
     .from("students")
     .select(
-      "id, student_number, course, year_level, profile:profiles!inner(full_name,archived_at)"
-    )
-    .order("student_number");
+      "id, student_number, course, year_level, profile:profiles!inner(full_name,archived_at)",
+      { count: "exact" }
+    );
   if (search)
     query = query.or(
-      `student_number.ilike.%${search}%,course.ilike.%${search}%`
+      `student_number.ilike.%${search}%,course.ilike.%${search}%,profile.full_name.ilike.%${search}%`
     );
-  return c.json({ data: unwrap(await query) });
+  if (course) query = query.eq("course", course);
+  if (yearLevel) query = query.eq("year_level", yearLevel);
+  if (status === "active") query = query.is("profile.archived_at", null);
+  if (status === "archived")
+    query = query.not("profile.archived_at", "is", null);
+
+  const from = (page - 1) * pageSize;
+  const { data, error, count } = await query
+    .order("student_number")
+    .range(from, from + pageSize - 1);
+  const total = count ?? 0;
+  return c.json({
+    data: unwrap({ data, error }),
+    pagination: {
+      page,
+      pageSize,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    },
+  });
 }
 
 async function updateStudent(c: any) {

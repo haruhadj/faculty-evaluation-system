@@ -113,4 +113,18 @@ export const listQuerySchema = z.object({
   periodId: z.uuid().optional(),
 });
 
+export const studentListQuerySchema = listQuerySchema.extend({
+  course: z.string().trim().max(120).optional(),
+  yearLevel: z.coerce.number().int().min(1).max(6).optional(),
+  status: z.enum(["all", "active", "archived"]).default("all"),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(10).max(100).default(25),
+});
+
+export const facultyListQuerySchema = listQuerySchema.extend({
+  status: z.enum(["all", "active", "archived"]).default("all"),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(10).max(100).default(25),
+});
+
 export type SubmitEvaluationInput = z.infer<typeof submitEvaluationSchema>;

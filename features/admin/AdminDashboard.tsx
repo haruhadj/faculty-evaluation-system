@@ -1,0 +1,288 @@
+import { useQuery } from "@tanstack/react-query";
+import {
+  ArrowUpRight,
+  ClipboardCheck,
+  GraduationCap,
+  Star,
+  Users,
+  ChevronRight,
+} from "lucide-react";
+import { api } from "@/lib/api";
+
+export type AdminDashboardData = {
+  facultyCount: number;
+  studentCount: number;
+  activePeriod: { id: string; school_year: string; semester: string } | null;
+  expectedEvaluations: number;
+  submittedEvaluations: number;
+  completionRate: number;
+  overallAverage: number | null;
+  departments: Array<{
+    name: string;
+    expectedEvaluations: number;
+    submittedEvaluations: number;
+    completionRate: number;
+  }>;
+};
+
+export function AdminDashboard({
+  onNavigate,
+}: {
+  onNavigate: (href: string) => void;
+}) {
+  const overview = useQuery({
+    queryKey: ["dashboard", "admin-overview"],
+    queryFn: () =>
+      api<{ data: AdminDashboardData }>("/dashboard/admin-overview"),
+  });
+
+  if (overview.isLoading) {
+    return (
+      <div className="grid gap-5" aria-label="Loading dashboard data">
+        <div className="h-28 animate-pulse border border-border bg-card" />
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map(item => (
+            <div
+              key={item}
+              className="h-36 animate-pulse border border-border bg-card"
+            />
+          ))}
+        </div>
+      </div>
+    );
+  }
+  if (overview.error || !overview.data) {
+    return (
+      <div
+        role="alert"
+        className="border border-destructive/40 bg-destructive-muted p-6 text-[12px] font-semibold text-destructive"
+      >
+        {overview.error?.message ?? "Dashboard data could not be loaded."}
+      </div>
+    );
+  }
+
+  const data = overview.data.data;
+  const activePeriodLabel = data.activePeriod
+    ? `${data.activePeriod.semester} · ${data.activePeriod.school_year}`
+    : "No active evaluation period";
+
+  return (
+    <div className="space-y-6">
+      <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <h2 className="text-[23px] font-semibold tracking-[-0.025em] text-foreground">
+              {data.activePeriod
+                ? `Active period: ${activePeriodLabel}`
+                : activePeriodLabel}
+            </h2>
+            <p className="mt-2 text-[13px] leading-5 text-muted-foreground">
+              {data.activePeriod
+                ? `${data.submittedEvaluations} of ${data.expectedEvaluations} assigned evaluations have been submitted.`
+                : "Create an active period before assigning evaluations."}
+            </p>
+          </div>
+          <button
+            onClick={() => onNavigate("/admin/evaluation-forms")}
+            className="inline-flex items-center justify-center gap-2 self-start rounded-lg bg-primary px-4 py-2.5 text-[12px] font-semibold text-primary-foreground hover:bg-primary/90 lg:self-auto"
+          >
+            Open evaluation monitor <ArrowUpRight size={15} />
+          </button>
+        </div>
+      </section>
+
+      <section
+        aria-label="Evaluation overview"
+        className="grid overflow-hidden rounded-xl border border-border bg-card md:grid-cols-2 xl:grid-cols-4"
+      >
+        <article className="border-b border-border p-5 md:border-r xl:border-b-0">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12px] font-semibold text-muted-foreground">
+              Faculty members
+            </p>
+            <GraduationCap size={18} className="text-info" aria-hidden="true" />
+          </div>
+          <p className="mt-5 tabular-nums text-[34px] font-semibold leading-none tracking-[-0.045em] text-foreground">
+            {data.facultyCount}
+          </p>
+          <p className="mt-3 text-[12px] text-muted-foreground">
+            Current faculty records
+          </p>
+        </article>
+        <article className="border-b border-border p-5 xl:border-b-0 xl:border-r">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12px] font-semibold text-muted-foreground">
+              Active students
+            </p>
+            <Users size={18} className="text-info" aria-hidden="true" />
+          </div>
+          <p className="mt-5 tabular-nums text-[34px] font-semibold leading-none tracking-[-0.045em] text-foreground">
+            {data.studentCount}
+          </p>
+          <p className="mt-3 text-[12px] text-muted-foreground">
+            Current student records
+          </p>
+        </article>
+        <article className="border-b border-border p-5 md:border-b-0 md:border-r">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12px] font-semibold text-muted-foreground">
+              Evaluation completion
+            </p>
+            <ClipboardCheck
+              size={18}
+              className="text-info"
+              aria-hidden="true"
+            />
+          </div>
+          <p className="mt-5 tabular-nums text-[34px] font-semibold leading-none tracking-[-0.045em] text-foreground">
+            {data.submittedEvaluations}/{data.expectedEvaluations}
+          </p>
+          <p className="mt-3 text-[12px] text-muted-foreground">
+            {data.completionRate}% of assignments submitted
+          </p>
+        </article>
+        <article className="p-5">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12px] font-semibold text-muted-foreground">
+              Overall average
+            </p>
+            <Star size={18} className="text-info" aria-hidden="true" />
+          </div>
+          <p className="mt-5 tabular-nums text-[34px] font-semibold leading-none tracking-[-0.045em] text-foreground">
+            {data.overallAverage?.toFixed(2) ?? "—"}
+          </p>
+          <p className="mt-3 text-[12px] text-muted-foreground">
+            {data.overallAverage === null
+              ? "No scored evaluations yet"
+              : "Average on a 4-point scale"}
+          </p>
+        </article>
+      </section>
+
+      <section className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(19rem,0.8fr)]">
+        <article className="overflow-hidden rounded-xl border border-border bg-card">
+          <div className="flex flex-col justify-between gap-3 border-b border-border px-5 py-4 sm:flex-row sm:items-center sm:px-6">
+            <div>
+              <h2 className="text-[16px] font-semibold text-foreground">
+                Submission progress
+              </h2>
+              <p className="mt-1 text-[12px] text-muted-foreground">
+                Evaluation activity by department
+              </p>
+            </div>
+            <span className="text-[12px] font-medium text-info">
+              {activePeriodLabel}
+            </span>
+          </div>
+          {data.activePeriod && data.departments.length > 0 ? (
+            <div className="divide-y divide-border/70">
+              {data.departments.map(department => (
+                <div key={department.name} className="px-5 py-5 sm:px-6">
+                  <div className="flex items-start justify-between gap-5">
+                    <div>
+                      <h3 className="text-[13px] font-semibold text-foreground">
+                        {department.name}
+                      </h3>
+                      <p className="mt-1 text-[12px] text-muted-foreground">
+                        {department.submittedEvaluations} of{" "}
+                        {department.expectedEvaluations} evaluations submitted
+                      </p>
+                    </div>
+                    <span className="tabular-nums text-[15px] font-semibold text-foreground">
+                      {department.completionRate}%
+                    </span>
+                  </div>
+                  <div
+                    className="mt-3 h-2 overflow-hidden rounded-full bg-muted"
+                    aria-label={`${department.name} completion: ${department.completionRate}%`}
+                  >
+                    <div
+                      className="h-full rounded-full bg-info"
+                      style={{ width: `${department.completionRate}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="px-6 py-12 text-center">
+              <ClipboardCheck
+                size={22}
+                className="mx-auto text-muted-foreground"
+                aria-hidden="true"
+              />
+              <p className="mt-3 text-[13px] font-medium text-muted-foreground">
+                No evaluation progress to show
+              </p>
+              <p className="mx-auto mt-1 max-w-sm text-[12px] leading-5 text-muted-foreground">
+                {data.activePeriod
+                  ? "Create student-to-faculty assignments to begin tracking progress."
+                  : "Create an active evaluation period before assigning evaluations."}
+              </p>
+            </div>
+          )}
+        </article>
+
+        <aside className="overflow-hidden rounded-xl border border-border bg-muted/40">
+          <div className="border-b border-border px-5 py-4 sm:px-6">
+            <h2 className="text-[16px] font-semibold text-foreground">
+              At a glance
+            </h2>
+            <p className="mt-1 text-[12px] text-muted-foreground">
+              Current administrative status
+            </p>
+          </div>
+          <dl className="divide-y divide-border px-5 sm:px-6">
+            <div className="py-4">
+              <dt className="text-[12px] font-medium text-muted-foreground">
+                Evaluation period
+              </dt>
+              <dd className="mt-1 text-[13px] font-semibold text-foreground">
+                {activePeriodLabel}
+              </dd>
+            </div>
+            <div className="py-4">
+              <dt className="text-[12px] font-medium text-muted-foreground">
+                Assigned evaluations
+              </dt>
+              <dd className="mt-1 tabular-nums text-[13px] font-semibold text-foreground">
+                {data.expectedEvaluations} total
+              </dd>
+            </div>
+            <div className="py-4">
+              <dt className="text-[12px] font-medium text-muted-foreground">
+                Scoring status
+              </dt>
+              <dd className="mt-1 text-[13px] font-semibold text-foreground">
+                {data.overallAverage === null
+                  ? "No scores recorded"
+                  : `${data.overallAverage.toFixed(2)} / 4.00 average`}
+              </dd>
+            </div>
+          </dl>
+          <div className="border-t border-border p-3">
+            <button
+              onClick={() => onNavigate("/admin/faculty")}
+              className="flex w-full items-center justify-between px-3 py-2.5 text-left text-[12px] font-medium text-foreground hover:bg-card"
+            >
+              Manage faculty <ChevronRight size={16} aria-hidden="true" />
+            </button>
+            <button
+              onClick={() => onNavigate("/admin/students")}
+              className="flex w-full items-center justify-between px-3 py-2.5 text-left text-[12px] font-medium text-foreground hover:bg-card"
+            >
+              Manage students <ChevronRight size={16} aria-hidden="true" />
+            </button>
+            <button
+              onClick={() => onNavigate("/admin/reports")}
+              className="flex w-full items-center justify-between px-3 py-2.5 text-left text-[12px] font-medium text-foreground hover:bg-card"
+            >
+              View reports <ChevronRight size={16} aria-hidden="true" />
+            </button>
+          </div>
+        </aside>
+      </section>
+    </div>
+  );
+}

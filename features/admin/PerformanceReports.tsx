@@ -26,8 +26,8 @@ export function PerformanceReports() {
       ),
   });
   const people = useQuery({
-    queryKey: ["admin", "faculty"],
-    queryFn: () => api<{ data: { department: string }[] }>("/faculty"),
+    queryKey: ["admin", "faculty", "departments"],
+    queryFn: () => api<{ data: string[] }>("/faculty/departments"),
   });
   const filters = new URLSearchParams({
     ...(periodId ? { periodId } : {}),
@@ -91,7 +91,7 @@ export function PerformanceReports() {
             className="ml-2 rounded border bg-background p-2"
           >
             <option value="">All departments</option>
-            {[...new Set(people.data?.data.map(p => p.department))].map(d => (
+            {people.data?.data.map(d => (
               <option key={d}>{d}</option>
             ))}
           </select>
