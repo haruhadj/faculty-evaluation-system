@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import gsap from "gsap";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { categorySchema, criterionSchema } from "@shared/schemas";
 import { api } from "@/lib/api";
@@ -28,6 +29,7 @@ export function QuestionnaireEditor(props: EditorProps) {
   const [open, setOpen] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const formId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
   const queryClient = useQueryClient();
   const category = props.kind === "category";
   const noun = category ? "category" : "question";
@@ -45,6 +47,28 @@ export function QuestionnaireEditor(props: EditorProps) {
       setOpen(false);
     },
   });
+
+  useLayoutEffect(() => {
+    const form = formRef.current;
+    if (!open || !form) return;
+
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    const context = gsap.context(() => {
+      if (reducedMotion) {
+        gsap.set(form, { opacity: 1, y: 0 });
+        return;
+      }
+      gsap.fromTo(
+        form,
+        { opacity: 0, y: 8 },
+        { opacity: 1, y: 0, duration: 0.2, ease: "power2.out" }
+      );
+    }, form);
+
+    return () => context.revert();
+  }, [open]);
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -114,7 +138,7 @@ export function QuestionnaireEditor(props: EditorProps) {
               : "Use a positive relative weight. Weights do not need to total 100."}
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} noValidate className="space-y-4">
+        <form ref={formRef} onSubmit={submit} noValidate className="space-y-4">
           <fieldset
             disabled={mutation.isPending}
             className="space-y-4 text-sm font-medium"

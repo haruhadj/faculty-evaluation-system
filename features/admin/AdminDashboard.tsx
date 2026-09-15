@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { motion } from "framer-motion";
 import {
   ArrowUpRight,
   ClipboardCheck,
@@ -8,6 +9,10 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import {
+  itemVariants,
+  staggerVariants,
+} from "@/components/motion/MotionPrimitives";
 
 export type AdminDashboardData = {
   facultyCount: number;
@@ -68,8 +73,16 @@ export function AdminDashboard({
     : "No active evaluation period";
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
+    <motion.div
+      className="space-y-6"
+      variants={staggerVariants}
+      initial="hidden"
+      animate="visible"
+    >
+      <motion.section
+        variants={itemVariants}
+        className="rounded-xl border border-border bg-card p-5 sm:p-6"
+      >
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h2 className="text-[23px] font-semibold tracking-[-0.025em] text-foreground">
@@ -90,13 +103,17 @@ export function AdminDashboard({
             Open evaluation monitor <ArrowUpRight size={15} />
           </button>
         </div>
-      </section>
+      </motion.section>
 
-      <section
+      <motion.section
+        variants={itemVariants}
         aria-label="Evaluation overview"
         className="grid overflow-hidden rounded-xl border border-border bg-card md:grid-cols-2 xl:grid-cols-4"
       >
-        <article className="border-b border-border p-5 md:border-r xl:border-b-0">
+        <motion.article
+          variants={itemVariants}
+          className="border-b border-border p-5 md:border-r xl:border-b-0"
+        >
           <div className="flex items-start justify-between gap-3">
             <p className="text-[12px] font-semibold text-muted-foreground">
               Faculty members
@@ -109,8 +126,11 @@ export function AdminDashboard({
           <p className="mt-3 text-[12px] text-muted-foreground">
             Current faculty records
           </p>
-        </article>
-        <article className="border-b border-border p-5 xl:border-b-0 xl:border-r">
+        </motion.article>
+        <motion.article
+          variants={itemVariants}
+          className="border-b border-border p-5 xl:border-b-0 xl:border-r"
+        >
           <div className="flex items-start justify-between gap-3">
             <p className="text-[12px] font-semibold text-muted-foreground">
               Active students
@@ -123,8 +143,11 @@ export function AdminDashboard({
           <p className="mt-3 text-[12px] text-muted-foreground">
             Current student records
           </p>
-        </article>
-        <article className="border-b border-border p-5 md:border-b-0 md:border-r">
+        </motion.article>
+        <motion.article
+          variants={itemVariants}
+          className="border-b border-border p-5 md:border-b-0 md:border-r"
+        >
           <div className="flex items-start justify-between gap-3">
             <p className="text-[12px] font-semibold text-muted-foreground">
               Evaluation completion
@@ -141,8 +164,8 @@ export function AdminDashboard({
           <p className="mt-3 text-[12px] text-muted-foreground">
             {data.completionRate}% of assignments submitted
           </p>
-        </article>
-        <article className="p-5">
+        </motion.article>
+        <motion.article variants={itemVariants} className="p-5">
           <div className="flex items-start justify-between gap-3">
             <p className="text-[12px] font-semibold text-muted-foreground">
               Overall average
@@ -157,11 +180,17 @@ export function AdminDashboard({
               ? "No scored evaluations yet"
               : "Average on a 4-point scale"}
           </p>
-        </article>
-      </section>
+        </motion.article>
+      </motion.section>
 
-      <section className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(19rem,0.8fr)]">
-        <article className="overflow-hidden rounded-xl border border-border bg-card">
+      <motion.section
+        variants={staggerVariants}
+        className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(19rem,0.8fr)]"
+      >
+        <motion.article
+          variants={itemVariants}
+          className="overflow-hidden rounded-xl border border-border bg-card"
+        >
           <div className="flex flex-col justify-between gap-3 border-b border-border px-5 py-4 sm:flex-row sm:items-center sm:px-6">
             <div>
               <h2 className="text-[16px] font-semibold text-foreground">
@@ -176,9 +205,18 @@ export function AdminDashboard({
             </span>
           </div>
           {data.activePeriod && data.departments.length > 0 ? (
-            <div className="divide-y divide-border/70">
+            <motion.div
+              className="divide-y divide-border/70"
+              variants={staggerVariants}
+              initial="hidden"
+              animate="visible"
+            >
               {data.departments.map(department => (
-                <div key={department.name} className="px-5 py-5 sm:px-6">
+                <motion.div
+                  key={department.name}
+                  variants={itemVariants}
+                  className="px-5 py-5 sm:px-6"
+                >
                   <div className="flex items-start justify-between gap-5">
                     <div>
                       <h3 className="text-[13px] font-semibold text-foreground">
@@ -197,14 +235,17 @@ export function AdminDashboard({
                     className="mt-3 h-2 overflow-hidden rounded-full bg-muted"
                     aria-label={`${department.name} completion: ${department.completionRate}%`}
                   >
-                    <div
+                    <motion.div
                       className="h-full rounded-full bg-info"
-                      style={{ width: `${department.completionRate}%` }}
+                      initial={{ scaleX: 0 }}
+                      animate={{ scaleX: department.completionRate / 100 }}
+                      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                      style={{ transformOrigin: "left" }}
                     />
                   </div>
-                </div>
+                </motion.div>
               ))}
-            </div>
+            </motion.div>
           ) : (
             <div className="px-6 py-12 text-center">
               <ClipboardCheck
@@ -222,9 +263,12 @@ export function AdminDashboard({
               </p>
             </div>
           )}
-        </article>
+        </motion.article>
 
-        <aside className="overflow-hidden rounded-xl border border-border bg-muted/40">
+        <motion.aside
+          variants={itemVariants}
+          className="overflow-hidden rounded-xl border border-border bg-muted/40"
+        >
           <div className="border-b border-border px-5 py-4 sm:px-6">
             <h2 className="text-[16px] font-semibold text-foreground">
               At a glance
@@ -281,8 +325,8 @@ export function AdminDashboard({
               View reports <ChevronRight size={16} aria-hidden="true" />
             </button>
           </div>
-        </aside>
-      </section>
-    </div>
+        </motion.aside>
+      </motion.section>
+    </motion.div>
   );
 }

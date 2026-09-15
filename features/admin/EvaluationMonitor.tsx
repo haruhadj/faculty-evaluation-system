@@ -1,8 +1,14 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { AnimatePresence, motion } from "framer-motion";
 import { assignmentSchema } from "@shared/schemas";
 import { api } from "@/lib/api";
 import { AdminForm, PeriodAdministration } from "./Administration";
+import {
+  ContentTransition,
+  rowVariants,
+} from "@/components/motion/MotionPrimitives";
+import { LoadingPanel } from "@/features/workspace/WorkspacePrimitives";
 
 type Assignment = {
   faculty_id: string;
@@ -91,9 +97,10 @@ export function EvaluationMonitor() {
         />
       </div>
       {monitor.error && <p role="alert">{monitor.error.message}</p>}
-      {monitor.isLoading ? (
-        <p>Loading assignments…</p>
-      ) : (
+      <ContentTransition
+        isLoading={monitor.isLoading}
+        loading={<LoadingPanel label="Loading assignments…" />}
+      >
         <div className="overflow-x-auto border bg-card">
           <table className="w-full text-left text-sm">
             <thead>
@@ -108,52 +115,59 @@ export function EvaluationMonitor() {
               </tr>
             </thead>
             <tbody>
-              {rows.map(a => {
-                const payload = {
-                  facultyId: a.faculty_id,
-                  studentId: a.student_id,
-                  periodId: monitor.data!.data.activePeriod!.id,
-                };
-                return (
-                  <tr
-                    key={`${a.faculty_id}-${a.student_id}`}
-                    className="border-t"
-                  >
-                    <td className="p-3">{a.faculty.profile.full_name}</td>
-                    <td className="p-3">{a.student.profile.full_name}</td>
-                    <td className="p-3">{a.course_code || "—"}</td>
-                    <td className="p-3">{a.status}</td>
-                    <td className="flex gap-2 p-3">
-                      {!a.isSubmitted && (
-                        <>
-                          <AdminForm
-                            title="Edit course"
-                            path="/admin/assignments"
-                            method="PATCH"
-                            schema={assignmentSchema}
-                            fields={[
-                              {
-                                name: "courseCode",
-                                label: "Course code",
-                                value: a.course_code ?? "",
-                              },
-                            ]}
-                            transform={v => ({ ...payload, ...v })}
-                          />
-                          <AdminForm
-                            title="Remove assignment"
-                            path="/admin/assignments"
-                            method="DELETE"
-                            schema={assignmentSchema}
-                            fields={[]}
-                            transform={() => payload}
-                          />
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
+              <AnimatePresence initial={false}>
+                {rows.map(a => {
+                  const payload = {
+                    facultyId: a.faculty_id,
+                    studentId: a.student_id,
+                    periodId: monitor.data!.data.activePeriod!.id,
+                  };
+                  return (
+                    <motion.tr
+                      key={`${a.faculty_id}-${a.student_id}`}
+                      variants={rowVariants}
+                      initial="initial"
+                      animate="animate"
+                      exit="exit"
+                      layout
+                      className="border-t"
+                    >
+                      <td className="p-3">{a.faculty.profile.full_name}</td>
+                      <td className="p-3">{a.student.profile.full_name}</td>
+                      <td className="p-3">{a.course_code || "—"}</td>
+                      <td className="p-3">{a.status}</td>
+                      <td className="flex gap-2 p-3">
+                        {!a.isSubmitted && (
+                          <>
+                            <AdminForm
+                              title="Edit course"
+                              path="/admin/assignments"
+                              method="PATCH"
+                              schema={assignmentSchema}
+                              fields={[
+                                {
+                                  name: "courseCode",
+                                  label: "Course code",
+                                  value: a.course_code ?? "",
+                                },
+                              ]}
+                              transform={v => ({ ...payload, ...v })}
+                            />
+                            <AdminForm
+                              title="Remove assignment"
+                              path="/admin/assignments"
+                              method="DELETE"
+                              schema={assignmentSchema}
+                              fields={[]}
+                              transform={() => payload}
+                            />
+                          </>
+                        )}
+                      </td>
+                    </motion.tr>
+                  );
+                })}
+              </AnimatePresence>
               {!rows.length && (
                 <tr>
                   <td colSpan={5} className="p-6 text-center">
@@ -164,7 +178,7 @@ export function EvaluationMonitor() {
             </tbody>
           </table>
         </div>
-      )}
+      </ContentTransition>
     </div>
   );
 }

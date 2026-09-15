@@ -1,4 +1,5 @@
 import { ChevronDown } from "lucide-react";
+import { motion } from "framer-motion";
 import { useState } from "react";
 import { PasswordInput } from "@/components/PasswordInput";
 import { Button } from "@/components/ui/button";
@@ -48,7 +49,7 @@ export function LoginPage() {
 
   return (
     <main className="login-page min-h-screen w-full max-w-full overflow-x-hidden bg-brand text-brand-foreground">
-      <div className="relative min-h-screen overflow-hidden bg-brand">
+      <div className="login-gradient relative min-h-screen overflow-hidden">
         <div className="login-nav absolute inset-x-0 top-0 z-20 flex items-center justify-between px-5 py-5 sm:px-8 sm:py-7 lg:px-12">
           <Logo inverse href="/login" />
           <a
@@ -98,10 +99,13 @@ export function LoginPage() {
           </section>
 
           <section className="login-panel relative flex items-center border-border/70 bg-card px-5 py-16 text-foreground sm:px-10 lg:border-l lg:px-16 xl:px-20">
-            <form
+            <motion.form
               id="sign-in-form"
               onSubmit={submit}
               className="login-form mx-auto w-full max-w-md scroll-mt-6"
+              initial={{ opacity: 0, x: 14 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
             >
               <h2 className="font-display text-[clamp(2.2rem,3.7vw,3.5rem)] font-bold leading-[1.04] tracking-[-0.035em] text-foreground">
                 {forgotMode
@@ -192,7 +196,7 @@ export function LoginPage() {
                 Access is role-based. Individual evaluation responses remain
                 confidential and are only presented in aggregate.
               </p>
-            </form>
+            </motion.form>
           </section>
         </div>
       </div>

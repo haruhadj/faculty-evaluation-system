@@ -278,6 +278,27 @@
   }
 }
 
+.login-gradient {
+  background-color: var(--brand);
+  background-image:
+    radial-gradient(circle at 18% 24%, rgb(93 127 255 / 0.24), transparent 34%),
+    linear-gradient(118deg, var(--brand) 8%, #0b2d7a 48%, var(--brand) 88%);
+  background-size:
+    150% 150%,
+    180% 180%;
+  animation: login-gradient-shift 18s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse {
+    animation: none !important;
+  }
+
+  .login-gradient {
+    animation: none;
+  }
+}
+
 .workspace-loader {
   display: flex;
   align-items: center;
@@ -335,6 +356,19 @@
   }
   to {
     transform: translateY(0);
+  }
+}
+
+@keyframes login-gradient-shift {
+  from {
+    background-position:
+      0% 20%,
+      0% 50%;
+  }
+  to {
+    background-position:
+      34% 44%,
+      100% 50%;
   }
 }
 

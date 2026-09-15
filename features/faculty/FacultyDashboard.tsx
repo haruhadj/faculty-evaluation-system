@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { motion } from "framer-motion";
 import { BookOpen, ClipboardCheck, Star } from "lucide-react";
 import { useEffect, useState } from "react";
 import { StatCard } from "@/features/app-shell/WorkspaceShell";
@@ -8,6 +9,10 @@ import {
   RecordTable,
 } from "@/features/workspace/WorkspacePrimitives";
 import { api } from "@/lib/api";
+import {
+  itemVariants,
+  staggerVariants,
+} from "@/components/motion/MotionPrimitives";
 
 type FacultyOverview = {
   criteria?: Array<{ id: string; description: string; score: number }>;
@@ -64,33 +69,44 @@ export function FacultyDashboard({
 
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <StatCard
-          label="Overall performance"
-          value={score?.toFixed(2) ?? "—"}
-          note={data.interpretation ?? "No scored evaluations yet"}
-          icon={Star}
-          tone="bg-warning-muted"
-        />
-        <StatCard
-          label="Responses received"
-          value={String(data.responseCount)}
-          note={periodLabel}
-          icon={ClipboardCheck}
-          tone="bg-info-muted"
-        />
-        <StatCard
-          label="Categories scored"
-          value={String(data.categoryScores.length)}
-          note={
-            data.categoryScores.length
-              ? "Current-period category averages"
-              : "No category averages yet"
-          }
-          icon={BookOpen}
-          tone="bg-destructive-muted"
-        />
-      </div>
+      <motion.div
+        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+        variants={staggerVariants}
+        initial="hidden"
+        animate="visible"
+      >
+        <motion.div variants={itemVariants}>
+          <StatCard
+            label="Overall performance"
+            value={score?.toFixed(2) ?? "—"}
+            note={data.interpretation ?? "No scored evaluations yet"}
+            icon={Star}
+            tone="bg-warning-muted"
+          />
+        </motion.div>
+        <motion.div variants={itemVariants}>
+          <StatCard
+            label="Responses received"
+            value={String(data.responseCount)}
+            note={periodLabel}
+            icon={ClipboardCheck}
+            tone="bg-info-muted"
+          />
+        </motion.div>
+        <motion.div variants={itemVariants}>
+          <StatCard
+            label="Categories scored"
+            value={String(data.categoryScores.length)}
+            note={
+              data.categoryScores.length
+                ? "Current-period category averages"
+                : "No category averages yet"
+            }
+            icon={BookOpen}
+            tone="bg-destructive-muted"
+          />
+        </motion.div>
+      </motion.div>
       <div className="mt-6 flex w-fit gap-1 bg-muted p-1">
         <button
           onClick={() => setTab("summary")}
@@ -147,9 +163,14 @@ export function FacultyDashboard({
           {data.categoryScores.length === 0 ? (
             <EmptyPanel label="No scored responses have been recorded for the active period." />
           ) : (
-            <div className="mt-9 space-y-7">
+            <motion.div
+              className="mt-9 space-y-7"
+              variants={staggerVariants}
+              initial="hidden"
+              animate="visible"
+            >
               {data.categoryScores.map((category, index) => (
-                <div key={category.name}>
+                <motion.div key={category.name} variants={itemVariants}>
                   <div className="mb-2 flex items-center justify-between">
                     <span className="text-[12px] font-extrabold text-muted-foreground">
                       {category.name}
@@ -159,16 +180,19 @@ export function FacultyDashboard({
                     </span>
                   </div>
                   <div className="h-3 overflow-hidden bg-muted">
-                    <div
+                    <motion.div
                       className={
                         index % 2 ? "h-full bg-info" : "h-full bg-accent"
                       }
-                      style={{ width: `${(category.score / 4) * 100}%` }}
+                      initial={{ scaleX: 0 }}
+                      animate={{ scaleX: category.score / 4 }}
+                      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                      style={{ transformOrigin: "left" }}
                     />
                   </div>
-                </div>
+                </motion.div>
               ))}
-            </div>
+            </motion.div>
           )}
         </section>
       ) : (

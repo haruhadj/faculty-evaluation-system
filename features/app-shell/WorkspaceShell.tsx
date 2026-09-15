@@ -29,9 +29,11 @@ import {
   Users,
 } from "lucide-react";
 import { useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useTheme } from "@/contexts/ThemeContext";
+import { routeVariants } from "@/components/motion/MotionPrimitives";
 import {
   defaultWorkspacePath,
   type WorkspaceRouteKey,
@@ -152,7 +154,14 @@ export function StatCard({
   trend?: string;
 }) {
   return (
-    <div className="metric-enter group relative overflow-hidden rounded-xl border border-border bg-card px-5 py-4 transition hover:border-info/50">
+    <motion.div
+      className="group relative overflow-hidden rounded-xl border border-border bg-card px-5 py-4 transition hover:border-info/50"
+      whileHover={{
+        scale: 1.01,
+        boxShadow: "0 10px 24px rgb(9 35 54 / 0.08)",
+      }}
+      transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+    >
       <div className={`absolute left-0 top-0 h-full w-1 ${tone}`} />
       <div className="flex items-center justify-between gap-3">
         <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-subtle">
@@ -174,7 +183,7 @@ export function StatCard({
         )}
       </div>
       <p className="mt-3 text-[10px] font-medium text-subtle">{note}</p>
-    </div>
+    </motion.div>
   );
 }
 
@@ -263,8 +272,11 @@ function Sidebar({
     role === "admin" ? adminNav : role === "student" ? studentNav : facultyNav;
 
   return (
-    <aside
+    <motion.aside
       className={`${mobile ? "flex" : "hidden lg:flex"} sticky top-0 h-screen shrink-0 flex-col border-r border-sidebar-border bg-sidebar px-3 py-5 text-sidebar-foreground transition-all duration-200 ${collapsed ? "w-[76px]" : "w-[232px]"}`}
+      initial={false}
+      animate={{ width: collapsed ? 76 : 232 }}
+      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
     >
       <div
         className={`flex items-center ${collapsed ? "justify-center" : "justify-between px-2"}`}
@@ -329,7 +341,7 @@ function Sidebar({
           </div>
         )}
       </div>
-    </aside>
+    </motion.aside>
   );
 }
 
@@ -490,29 +502,38 @@ export function Shell({
           onCollapse={() => setCollapsed(!collapsed)}
           onNavigate={onNavigate}
         />
-        {mobileOpen && (
-          <div
-            className="fixed inset-0 z-40 bg-primary/25 lg:hidden"
-            onClick={() => setMobileOpen(false)}
-          >
-            <div
-              className="h-full w-[270px] bg-background"
-              onClick={event => event.stopPropagation()}
+        <AnimatePresence>
+          {mobileOpen && (
+            <motion.div
+              className="fixed inset-0 z-40 bg-primary/25 lg:hidden"
+              onClick={() => setMobileOpen(false)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, transition: { duration: 0.15 } }}
             >
-              <Sidebar
-                mobile
-                role={role}
-                currentKey={currentKey}
-                collapsed={false}
-                onCollapse={() => setMobileOpen(false)}
-                onNavigate={href => {
-                  setMobileOpen(false);
-                  onNavigate(href);
-                }}
-              />
-            </div>
-          </div>
-        )}
+              <motion.div
+                className="h-full w-[270px] bg-background"
+                onClick={event => event.stopPropagation()}
+                initial={{ x: -20 }}
+                animate={{ x: 0 }}
+                exit={{ x: -20, transition: { duration: 0.15 } }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              >
+                <Sidebar
+                  mobile
+                  role={role}
+                  currentKey={currentKey}
+                  collapsed={false}
+                  onCollapse={() => setMobileOpen(false)}
+                  onNavigate={href => {
+                    setMobileOpen(false);
+                    onNavigate(href);
+                  }}
+                />
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
         <div className="min-w-0 flex-1">
           <Topbar
             role={role}
@@ -520,20 +541,30 @@ export function Shell({
             onSettings={onSettings}
           />
           <main className="mx-auto max-w-[1480px] px-5 pb-12 pt-7 sm:px-8 lg:px-12">
-            <div className="mb-8 flex flex-col justify-between gap-4 border-b border-border pb-6 md:flex-row md:items-end">
-              <div>
-                <h1 className="font-display text-[36px] leading-[1.03] tracking-[-0.025em] text-foreground sm:text-[46px]">
-                  {title}
-                </h1>
-                <p className="mt-3 flex items-center gap-2 text-[11px] font-bold text-muted-foreground">
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${role === "faculty" ? "bg-info" : "bg-accent"}`}
-                  />
-                  {eyebrow}
-                </p>
-              </div>
-            </div>
-            {children}
+            <AnimatePresence initial={false} mode="wait">
+              <motion.div
+                key={`${role}-${currentKey}`}
+                variants={routeVariants}
+                initial="initial"
+                animate="enter"
+                exit="exit"
+              >
+                <div className="mb-8 flex flex-col justify-between gap-4 border-b border-border pb-6 md:flex-row md:items-end">
+                  <div>
+                    <h1 className="font-display text-[36px] leading-[1.03] tracking-[-0.025em] text-foreground sm:text-[46px]">
+                      {title}
+                    </h1>
+                    <p className="mt-3 flex items-center gap-2 text-[11px] font-bold text-muted-foreground">
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${role === "faculty" ? "bg-info" : "bg-accent"}`}
+                      />
+                      {eyebrow}
+                    </p>
+                  </div>
+                </div>
+                {children}
+              </motion.div>
+            </AnimatePresence>
           </main>
         </div>
       </div>

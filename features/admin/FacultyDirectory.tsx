@@ -1,10 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
+import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { useState } from "react";
 import { ArchiveAccount } from "@/features/admin/Administration";
 import { PersonEditor } from "@/features/admin/PersonEditor";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
+import {
+  ContentTransition,
+  rowVariants,
+} from "@/components/motion/MotionPrimitives";
+import { LoadingPanel } from "@/features/workspace/WorkspacePrimitives";
 
 const pageSize = 25;
 
@@ -80,8 +86,6 @@ export function FacultyDirectory() {
     setPage(1);
   }
 
-  if (faculty.isLoading)
-    return <LoadingPanel label="Loading faculty from Supabase…" />;
   if (faculty.error)
     return (
       <div
@@ -93,203 +97,215 @@ export function FacultyDirectory() {
     );
 
   return (
-    <section className="space-y-4">
-      <div className="flex flex-col justify-between gap-3 border-b border-border pb-4 sm:flex-row sm:items-center">
-        <p className="text-[11px] font-semibold text-muted-foreground">
-          {pagination?.total
-            ? `Showing ${firstResult}–${lastResult} of ${pagination.total} faculty members`
-            : "No faculty members match the current filters"}
-        </p>
-        <PersonEditor type="faculty" />
-      </div>
-
-      <div className="border border-border bg-card p-4 sm:p-5">
-        <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px_180px]">
-          <label className="relative block">
-            <span className="sr-only">Search faculty</span>
-            <Search
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-subtle"
-              size={16}
-              aria-hidden="true"
-            />
-            <input
-              value={search}
-              onChange={event => updateSearch(event.target.value)}
-              placeholder="Search by name, department, or employee number…"
-              className="h-11 w-full rounded-lg border border-input bg-muted pl-10 pr-3 text-[12px] font-semibold text-foreground outline-none focus:border-info focus:ring-2 focus:ring-info-muted"
-            />
-          </label>
-          <label>
-            <span className="sr-only">Filter by department</span>
-            <select
-              value={department}
-              onChange={event => updateDepartment(event.target.value)}
-              className="h-11 w-full rounded-lg border border-input bg-muted px-3 text-[11px] font-bold text-foreground outline-none focus:border-info focus:ring-2 focus:ring-info-muted"
-            >
-              <option value="">All departments</option>
-              {departments.data?.data.map(option => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span className="sr-only">Filter by account status</span>
-            <select
-              value={status}
-              onChange={event =>
-                updateStatus(event.target.value as FacultyStatus)
-              }
-              className="h-11 w-full rounded-lg border border-input bg-muted px-3 text-[11px] font-bold text-foreground outline-none focus:border-info focus:ring-2 focus:ring-info-muted"
-            >
-              {statusOptions.map(option => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
+    <ContentTransition
+      isLoading={faculty.isLoading}
+      loading={<LoadingPanel label="Loading faculty from Supabase…" />}
+    >
+      <section className="space-y-4">
+        <div className="flex flex-col justify-between gap-3 border-b border-border pb-4 sm:flex-row sm:items-center">
+          <p className="text-[11px] font-semibold text-muted-foreground">
+            {pagination?.total
+              ? `Showing ${firstResult}–${lastResult} of ${pagination.total} faculty members`
+              : "No faculty members match the current filters"}
+          </p>
+          <PersonEditor type="faculty" />
         </div>
 
-        {departments.data?.data.length ? (
-          <div className="mt-4 flex items-center gap-2 overflow-x-auto border-t border-border/70 pt-4">
-            <span className="shrink-0 text-[10px] font-extrabold uppercase tracking-[0.12em] text-subtle">
-              Browse by department
-            </span>
-            <button
-              type="button"
-              aria-pressed={!department}
-              onClick={() => updateDepartment("")}
-              className={`shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-bold transition ${!department ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:border-info hover:text-info"}`}
-            >
-              All
-            </button>
-            {departments.data.data.map(option => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={department === option}
-                onClick={() => updateDepartment(option)}
-                className={`shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-bold transition ${department === option ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:border-info hover:text-info"}`}
+        <div className="border border-border bg-card p-4 sm:p-5">
+          <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px_180px]">
+            <label className="relative block">
+              <span className="sr-only">Search faculty</span>
+              <Search
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-subtle"
+                size={16}
+                aria-hidden="true"
+              />
+              <input
+                value={search}
+                onChange={event => updateSearch(event.target.value)}
+                placeholder="Search by name, department, or employee number…"
+                className="h-11 w-full rounded-lg border border-input bg-muted pl-10 pr-3 text-[12px] font-semibold text-foreground outline-none focus:border-info focus:ring-2 focus:ring-info-muted"
+              />
+            </label>
+            <label>
+              <span className="sr-only">Filter by department</span>
+              <select
+                value={department}
+                onChange={event => updateDepartment(event.target.value)}
+                className="h-11 w-full rounded-lg border border-input bg-muted px-3 text-[11px] font-bold text-foreground outline-none focus:border-info focus:ring-2 focus:ring-info-muted"
               >
-                {option}
-              </button>
-            ))}
-          </div>
-        ) : null}
-      </div>
-
-      <div className="overflow-hidden border border-border bg-card">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] text-left">
-            <thead>
-              <tr className="border-b border-border/70 bg-background text-[10px] font-extrabold uppercase tracking-[0.14em] text-subtle">
-                {[
-                  "Faculty member",
-                  "Department",
-                  "Position",
-                  "Employee number",
-                  "Status",
-                  "Actions",
-                ].map(header => (
-                  <th key={header} className="px-5 py-4">
-                    {header}
-                  </th>
+                <option value="">All departments</option>
+                {departments.data?.data.map(option => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
-              {faculty.data?.data.map(person => {
-                const profile = unwrapProfile(person.profile);
-                return (
-                  <tr
-                    key={person.id}
-                    className="border-b border-border/70 last:border-0"
-                  >
-                    <td className="px-5 py-4 text-[11px] font-extrabold text-foreground">
-                      {profile.full_name}
-                    </td>
-                    <td className="px-5 py-4 text-[11px] font-semibold text-muted-foreground">
-                      {person.department}
-                    </td>
-                    <td className="px-5 py-4 text-[11px] font-semibold text-muted-foreground">
-                      {person.position}
-                    </td>
-                    <td className="px-5 py-4 text-[11px] font-semibold text-muted-foreground">
-                      {person.employee_number}
-                    </td>
-                    <td className="px-5 py-4">
-                      <span
-                        className={`inline-flex rounded-full px-2.5 py-1 text-[9px] font-extrabold ${profile.archived_at ? "bg-muted text-subtle" : "bg-success-muted text-success"}`}
+              </select>
+            </label>
+            <label>
+              <span className="sr-only">Filter by account status</span>
+              <select
+                value={status}
+                onChange={event =>
+                  updateStatus(event.target.value as FacultyStatus)
+                }
+                className="h-11 w-full rounded-lg border border-input bg-muted px-3 text-[11px] font-bold text-foreground outline-none focus:border-info focus:ring-2 focus:ring-info-muted"
+              >
+                {statusOptions.map(option => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          {departments.data?.data.length ? (
+            <div className="mt-4 flex items-center gap-2 overflow-x-auto border-t border-border/70 pt-4">
+              <span className="shrink-0 text-[10px] font-extrabold uppercase tracking-[0.12em] text-subtle">
+                Browse by department
+              </span>
+              <button
+                type="button"
+                aria-pressed={!department}
+                onClick={() => updateDepartment("")}
+                className={`shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-bold transition ${!department ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:border-info hover:text-info"}`}
+              >
+                All
+              </button>
+              {departments.data.data.map(option => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={department === option}
+                  onClick={() => updateDepartment(option)}
+                  className={`shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-bold transition ${department === option ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:border-info hover:text-info"}`}
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+
+        <div className="overflow-hidden border border-border bg-card">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[820px] text-left">
+              <thead>
+                <tr className="border-b border-border/70 bg-background text-[10px] font-extrabold uppercase tracking-[0.14em] text-subtle">
+                  {[
+                    "Faculty member",
+                    "Department",
+                    "Position",
+                    "Employee number",
+                    "Status",
+                    "Actions",
+                  ].map(header => (
+                    <th key={header} className="px-5 py-4">
+                      {header}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                <AnimatePresence initial={false}>
+                  {faculty.data?.data.map(person => {
+                    const profile = unwrapProfile(person.profile);
+                    return (
+                      <motion.tr
+                        key={person.id}
+                        variants={rowVariants}
+                        initial="initial"
+                        animate="animate"
+                        exit="exit"
+                        layout
+                        className="border-b border-border/70 last:border-0"
                       >
-                        {profile.archived_at ? "Archived" : "Active"}
-                      </span>
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="flex gap-2">
-                        <PersonEditor
-                          type="faculty"
-                          id={person.id}
-                          initialValues={{
-                            fullName: profile.full_name,
-                            employeeNumber: person.employee_number,
-                            department: person.department,
-                            position: person.position,
-                          }}
-                        />
-                        <ArchiveAccount
-                          id={person.id}
-                          archived={!!profile.archived_at}
-                        />
-                      </div>
+                        <td className="px-5 py-4 text-[11px] font-extrabold text-foreground">
+                          {profile.full_name}
+                        </td>
+                        <td className="px-5 py-4 text-[11px] font-semibold text-muted-foreground">
+                          {person.department}
+                        </td>
+                        <td className="px-5 py-4 text-[11px] font-semibold text-muted-foreground">
+                          {person.position}
+                        </td>
+                        <td className="px-5 py-4 text-[11px] font-semibold text-muted-foreground">
+                          {person.employee_number}
+                        </td>
+                        <td className="px-5 py-4">
+                          <span
+                            className={`inline-flex rounded-full px-2.5 py-1 text-[9px] font-extrabold ${profile.archived_at ? "bg-muted text-subtle" : "bg-success-muted text-success"}`}
+                          >
+                            {profile.archived_at ? "Archived" : "Active"}
+                          </span>
+                        </td>
+                        <td className="px-5 py-4">
+                          <div className="flex gap-2">
+                            <PersonEditor
+                              type="faculty"
+                              id={person.id}
+                              initialValues={{
+                                fullName: profile.full_name,
+                                employeeNumber: person.employee_number,
+                                department: person.department,
+                                position: person.position,
+                              }}
+                            />
+                            <ArchiveAccount
+                              id={person.id}
+                              archived={!!profile.archived_at}
+                            />
+                          </div>
+                        </td>
+                      </motion.tr>
+                    );
+                  })}
+                </AnimatePresence>
+                {!faculty.data?.data.length && (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="px-5 py-12 text-center text-[12px] font-semibold text-subtle"
+                    >
+                      No faculty members match the current filters.
                     </td>
                   </tr>
-                );
-              })}
-              {!faculty.data?.data.length && (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="px-5 py-12 text-center text-[12px] font-semibold text-subtle"
-                  >
-                    No faculty members match the current filters.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {pagination && (
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-[10px] font-semibold text-subtle">
-            Page {pagination.page} of {pagination.totalPages}
-          </p>
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={page <= 1 || faculty.isFetching}
-              onClick={() => setPage(current => current - 1)}
-            >
-              <ChevronLeft size={14} /> Previous
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={page >= pagination.totalPages || faculty.isFetching}
-              onClick={() => setPage(current => current + 1)}
-            >
-              Next <ChevronRight size={14} />
-            </Button>
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
-      )}
-    </section>
+
+        {pagination && (
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-[10px] font-semibold text-subtle">
+              Page {pagination.page} of {pagination.totalPages}
+            </p>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={page <= 1 || faculty.isFetching}
+                onClick={() => setPage(current => current - 1)}
+              >
+                <ChevronLeft size={14} /> Previous
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={page >= pagination.totalPages || faculty.isFetching}
+                onClick={() => setPage(current => current + 1)}
+              >
+                Next <ChevronRight size={14} />
+              </Button>
+            </div>
+          </div>
+        )}
+      </section>
+    </ContentTransition>
   );
 }
 
@@ -313,12 +329,4 @@ function unwrapProfile(profile: Faculty["profile"]): FacultyProfile {
   return Array.isArray(profile)
     ? (profile[0] ?? { full_name: "Unknown person", archived_at: null })
     : profile;
-}
-
-function LoadingPanel({ label }: { label: string }) {
-  return (
-    <div className="rounded-xl border border-border bg-card p-8 text-center text-[12px] font-semibold text-muted-foreground">
-      {label}
-    </div>
-  );
 }

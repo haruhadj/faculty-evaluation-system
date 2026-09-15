@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Search } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export function SearchInput({
   value,
@@ -85,8 +86,17 @@ export function RecordTable({
 
 export function LoadingPanel({ label }: { label: string }) {
   return (
-    <div className="rounded-xl border border-border bg-card p-8 text-center text-[12px] font-semibold text-muted-foreground">
-      {label}
+    <div
+      className="rounded-xl border border-border bg-card p-8 text-center text-[12px] font-semibold text-muted-foreground"
+      role="status"
+      aria-live="polite"
+    >
+      <span>{label}</span>
+      <div className="mx-auto mt-4 flex max-w-xs gap-2" aria-hidden="true">
+        <Skeleton className="h-1.5 flex-1" />
+        <Skeleton className="h-1.5 w-1/4" />
+        <Skeleton className="h-1.5 w-1/6" />
+      </div>
     </div>
   );
 }
