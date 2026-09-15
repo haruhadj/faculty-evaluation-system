@@ -27,7 +27,8 @@ import {
   WorkspaceFrameLoading,
 } from "@/features/workspace/WorkspaceLoading";
 import { useEffect, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { Suspense } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { progress } from "@/lib/progress";
 import {
   defaultWorkspacePath,
@@ -58,13 +59,22 @@ function isWorkspacePageForRole(role: Role, requiredRole: Role | undefined) {
   return !requiredRole || role === requiredRole;
 }
 
-export function WorkspaceRoute({
+export function WorkspaceRoute(props: WorkspaceRouteProps) {
+  return (
+    <Suspense fallback={<SessionRestoreScreen />}>
+      <WorkspaceRouteContent {...props} />
+    </Suspense>
+  );
+}
+
+function WorkspaceRouteContent({
   page,
   requiredRole,
   facultyId,
   isAuthenticationPage = false,
 }: WorkspaceRouteProps) {
   const pathname = usePathname() ?? "/";
+  const searchParams = useSearchParams();
   const router = useRouter();
   const { session, profile, initializing, loading, recoveryMode } = useAuth();
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -126,7 +136,10 @@ export function WorkspaceRoute({
   }
   if (!session || !profile || !page) return <LoginPage />;
 
-  const currentKey: RouteKey = page;
+  const currentKey: RouteKey =
+    activeRole === "faculty" && searchParams.get("tab") === "history"
+      ? "history"
+      : page;
   const pageByRole = getPageContext(activeRole, currentKey, firstName);
   const content = renderWorkspaceContent({
     activeRole,
@@ -210,7 +223,13 @@ function renderWorkspaceContent({
   if (activeRole === "student") {
     return <StudentDashboardConnected onNavigate={navigate} />;
   }
-  if (activeRole === "faculty") return <FacultyDashboard />;
+  if (activeRole === "faculty") {
+    return (
+      <FacultyDashboard
+        initialTab={currentKey === "history" ? "history" : "summary"}
+      />
+    );
+  }
   if (currentKey === "dashboard") {
     return (
       <>

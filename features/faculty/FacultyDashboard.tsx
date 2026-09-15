@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { BookOpen, ClipboardCheck, Star } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { StatCard } from "@/features/app-shell/WorkspaceShell";
 import {
   EmptyPanel,
@@ -25,8 +25,16 @@ type FacultyOverview = {
   }>;
 };
 
-export function FacultyDashboard() {
-  const [tab, setTab] = useState<"summary" | "history">("summary");
+export function FacultyDashboard({
+  initialTab = "summary",
+}: {
+  initialTab?: "summary" | "history";
+}) {
+  const [tab, setTab] = useState<"summary" | "history">(initialTab);
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
   const overview = useQuery({
     queryKey: ["dashboard", "faculty-overview"],
     queryFn: () =>
@@ -86,12 +94,14 @@ export function FacultyDashboard() {
       <div className="mt-6 flex w-fit gap-1 bg-muted p-1">
         <button
           onClick={() => setTab("summary")}
+          aria-pressed={tab === "summary"}
           className={`px-4 py-2 text-[11px] font-extrabold ${tab === "summary" ? "bg-card text-foreground shadow-sm" : "text-subtle"}`}
         >
           Score summary
         </button>
         <button
           onClick={() => setTab("history")}
+          aria-pressed={tab === "history"}
           className={`px-4 py-2 text-[11px] font-extrabold ${tab === "history" ? "bg-card text-foreground shadow-sm" : "text-subtle"}`}
         >
           History

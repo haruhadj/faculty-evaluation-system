@@ -19,6 +19,13 @@ try {
     const student = profiles.find(p => p.role === "student")!;
     const faculty = profiles.find(p => p.role === "faculty")!;
     assert(admin && student && faculty, "Three testing roles required");
+    const activeAdmins = await tx`
+      select id from public.profiles
+      where role='admin' and archived_at is null
+      order by id
+    `;
+    const remainingAdmin = activeAdmins.find(row => row.id !== admin.id);
+    assert(remainingAdmin, "Another active administrator is required");
     const [period] =
       await tx`select id from public.evaluation_periods where is_active`;
     assert(period, "Active testing period required");
@@ -27,10 +34,12 @@ try {
     assert(questions.length > 0, "Period snapshot populated");
     await tx`select set_config('request.jwt.claim.sub',${admin.id},true)`;
     await tx`set local role authenticated`;
+    await tx`select public.archive_account(${admin.id}::uuid,true)`;
+    await tx`select set_config('request.jwt.claim.sub',${remainingAdmin.id},true)`;
     await tx
       .savepoint(async s => {
         await assert.rejects(
-          s`select public.archive_account(${admin.id}::uuid,true)`,
+          s`select public.archive_account(${remainingAdmin.id}::uuid,true)`,
           /last active administrator/
         );
         throw rollback;
@@ -38,6 +47,8 @@ try {
       .catch(e => {
         if (e !== rollback) throw e;
       });
+    await tx`select public.archive_account(${admin.id}::uuid,false)`;
+    await tx`select set_config('request.jwt.claim.sub',${admin.id},true)`;
     await tx`select public.archive_account(${faculty.id}::uuid,true)`;
     await tx`select set_config('request.jwt.claim.sub',${faculty.id},true)`;
     assert.equal(

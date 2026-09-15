@@ -4,7 +4,7 @@ test("shows the sign-in workflow on desktop", async ({ page }) => {
   await page.goto("/");
 
   await expect(
-    page.getByRole("heading", { name: /enter your workspace/i })
+    page.getByRole("heading", { name: /sign in to your workspace/i })
   ).toBeVisible();
   await expect(page.getByRole("button", { name: /sign in/i })).toBeVisible();
 });
