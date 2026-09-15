@@ -108,8 +108,9 @@ export function StudentImport() {
         <DialogHeader>
           <DialogTitle>Import students</DialogTitle>
           <DialogDescription>
-            Review up to 100 students. Confirming sends invitations for valid
-            rows. Successfully imported rows will not be retried.
+            Review up to 100 students. Confirming sends email invitations for
+            valid rows. To create a copyable temporary password, use Add student
+            instead. Successfully imported rows will not be retried.
           </DialogDescription>
         </DialogHeader>
         <a

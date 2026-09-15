@@ -17,10 +17,11 @@ export const createFacultySchema = z.object({
   department: z.string().trim().min(1).max(120),
   position: z.string().trim().min(1).max(120),
   email: z.email(),
+  password: passwordSchema.shape.password.optional(),
 });
 
 export const updateFacultySchema = createFacultySchema
-  .omit({ email: true })
+  .omit({ email: true, password: true })
   .partial()
   .refine(
     value => Object.keys(value).length > 0,
@@ -33,10 +34,11 @@ export const createStudentSchema = z.object({
   course: z.string().trim().min(1).max(120),
   yearLevel: z.coerce.number().int().min(1).max(6),
   email: z.email(),
+  password: passwordSchema.shape.password.optional(),
 });
 
 export const updateStudentSchema = createStudentSchema
-  .omit({ email: true })
+  .omit({ email: true, password: true })
   .partial()
   .refine(
     value => Object.keys(value).length > 0,

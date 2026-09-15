@@ -24,14 +24,14 @@ describe("student provisioning", () => {
     });
   });
 
-  function request() {
+  function request(body = input) {
     return api.request("/students", {
       method: "POST",
       headers: {
         Authorization: "Bearer test",
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(input),
+      body: JSON.stringify(body),
     });
   }
 
@@ -76,6 +76,51 @@ describe("student provisioning", () => {
       year_level: 1,
     });
     expect(inserts.student).toBeUndefined();
+  });
+
+  it("creates a student directly with an admin-provided temporary password", async () => {
+    const createUser = vi.fn().mockResolvedValue({
+      data: { user: { id: "new-id" } },
+      error: null,
+    });
+    const inviteUserByEmail = vi.fn();
+    const admin = {
+      auth: {
+        admin: {
+          listUsers: vi
+            .fn()
+            .mockResolvedValue({ data: { users: [] }, error: null }),
+          createUser,
+          inviteUserByEmail,
+        },
+      },
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({ data: null, error: null }),
+          }),
+        }),
+        insert: (value: unknown) => ({
+          error: null,
+          select: () => ({
+            single: async () => ({ data: value, error: null }),
+          }),
+        }),
+      }),
+    };
+    mocks.createAdminClient.mockReturnValue(admin);
+
+    const password = "N0t-a-real-password!";
+    const response = await request({ ...input, password });
+
+    expect(response.status).toBe(201);
+    expect(createUser).toHaveBeenCalledWith({
+      email: input.email,
+      password,
+      email_confirm: true,
+      user_metadata: { full_name: input.fullName, role: "student" },
+    });
+    expect(inviteUserByEmail).not.toHaveBeenCalled();
   });
 
   it("does not invite a student when their student number already exists", async () => {

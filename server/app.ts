@@ -318,7 +318,7 @@ async function createStudent(c: any) {
 async function invitePerson(
   c: any,
   role: "faculty" | "student" | "admin",
-  input: { email: string; fullName: string },
+  input: { email: string; fullName: string; password?: string },
   record: Record<string, unknown>
 ) {
   const admin = adminClientOrThrow();
@@ -346,14 +346,22 @@ async function invitePerson(
     throw new HTTPException(409, {
       message: "An account with this email already exists",
     });
-  const invited = await admin.auth.admin.inviteUserByEmail(input.email, {
-    data: { full_name: input.fullName, role },
-  });
-  if (invited.error || !invited.data.user)
+  const provisioned = input.password
+    ? await admin.auth.admin.createUser({
+        email: input.email,
+        password: input.password,
+        email_confirm: true,
+        user_metadata: { full_name: input.fullName, role },
+      })
+    : await admin.auth.admin.inviteUserByEmail(input.email, {
+        data: { full_name: input.fullName, role },
+      });
+  if (provisioned.error || !provisioned.data.user)
     throw new HTTPException(400, {
-      message: invited.error?.message ?? `Could not invite ${role}`,
+      message:
+        provisioned.error?.message ?? `Could not create the ${role} account`,
     });
-  const id = invited.data.user.id;
+  const id = provisioned.data.user.id;
   const profile = await admin
     .from("profiles")
     .insert({ id, full_name: input.fullName, role });
