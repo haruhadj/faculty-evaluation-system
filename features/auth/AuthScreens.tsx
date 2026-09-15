@@ -53,13 +53,14 @@ export function LoginPage() {
       <div className="login-gradient relative min-h-screen overflow-hidden">
         <div className="login-nav absolute inset-x-0 top-0 z-20 flex items-center justify-between px-5 py-5 sm:px-8 sm:py-7 lg:px-12">
           <Logo inverse href="/login" />
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 sm:gap-4">
             <ThemeToggle inverse />
             <a
               href="/documentation"
-              className="text-[11px] font-bold text-brand-foreground/75 underline decoration-brand-foreground/30 underline-offset-4 hover:text-brand-foreground"
+              className="whitespace-nowrap text-[11px] font-bold text-brand-foreground/75 underline decoration-brand-foreground/30 underline-offset-4 hover:text-brand-foreground lg:rounded-lg lg:border lg:border-border lg:bg-card lg:px-3 lg:py-2 lg:text-foreground lg:no-underline lg:hover:bg-muted lg:hover:text-foreground"
             >
-              Documentation
+              <span className="sm:hidden">Docs</span>
+              <span className="hidden sm:inline">Documentation</span>
             </a>
             <a
               href="#sign-in-form"

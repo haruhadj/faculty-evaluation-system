@@ -26,9 +26,9 @@ export function ThemeToggle({
       title={`Switch to ${nextTheme} mode`}
       data-theme-toggle
       className={cn(
-        "flex h-9 w-9 items-center justify-center rounded-lg border",
+        "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border",
         inverse
-          ? "border-brand-foreground/25 text-brand-foreground hover:bg-brand-foreground/10"
+          ? "border-brand-foreground/25 text-brand-foreground hover:bg-brand-foreground/10 lg:border-border lg:bg-card lg:text-foreground lg:hover:bg-muted"
           : "border-border bg-card text-foreground hover:bg-muted",
         className
       )}
