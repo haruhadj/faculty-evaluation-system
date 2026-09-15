@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 const policyLinks = [
+  { href: "/documentation", label: "Documentation" },
   { href: "/disclaimer", label: "Academic Project Disclaimer" },
   { href: "/privacy", label: "Privacy Notice" },
 ];

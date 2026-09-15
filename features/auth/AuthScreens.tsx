@@ -52,12 +52,20 @@ export function LoginPage() {
       <div className="login-gradient relative min-h-screen overflow-hidden">
         <div className="login-nav absolute inset-x-0 top-0 z-20 flex items-center justify-between px-5 py-5 sm:px-8 sm:py-7 lg:px-12">
           <Logo inverse href="/login" />
-          <a
-            href="#sign-in-form"
-            className="inline-flex items-center gap-1.5 text-[11px] font-bold text-brand-foreground underline decoration-brand-foreground/35 underline-offset-4 lg:hidden"
-          >
-            Sign in <ChevronDown size={14} aria-hidden="true" />
-          </a>
+          <div className="flex items-center gap-4">
+            <a
+              href="/documentation"
+              className="text-[11px] font-bold text-brand-foreground/75 underline decoration-brand-foreground/30 underline-offset-4 hover:text-brand-foreground"
+            >
+              Documentation
+            </a>
+            <a
+              href="#sign-in-form"
+              className="inline-flex items-center gap-1.5 text-[11px] font-bold text-brand-foreground underline decoration-brand-foreground/35 underline-offset-4 lg:hidden"
+            >
+              Sign in <ChevronDown size={14} aria-hidden="true" />
+            </a>
+          </div>
         </div>
 
         <div className="mx-auto grid min-h-screen max-w-[1600px] grid-flow-dense lg:grid-cols-[1.1fr_0.9fr]">
