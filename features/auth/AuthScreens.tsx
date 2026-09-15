@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { useState } from "react";
 import { PasswordInput } from "@/components/PasswordInput";
 import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { Logo } from "@/features/app-shell/WorkspaceShell";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -53,6 +54,7 @@ export function LoginPage() {
         <div className="login-nav absolute inset-x-0 top-0 z-20 flex items-center justify-between px-5 py-5 sm:px-8 sm:py-7 lg:px-12">
           <Logo inverse href="/login" />
           <div className="flex items-center gap-4">
+            <ThemeToggle inverse />
             <a
               href="/documentation"
               className="text-[11px] font-bold text-brand-foreground/75 underline decoration-brand-foreground/30 underline-offset-4 hover:text-brand-foreground"
@@ -243,7 +245,10 @@ export function ResetPasswordPage() {
   return (
     <div className="min-h-screen bg-primary p-4 text-primary-foreground sm:p-8">
       <div className="mx-auto flex min-h-[calc(100vh-32px)] max-w-xl flex-col justify-center bg-background p-6 text-foreground shadow-[0_24px_80px_rgba(0,0,0,0.2)] sm:min-h-[calc(100vh-64px)] sm:p-10">
-        <Logo href="/login" />
+        <div className="flex items-center justify-between gap-4">
+          <Logo href="/login" />
+          <ThemeToggle />
+        </div>
         <div className="mt-10 border-t-4 border-accent bg-card p-6 shadow-[0_18px_40px_rgba(32,61,64,0.08)] sm:p-8">
           <h1 className="font-display text-[29px]">Choose a new password</h1>
           {updated ? (

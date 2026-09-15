@@ -20,19 +20,17 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  Moon,
   PanelLeftClose,
   PanelLeftOpen,
   Settings2,
   Sparkles,
-  Sun,
   Users,
 } from "lucide-react";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { useTheme } from "@/contexts/ThemeContext";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { routeVariants } from "@/components/motion/MotionPrimitives";
 import {
   defaultWorkspacePath,
@@ -354,7 +352,6 @@ function Topbar({
   onMobileMenu: () => void;
   onSettings: () => void;
 }) {
-  const { theme, toggleTheme } = useTheme();
   const { profile, signOut } = useAuth();
   const periods = useQuery({
     queryKey: ["evaluation-periods"],
@@ -403,15 +400,7 @@ function Topbar({
       </div>
       <div className="flex-1" />
       <div className="relative flex items-center gap-2">
-        <button
-          onClick={toggleTheme}
-          aria-label={
-            theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
-          }
-          className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-muted"
-        >
-          {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
-        </button>
+        <ThemeToggle />
         <div className="hidden items-center gap-2 rounded-lg border border-border bg-muted px-3 py-2 text-[11px] font-bold text-muted-foreground sm:flex">
           <span
             className={`h-2 w-2 rounded-full ${role === "admin" ? "bg-accent" : role === "student" ? "bg-accent" : "bg-info"}`}

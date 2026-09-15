@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Input } from "@/components/ui/input";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { Logo } from "@/features/app-shell/WorkspaceShell";
 import { cn } from "@/lib/utils";
 
@@ -1288,6 +1289,7 @@ export function DocumentationPage() {
             >
               Sign in
             </Link>
+            <ThemeToggle />
             <button
               type="button"
               aria-label={

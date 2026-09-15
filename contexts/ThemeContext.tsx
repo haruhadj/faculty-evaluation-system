@@ -35,9 +35,12 @@ export function ThemeProvider({
   const [theme, setTheme] = useState<Theme>(() =>
     switchable ? resolveTheme(defaultTheme) : defaultTheme
   );
+  const [themeReady, setThemeReady] = useState(!switchable);
 
   useEffect(() => {
-    if (switchable) setTheme(resolveTheme(defaultTheme));
+    if (!switchable) return;
+    setTheme(resolveTheme(defaultTheme));
+    setThemeReady(true);
   }, [defaultTheme, switchable]);
 
   useEffect(() => {
@@ -46,10 +49,10 @@ export function ThemeProvider({
     root.dataset.theme = theme;
     root.style.colorScheme = theme;
 
-    if (switchable) {
+    if (switchable && themeReady) {
       window.localStorage.setItem("faculty-pulse-theme", theme);
     }
-  }, [theme, switchable]);
+  }, [theme, switchable, themeReady]);
 
   useEffect(() => {
     if (!switchable) return;
