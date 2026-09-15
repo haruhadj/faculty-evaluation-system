@@ -1,4 +1,4 @@
-import { ChevronDown } from "lucide-react";
+import { BookOpen } from "lucide-react";
 import { motion } from "framer-motion";
 import { useState } from "react";
 import { PasswordInput } from "@/components/PasswordInput";
@@ -51,30 +51,31 @@ export function LoginPage() {
   return (
     <main className="login-page min-h-screen w-full max-w-full overflow-x-hidden bg-brand text-brand-foreground">
       <div className="login-gradient relative min-h-screen overflow-hidden">
-        <div className="login-nav absolute inset-x-0 top-0 z-20 flex items-center justify-between px-5 py-5 sm:px-8 sm:py-7 lg:px-12">
+        <div className="login-nav absolute inset-x-0 top-0 z-20 flex items-center justify-between px-5 py-4 sm:px-8 sm:py-7 lg:px-12">
           <Logo inverse href="/login" />
-          <div className="flex items-center gap-2 sm:gap-4">
-            <ThemeToggle inverse />
+          <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+            <ThemeToggle inverse className="h-11 w-11 lg:h-9 lg:w-9" />
             <a
               href="/documentation"
-              className="whitespace-nowrap text-[11px] font-bold text-brand-foreground/75 underline decoration-brand-foreground/30 underline-offset-4 hover:text-brand-foreground lg:rounded-lg lg:border lg:border-border lg:bg-card lg:px-3 lg:py-2 lg:text-foreground lg:no-underline lg:hover:bg-muted lg:hover:text-foreground"
+              aria-label="Open documentation"
+              title="Documentation"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-brand-foreground/25 text-brand-foreground transition hover:bg-brand-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-foreground lg:hidden"
             >
-              <span className="sm:hidden">Docs</span>
-              <span className="hidden sm:inline">Documentation</span>
+              <BookOpen size={18} aria-hidden="true" />
             </a>
             <a
-              href="#sign-in-form"
-              className="inline-flex items-center gap-1.5 text-[11px] font-bold text-brand-foreground underline decoration-brand-foreground/35 underline-offset-4 lg:hidden"
+              href="/documentation"
+              className="hidden whitespace-nowrap text-[11px] font-bold text-brand-foreground/75 underline decoration-brand-foreground/30 underline-offset-4 hover:text-brand-foreground lg:inline-flex lg:rounded-lg lg:border lg:border-border lg:bg-card lg:px-3 lg:py-2 lg:text-foreground lg:no-underline lg:hover:bg-muted lg:hover:text-foreground"
             >
-              Sign in <ChevronDown size={14} aria-hidden="true" />
+              Documentation
             </a>
           </div>
         </div>
 
-        <div className="mx-auto grid min-h-screen max-w-[1600px] grid-flow-dense lg:grid-cols-[1.1fr_0.9fr]">
-          <section className="relative flex min-h-[620px] flex-col justify-center overflow-hidden px-5 pb-10 pt-28 sm:px-8 sm:pb-14 lg:min-h-screen lg:px-12 lg:pb-16">
+        <div className="mx-auto grid min-h-screen max-w-[1600px] grid-flow-dense pt-[76px] lg:grid-cols-[1.1fr_0.9fr] lg:pt-0">
+          <section className="relative order-2 flex min-h-0 flex-col justify-start overflow-hidden px-5 py-14 sm:px-8 sm:py-16 lg:order-none lg:min-h-screen lg:justify-center lg:px-12 lg:py-16">
             <div
-              className="absolute inset-x-5 top-24 h-px bg-white/15 sm:inset-x-8 lg:inset-x-12"
+              className="absolute inset-x-5 top-0 h-px bg-white/15 sm:inset-x-8 lg:top-24 lg:inset-x-12"
               aria-hidden="true"
             />
             <div className="relative z-10 max-w-[760px]">
@@ -88,7 +89,7 @@ export function LoginPage() {
                 improve the process.
               </p>
             </div>
-            <div className="relative z-10 mt-14 grid max-w-3xl grid-flow-dense divide-y divide-brand-foreground/15 border-y border-brand-foreground/15 text-brand-foreground/70 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <div className="relative z-10 mt-10 grid max-w-3xl grid-flow-dense divide-y divide-brand-foreground/15 border-y border-brand-foreground/15 text-brand-foreground/70 sm:mt-14 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
               {[
                 ["Students", "Share thoughtful feedback."],
                 ["Faculty", "Read patterns with context."],
@@ -109,7 +110,7 @@ export function LoginPage() {
             </div>
           </section>
 
-          <section className="login-panel relative flex items-center border-border/70 bg-card px-5 py-16 text-foreground sm:px-10 lg:border-l lg:px-16 xl:px-20">
+          <section className="login-panel relative order-1 flex items-start bg-card px-5 py-8 text-foreground sm:px-10 sm:py-12 lg:order-none lg:min-h-screen lg:items-center lg:border-l lg:border-border/70 lg:px-16 lg:py-16 xl:px-20">
             <motion.form
               id="sign-in-form"
               onSubmit={submit}
@@ -123,13 +124,13 @@ export function LoginPage() {
                   ? "Reset your password."
                   : "Sign in to your workspace."}
               </h2>
-              <p className="mt-5 max-w-sm text-[13px] leading-6 text-muted-foreground">
+              <p className="mt-4 max-w-sm text-[13px] leading-6 text-muted-foreground sm:mt-5">
                 {forgotMode
                   ? "Enter your account email and we’ll send a secure reset link."
                   : "One secure space for student evaluations, faculty insights, and administrative review."}
               </p>
 
-              <div className="mt-9 space-y-5">
+              <div className="mt-7 space-y-4 sm:mt-9 sm:space-y-5">
                 <div>
                   <label
                     className="block text-[11px] font-extrabold text-foreground"
@@ -186,7 +187,7 @@ export function LoginPage() {
               <Button
                 type="submit"
                 disabled={loading || resetSent}
-                className="mt-8 h-12 w-full rounded-lg bg-primary text-[12px] font-extrabold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+                className="mt-7 h-12 w-full rounded-lg bg-primary text-[12px] font-extrabold text-primary-foreground hover:bg-primary/90 disabled:opacity-60 sm:mt-8"
               >
                 {loading
                   ? forgotMode
@@ -203,7 +204,7 @@ export function LoginPage() {
               >
                 {forgotMode ? "Return to sign in" : "Forgot your password?"}
               </button>
-              <p className="mt-8 border-t border-border pt-5 text-[10px] leading-5 text-muted-foreground">
+              <p className="mt-7 border-t border-border pt-5 text-[10px] leading-5 text-muted-foreground sm:mt-8">
                 Access is role-based. Individual evaluation responses remain
                 confidential and are only presented in aggregate.
               </p>

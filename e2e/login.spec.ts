@@ -12,7 +12,16 @@ test("shows the sign-in workflow on desktop", async ({ page }) => {
 test("keeps sign-in actionable on a phone viewport", async ({ page }) => {
   await page.goto("/");
 
-  await expect(page.getByRole("button", { name: /sign in/i })).toBeVisible();
+  await expect(page.getByLabel("Email address")).toBeInViewport();
+  await expect(
+    page.getByRole("button", { name: /^sign in$/i })
+  ).toBeInViewport();
+  await expect(
+    page.getByRole("button", { name: /switch to .* mode/i })
+  ).toBeVisible();
+  await expect(
+    page.locator(".login-nav").getByRole("link", { name: /documentation/i })
+  ).toBeVisible();
 });
 
 test("lets users reveal and hide the sign-in password", async ({ page }) => {
