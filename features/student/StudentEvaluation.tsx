@@ -130,7 +130,7 @@ function EvaluationCategorySection({
   const answered = category.criteria.filter(item => ratings[item.id]).length;
 
   return (
-    <section className="scroll-mt-24 rounded-xl border border-border bg-card p-5 sm:p-7">
+    <section className="scroll-mt-24 rounded-xl border border-border bg-card p-5 sm:p-8">
       <button
         type="button"
         aria-expanded={expanded}
@@ -138,10 +138,10 @@ function EvaluationCategorySection({
         className="flex w-full items-start justify-between gap-4 text-left"
       >
         <span>
-          <span className="block font-display text-[23px] text-foreground">
+          <span className="block font-display text-[27px] leading-tight text-foreground sm:text-[29px]">
             {category.name}
           </span>
-          <span className="mt-1 block text-[10px] font-bold text-subtle">
+          <span className="mt-2 block text-[12px] font-bold text-subtle">
             {answered} / {category.criteria.length} answered
           </span>
         </span>
@@ -158,13 +158,13 @@ function EvaluationCategorySection({
               key={criterion.id}
               className="border-t border-border/70 pt-5 first:border-t-0 first:pt-0"
             >
-              <legend className="w-full text-[12px] font-semibold leading-6 text-muted-foreground">
-                <span className="mr-2 text-[10px] font-extrabold text-subtle">
+              <legend className="w-full text-[15px] font-semibold leading-7 text-muted-foreground sm:text-[16px]">
+                <span className="mr-2 text-[12px] font-extrabold text-subtle">
                   {String(index + 1).padStart(2, "0")}
                 </span>
                 {criterion.description}
               </legend>
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {([1, 2, 3, 4] as const).map(value => (
                   <button
                     type="button"
@@ -176,12 +176,12 @@ function EvaluationCategorySection({
                         [criterion.id]: value,
                       }))
                     }
-                    className={`min-h-16 rounded-lg border px-2 py-2 text-center ${ratings[criterion.id] === value ? "border-primary bg-primary text-primary-foreground shadow-[0_6px_16px_rgba(9,35,54,0.16)]" : "border-border bg-background text-muted-foreground hover:border-info hover:bg-info-muted"}`}
+                    className={`min-h-20 rounded-lg border px-2 py-3 text-center ${ratings[criterion.id] === value ? "border-primary bg-primary text-primary-foreground shadow-[0_6px_16px_rgba(9,35,54,0.16)]" : "border-border bg-background text-muted-foreground hover:border-info hover:bg-info-muted"}`}
                   >
-                    <span className="block font-display text-[18px]">
+                    <span className="block font-display text-[22px]">
                       {value}
                     </span>
-                    <span className="mt-1 block text-[11px] font-bold leading-4">
+                    <span className="mt-1 block text-[12px] font-bold leading-5 sm:text-[13px]">
                       {labels[value]}
                     </span>
                   </button>
@@ -267,7 +267,7 @@ export function StudentDashboardConnected({
             <div className="mt-5 flex items-end justify-between">
               <p className="font-display text-[42px] leading-none">
                 {submittedCount}{" "}
-                <span className="font-sans text-[16px] text-primary-foreground/55">
+                <span className="font-sans text-[16px] text-primary-foreground">
                   of {total}
                 </span>
               </p>
@@ -284,7 +284,7 @@ export function StudentDashboardConnected({
                 style={{ transformOrigin: "left" }}
               />
             </div>
-            <p className="mt-4 text-[11px] leading-5 text-primary-foreground/70">
+            <p className="mt-4 text-[11px] leading-5 text-primary-foreground">
               Submitted evaluations are final. Your responses are only presented
               as part of an aggregate report.
             </p>
@@ -619,24 +619,26 @@ export function EvaluationConnected({
       >
         <ArrowLeft size={15} /> Back to overview
       </button>
-      <header className="mb-5 rounded-xl bg-primary p-6 text-primary-foreground shadow-[0_14px_30px_rgba(9,35,54,0.16)] sm:p-8 lg:sticky lg:top-[84px] lg:z-20">
+      <header className="mb-5 rounded-xl bg-primary p-6 text-primary-foreground shadow-[0_14px_30px_rgba(9,35,54,0.16)] sm:p-8">
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-start">
           <div>
-            <p className="text-[11px] font-bold text-accent">
+            <p className="text-[12px] font-bold text-accent">
               Faculty evaluation
             </p>
-            <h1 className="mt-3 font-display text-[29px]">{name}</h1>
-            <p className="mt-1 text-[11px] text-primary-foreground/70">
+            <h1 className="mt-3 font-display text-[32px] leading-tight sm:text-[36px]">
+              {name}
+            </h1>
+            <p className="mt-2 text-[13px] text-primary-foreground">
               {assignment?.faculty.position} · {assignment?.faculty.department}
             </p>
           </div>
           <div className="sm:text-right">
-            <p className="text-[10px] font-bold text-primary-foreground/60">
+            <p className="text-[12px] font-bold text-primary-foreground">
               Progress
             </p>
-            <p className="mt-1 font-display text-[24px] text-accent">
+            <p className="mt-1 font-display text-[28px] text-accent">
               {answered}{" "}
-              <span className="font-sans text-[13px] text-primary-foreground/60">
+              <span className="font-sans text-[15px] text-primary-foreground">
                 / {criteriaCount}
               </span>
             </p>
@@ -737,7 +739,7 @@ export function EvaluationConnected({
             <section className="rounded-xl border border-border bg-card p-5 sm:p-7">
               <label
                 htmlFor="overall-comment"
-                className="font-display text-[23px] text-foreground"
+                className="font-display text-[27px] leading-tight text-foreground"
               >
                 Anything else to share?
               </label>
@@ -747,7 +749,7 @@ export function EvaluationConnected({
                 onChange={event => setComment(event.target.value)}
                 maxLength={2000}
                 placeholder="Share a specific observation or suggestion (optional)"
-                className="mt-5 min-h-28 w-full resize-y rounded-lg border border-input bg-background p-4 text-[12px] leading-6 text-foreground outline-none focus:border-info focus:ring-2 focus:ring-info-muted"
+                className="mt-5 min-h-32 w-full resize-y rounded-lg border border-input bg-background p-4 text-[14px] leading-7 text-foreground outline-none focus:border-info focus:ring-2 focus:ring-info-muted"
               />
               <div className="mt-6 flex justify-end">
                 <Button

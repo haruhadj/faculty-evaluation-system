@@ -114,15 +114,15 @@
   --subtle: #aebfe5;
   --accent: #ffe35c;
   --accent-foreground: #17275a;
-  --info: #87a6ff;
+  --info: #a9bdff;
   --info-foreground: #071943;
   --info-muted: #1a438d;
   --success: #76d8c8;
   --success-foreground: #062f2a;
   --success-muted: #164f4a;
   --warning: #ffd66c;
-  --warning-foreground: #3c2a00;
-  --warning-muted: #5c4913;
+  --warning-foreground: #fff4cc;
+  --warning-muted: #6e581d;
   --destructive: #ffaaa9;
   --destructive-foreground: #46181b;
   --destructive-muted: #683842;

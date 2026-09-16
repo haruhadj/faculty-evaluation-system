@@ -332,7 +332,7 @@ function DocumentationContent({
               <h3 className="mt-3 font-display text-[22px] leading-tight">
                 Use the system as an academic prototype.
               </h3>
-              <p className="mt-3 text-[12px] leading-6 text-primary-foreground/75">
+              <p className="mt-3 text-[12px] leading-6 text-primary-foreground">
                 This system is a thesis capstone prototype for demonstration and
                 testing. Do not upload production records or sensitive personal
                 information unless the supervising faculty member has approved
@@ -949,7 +949,7 @@ function DocumentationContent({
               <h3 className="mt-5 font-display text-[25px] leading-tight">
                 Need help with a client test?
               </h3>
-              <p className="mt-3 text-[12px] leading-6 text-primary-foreground/75">
+              <p className="mt-3 text-[12px] leading-6 text-primary-foreground">
                 Reach out through the project team, your faculty adviser, or the
                 department that issued the demonstration account. They can
                 confirm whether the issue is related to account setup, test
