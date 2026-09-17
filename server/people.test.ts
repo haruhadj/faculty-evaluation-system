@@ -118,7 +118,11 @@ describe("student provisioning", () => {
       email: input.email,
       password,
       email_confirm: true,
-      user_metadata: { full_name: input.fullName, role: "student" },
+      user_metadata: {
+        full_name: input.fullName,
+        role: "student",
+        force_password_change: true,
+      },
     });
     expect(inviteUserByEmail).not.toHaveBeenCalled();
   });

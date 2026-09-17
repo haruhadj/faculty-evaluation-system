@@ -217,7 +217,7 @@ export function LoginPage() {
 }
 
 export function ResetPasswordPage() {
-  const { updatePassword, loading, error } = useAuth();
+  const { updatePassword, loading, error, mustChangePassword } = useAuth();
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
@@ -252,7 +252,11 @@ export function ResetPasswordPage() {
           <ThemeToggle />
         </div>
         <div className="mt-10 border-t-4 border-accent bg-card p-6 shadow-[0_18px_40px_rgba(32,61,64,0.08)] sm:p-8">
-          <h1 className="font-display text-[29px]">Choose a new password</h1>
+          <h1 className="font-display text-[29px]">
+            {mustChangePassword
+              ? "Finish setting up your password"
+              : "Choose a new password"}
+          </h1>
           {updated ? (
             <>
               <p className="mt-3 text-[13px] leading-6 text-muted-foreground">
@@ -269,7 +273,9 @@ export function ResetPasswordPage() {
           ) : (
             <form onSubmit={submit}>
               <p className="mt-3 text-[13px] leading-6 text-muted-foreground">
-                Set a new password for your faculty evaluation account.
+                {mustChangePassword
+                  ? "Your administrator provided a temporary password. Choose a personal password before continuing."
+                  : "Set a new password for your faculty evaluation account."}
               </p>
               <label
                 className="mt-7 block text-[11px] font-bold text-muted-foreground"

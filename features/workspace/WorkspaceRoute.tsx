@@ -76,7 +76,14 @@ function WorkspaceRouteContent({
   const pathname = usePathname() ?? "/";
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { session, profile, initializing, loading, recoveryMode } = useAuth();
+  const {
+    session,
+    profile,
+    initializing,
+    loading,
+    recoveryMode,
+    mustChangePassword,
+  } = useAuth();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const firstName = profile?.full_name.trim().split(/\s+/)[0] ?? "there";
   const activeRole = profile?.role ?? "student";
@@ -119,7 +126,7 @@ function WorkspaceRouteContent({
     session,
   ]);
 
-  if (recoveryMode) return <ResetPasswordPage />;
+  if (recoveryMode || mustChangePassword) return <ResetPasswordPage />;
   if (session && !profile) return <WorkspaceFrameLoading />;
 
   const isRedirectingToLogin =

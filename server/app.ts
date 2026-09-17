@@ -352,7 +352,11 @@ async function invitePerson(
         email: input.email,
         password: input.password,
         email_confirm: true,
-        user_metadata: { full_name: input.fullName, role },
+        user_metadata: {
+          full_name: input.fullName,
+          role,
+          force_password_change: Boolean(input.password),
+        },
       })
     : await admin.auth.admin.inviteUserByEmail(input.email, {
         data: { full_name: input.fullName, role },

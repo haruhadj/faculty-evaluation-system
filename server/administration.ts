@@ -1,21 +1,33 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { HTTPException } from "hono/http-exception";
 import {
   archiveSchema,
   assignmentSchema,
+  emailSchema,
   passwordSchema,
   periodSchema,
   resourceIdSchema,
 } from "@shared/schemas";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient, User } from "@supabase/supabase-js";
 import type { AuthProfile } from "./supabase";
 import { adminClientOrThrow } from "./http";
 import { deleteAccount } from "./account-deletion";
 
 export const administration = new Hono<{
-  Variables: { profile: AuthProfile; supabase: SupabaseClient };
+  Variables: {
+    profile: AuthProfile;
+    supabase: SupabaseClient;
+    user: User;
+  };
 }>();
+type AdministrationContext = Context<{
+  Variables: {
+    profile: AuthProfile;
+    supabase: SupabaseClient;
+    user: User;
+  };
+}>;
 administration.use("*", async (c, next) => {
   if (c.get("profile").role !== "admin")
     throw new HTTPException(403, { message: "Administrator access required" });
@@ -27,15 +39,7 @@ function checked<T>(result: { data: T; error: { message: string } | null }) {
   return result.data;
 }
 administration.get("/accounts", async c =>
-  c.json({
-    data: checked(
-      await c
-        .get("supabase")
-        .from("profiles")
-        .select("id,full_name,role,archived_at")
-        .order("full_name")
-    ),
-  })
+  c.json({ data: await listAccounts(c) })
 );
 administration.patch(
   "/accounts/:id",
@@ -68,13 +72,53 @@ administration.patch(
   zValidator("param", resourceIdSchema),
   zValidator("json", passwordSchema),
   async c => {
-    const result = await adminClientOrThrow().auth.admin.updateUserById(
-      c.req.valid("param").id,
-      { password: c.req.valid("json").password }
-    );
+    const id = c.req.valid("param").id;
+    await requireActiveAccount(c, id);
+    const admin = adminClientOrThrow();
+    const account = await admin.auth.admin.getUserById(id);
+    if (account.error || !account.data.user)
+      throw new HTTPException(404, { message: "Account not found" });
+
+    const result = await admin.auth.admin.updateUserById(id, {
+      password: c.req.valid("json").password,
+      user_metadata: {
+        ...account.data.user.user_metadata,
+        force_password_change: true,
+      },
+    });
     if (result.error)
       throw new HTTPException(400, { message: result.error.message });
+    await recordCredentialActivity(admin, c.get("user").id, "PASSWORD_RESET");
     return c.json({ success: true });
+  }
+);
+administration.patch(
+  "/accounts/:id/email",
+  zValidator("param", resourceIdSchema),
+  zValidator("json", emailSchema),
+  async c => {
+    const id = c.req.valid("param").id;
+    const email = c.req.valid("json").email.trim().toLowerCase();
+    await requireActiveAccount(c, id);
+    const admin = adminClientOrThrow();
+
+    const accounts = await listAuthUsers(admin);
+    const duplicate = accounts.find(
+      account => account.id !== id && account.email?.toLowerCase() === email
+    );
+    if (duplicate)
+      throw new HTTPException(409, {
+        message: "An account with this email already exists",
+      });
+
+    const result = await admin.auth.admin.updateUserById(id, {
+      email,
+      email_confirm: true,
+    });
+    if (result.error)
+      throw new HTTPException(400, { message: result.error.message });
+    await recordCredentialActivity(admin, c.get("user").id, "EMAIL_CHANGED");
+    return c.json({ success: true, email });
   }
 );
 administration.get("/activity", async c =>
@@ -89,6 +133,78 @@ administration.get("/activity", async c =>
     ),
   })
 );
+
+async function requireActiveAccount(c: AdministrationContext, id: string) {
+  const profile = checked(
+    await c
+      .get("supabase")
+      .from("profiles")
+      .select("id,archived_at")
+      .eq("id", id)
+      .maybeSingle()
+  );
+  if (!profile || profile.archived_at)
+    throw new HTTPException(400, {
+      message: "An active configured account is required",
+    });
+}
+
+async function listAccounts(c: AdministrationContext) {
+  const profiles = checked(
+    await c
+      .get("supabase")
+      .from("profiles")
+      .select("id,full_name,role,archived_at")
+      .order("full_name")
+  ) as Array<{
+    id: string;
+    full_name: string;
+    role: string;
+    archived_at: string | null;
+  }>;
+  const authUsers = await listAuthUsers(adminClientOrThrow());
+  const usersById = new Map(authUsers.map(user => [user.id, user]));
+
+  return profiles.map(profile => {
+    const user = usersById.get(profile.id);
+    return {
+      ...profile,
+      email: user?.email ?? null,
+      last_sign_in_at: user?.last_sign_in_at ?? null,
+      password_change_required: Boolean(
+        user?.user_metadata?.force_password_change
+      ),
+    };
+  });
+}
+
+async function listAuthUsers(admin: SupabaseClient) {
+  const users: User[] = [];
+  for (let page = 1; ; page += 1) {
+    const result = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+    if (result.error)
+      throw new HTTPException(503, {
+        message: "Account lookup is temporarily unavailable. Try again.",
+      });
+    users.push(...result.data.users);
+    if (result.data.users.length < 1000) return users;
+  }
+}
+
+async function recordCredentialActivity(
+  admin: SupabaseClient,
+  actorId: string,
+  action: string
+) {
+  const result = await admin
+    .from("admin_activity")
+    .insert({ actor_id: actorId, entity: "auth.users", action });
+  if (result.error)
+    console.error("Could not record credential administration activity", {
+      action,
+      error: result.error.message,
+    });
+}
 administration.post("/periods", zValidator("json", periodSchema), async c => {
   const p = c.req.valid("json");
   return c.json(

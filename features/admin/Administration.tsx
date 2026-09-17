@@ -5,10 +5,12 @@ import {
   periodSchema,
   assignmentSchema,
   createFacultySchema,
+  emailSchema,
   passwordSchema,
 } from "@shared/schemas";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
+import { PasswordInput } from "@/components/PasswordInput";
 import {
   Dialog,
   DialogContent,
@@ -34,6 +36,9 @@ type Account = {
   full_name: string;
   role: string;
   archived_at: string | null;
+  email: string | null;
+  last_sign_in_at: string | null;
+  password_change_required: boolean;
 };
 type Period = {
   id: string;
@@ -47,6 +52,7 @@ type Field = {
   label: string;
   value?: string;
   type?: string;
+  autoComplete?: string;
   options?: { value: string; label: string }[];
 };
 
@@ -57,6 +63,7 @@ export function AdminForm({
   schema,
   method = "POST",
   transform = value => value,
+  description = "Review the details before saving.",
 }: {
   title: string;
   path: string;
@@ -64,6 +71,7 @@ export function AdminForm({
   schema: z.ZodType;
   method?: string;
   transform?: (value: Record<string, string>) => unknown;
+  description?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [validation, setValidation] = useState("");
@@ -98,9 +106,7 @@ export function AdminForm({
       >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>
-            Review the details before saving.
-          </DialogDescription>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <form
           className="space-y-4"
@@ -139,11 +145,19 @@ export function AdminForm({
                       </option>
                     ))}
                   </select>
+                ) : field.type === "password" ? (
+                  <PasswordInput
+                    name={field.name}
+                    defaultValue={field.value}
+                    autoComplete={field.autoComplete ?? "new-password"}
+                    className="mt-1 w-full rounded border bg-background p-2"
+                  />
                 ) : (
                   <input
                     name={field.name}
                     type={field.type ?? "text"}
                     defaultValue={field.value}
+                    autoComplete={field.autoComplete}
                     className="mt-1 w-full rounded border bg-background p-2"
                   />
                 )}
@@ -407,13 +421,24 @@ export function AccountAdministration() {
               className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
             >
               <span>
-                {account.full_name} · {account.role} ·{" "}
-                {account.archived_at ? "Archived" : "Active"}
+                <span className="font-semibold">{account.full_name}</span>{" "}
+                <span className="text-muted-foreground">
+                  · {account.role} · {account.email ?? "No email"}
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  {account.archived_at
+                    ? "Archived"
+                    : account.password_change_required
+                      ? "Active · Password change required"
+                      : account.last_sign_in_at
+                        ? "Active · Ready"
+                        : "Active · Invitation pending"}
+                </span>
               </span>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap justify-end gap-2">
                 {!account.archived_at && (
                   <AdminForm
-                    title="Set password"
+                    title="Reset password"
                     path={`/admin/accounts/${account.id}/password`}
                     method="PATCH"
                     fields={[
@@ -421,13 +446,33 @@ export function AccountAdministration() {
                         name: "password",
                         label: "New password",
                         type: "password",
+                        autoComplete: "new-password",
                       },
                     ]}
                     schema={passwordSchema}
+                    description="Set a temporary password. The user must choose a new password when they sign in."
+                  />
+                )}
+                {!account.archived_at && (
+                  <AdminForm
+                    title="Change email"
+                    path={`/admin/accounts/${account.id}/email`}
+                    method="PATCH"
+                    fields={[
+                      {
+                        name: "email",
+                        label: "New email address",
+                        type: "email",
+                        autoComplete: "email",
+                        value: account.email ?? "",
+                      },
+                    ]}
+                    schema={emailSchema}
+                    description="This becomes the user’s sign-in and password-recovery email."
                   />
                 )}
                 <DeleteAccount id={account.id} name={account.full_name} />
-                {!account.archived_at && (
+                {!account.archived_at && !account.last_sign_in_at && (
                   <AdminForm
                     title="Resend invitation"
                     path={`/admin/accounts/${account.id}/invitation`}

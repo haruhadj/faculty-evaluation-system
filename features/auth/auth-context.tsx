@@ -25,6 +25,7 @@ export type AuthContextValue = {
   loading: boolean;
   error: string | null;
   recoveryMode: boolean;
+  mustChangePassword: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
@@ -65,6 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [recoveryMode, setRecoveryMode] = useState(false);
+  const [mustChangePassword, setMustChangePassword] = useState(false);
   const profileRequest = useRef(0);
 
   const loadProfile = useCallback(async (nextSession: Session | null) => {
@@ -73,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (!nextSession) {
       setProfile(null);
+      setMustChangePassword(false);
       setLoading(false);
       return;
     }
@@ -82,6 +85,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (requestId !== profileRequest.current) return;
 
       setProfile(result.profile);
+      setMustChangePassword(
+        Boolean(nextSession.user.user_metadata?.force_password_change)
+      );
       setError(null);
     } catch (cause) {
       if (requestId !== profileRequest.current) return;
@@ -171,7 +177,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     setError(null);
 
-    const { error: updateError } = await supabase.auth.updateUser({ password });
+    const { error: updateError } = await supabase.auth.updateUser({
+      password,
+      data: { force_password_change: false },
+    });
     setLoading(false);
     if (updateError) {
       setError(updateError.message);
@@ -179,6 +188,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     setRecoveryMode(false);
+    setMustChangePassword(false);
   }, []);
 
   const signOut = useCallback(async () => {
@@ -202,6 +212,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       error,
       recoveryMode,
+      mustChangePassword,
       signIn,
       sendPasswordReset,
       updatePassword,
@@ -215,6 +226,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       error,
       recoveryMode,
+      mustChangePassword,
       signIn,
       sendPasswordReset,
       updatePassword,
