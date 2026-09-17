@@ -11,11 +11,8 @@ without generic SaaS color treatments or decorative gradients.
 ## Brand assets
 
 - `public/app-logo/app-logo-light.png` is the standard logo on light and
-  neutral application surfaces.
-- `public/app-logo/app-logo-dark.png` is used only on the navy login hero and
-  other inverse surfaces. It is scaled inside a clipped square so its opaque
-  export padding is not visible.
-- The shared `Logo` component in `features/workspace/WorkspaceRoute.tsx` owns this choice;
+  neutral application surfaces, including inverse surfaces.
+- The shared `Logo` component in `features/app-shell/WorkspaceShell.tsx` owns this choice;
   consumers should not select or recreate the assets themselves.
 
 ## Color tokens

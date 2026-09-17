@@ -88,21 +88,17 @@ export function Logo({
   inverse?: boolean;
   href?: string;
 }) {
-  const logoSource = inverse
-    ? "/app-logo/app-logo-dark.png"
-    : "/app-logo/app-logo-light.png";
-
   const logo = (
     <div
       className={`flex items-center ${compact ? "justify-center" : "gap-3"}`}
     >
       <span className="flex h-10 w-10 shrink-0 overflow-hidden rounded-xl">
         <img
-          src={logoSource}
+          src="/app-logo/app-logo-light.png"
           alt=""
           width={1254}
           height={1254}
-          className={`h-full w-full object-cover ${inverse ? "scale-[1.16]" : ""}`}
+          className="h-full w-full object-cover"
         />
       </span>
       {compact ? (

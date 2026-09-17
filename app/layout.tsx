@@ -14,11 +14,6 @@ export const metadata: Metadata = {
         url: "/app-logo/app-logo-light.png",
         type: "image/png",
       },
-      {
-        url: "/app-logo/app-logo-dark.png",
-        type: "image/png",
-        media: "(prefers-color-scheme: dark)",
-      },
     ],
     apple: "/app-logo/app-logo-light.png",
   },

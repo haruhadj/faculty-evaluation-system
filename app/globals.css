@@ -289,6 +289,21 @@
   animation: login-gradient-shift 18s ease-in-out infinite alternate;
 }
 
+.login-hero {
+  background-color: var(--brand);
+  background-image:
+    linear-gradient(
+      110deg,
+      rgb(6 27 99 / 0.92) 0%,
+      rgb(6 27 99 / 0.74) 58%,
+      rgb(6 27 99 / 0.84) 100%
+    ),
+    url("/school-building.jpeg");
+  background-position: center, 52% 58%;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-pulse {
     animation: none !important;

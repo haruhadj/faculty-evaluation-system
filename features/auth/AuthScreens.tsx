@@ -73,7 +73,7 @@ export function LoginPage() {
         </div>
 
         <div className="mx-auto grid min-h-screen max-w-[1600px] grid-flow-dense pt-[76px] lg:grid-cols-[1.1fr_0.9fr] lg:pt-0">
-          <section className="relative order-2 flex min-h-0 flex-col justify-start overflow-hidden px-5 py-14 sm:px-8 sm:py-16 lg:order-none lg:min-h-screen lg:justify-center lg:px-12 lg:py-16">
+          <section className="login-hero relative order-2 flex min-h-0 flex-col justify-start overflow-hidden px-5 py-14 sm:px-8 sm:py-16 lg:order-none lg:min-h-screen lg:justify-center lg:px-12 lg:py-16">
             <div
               className="absolute inset-x-5 top-0 h-px bg-white/15 sm:inset-x-8 lg:top-24 lg:inset-x-12"
               aria-hidden="true"
