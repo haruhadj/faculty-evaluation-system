@@ -4,6 +4,7 @@ import { HTTPException } from "hono/http-exception";
 import {
   archiveSchema,
   assignmentSchema,
+  bulkAssignmentSchema,
   emailSchema,
   passwordSchema,
   periodSchema,
@@ -270,6 +271,76 @@ administration.post(
             .select()
             .single()
         ),
+      },
+      201
+    );
+  }
+);
+administration.post(
+  "/assignment-rules",
+  zValidator("json", bulkAssignmentSchema),
+  async c => {
+    const rule = c.req.valid("json");
+    const supabase = c.get("supabase");
+    const period = checked(
+      await supabase
+        .from("evaluation_periods")
+        .select("id, is_active")
+        .eq("id", rule.periodId)
+        .maybeSingle()
+    );
+    if (!period)
+      throw new HTTPException(404, { message: "Evaluation period not found" });
+    if (!period.is_active)
+      throw new HTTPException(400, {
+        message: "Bulk assignments are available only for the open period",
+      });
+
+    const savedRule = checked(
+      await supabase
+        .from("evaluation_assignment_rules")
+        .upsert(
+          {
+            faculty_id: rule.facultyId,
+            period_id: rule.periodId,
+            student_course: rule.studentCourse ?? null,
+            year_level: rule.yearLevel ?? null,
+            course_code: rule.courseCode ?? null,
+          },
+          { onConflict: "faculty_id,period_id,rule_key" }
+        )
+        .select("id")
+        .single()
+    );
+    if (!savedRule)
+      throw new HTTPException(400, {
+        message: "Could not save assignment rule",
+      });
+    let studentsQuery = supabase
+      .from("students")
+      .select("id, course, year_level, profile:profiles!inner(archived_at)")
+      .is("profile.archived_at", null);
+    if (rule.studentCourse)
+      studentsQuery = studentsQuery.eq("course", rule.studentCourse);
+    if (rule.yearLevel)
+      studentsQuery = studentsQuery.eq("year_level", rule.yearLevel);
+    const students = checked(await studentsQuery);
+    const assignments = (students ?? []).map(student => ({
+      faculty_id: rule.facultyId,
+      student_id: student.id,
+      period_id: rule.periodId,
+      course_code: rule.courseCode ?? null,
+    }));
+    if (assignments.length)
+      checked(
+        await supabase.from("faculty_assignments").upsert(assignments, {
+          onConflict: "faculty_id,student_id,period_id",
+          ignoreDuplicates: true,
+        })
+      );
+    return c.json(
+      {
+        data: { ruleId: savedRule.id, matchedStudents: assignments.length },
       },
       201
     );

@@ -79,6 +79,13 @@ export const assignmentSchema = z.object({
   periodId: z.uuid(),
   courseCode: z.string().trim().max(80).optional(),
 });
+export const bulkAssignmentSchema = z.object({
+  facultyId: z.uuid(),
+  periodId: z.uuid(),
+  studentCourse: z.string().trim().max(120).optional(),
+  yearLevel: z.coerce.number().int().min(1).max(6).optional(),
+  courseCode: z.string().trim().max(80).optional(),
+});
 export const updateCriterionSchema = criterionSchema
   .partial()
   .refine(

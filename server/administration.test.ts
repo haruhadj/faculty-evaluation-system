@@ -125,3 +125,104 @@ describe("credential administration", () => {
     });
   });
 });
+
+describe("assignment rules", () => {
+  const periodId = "00000000-0000-4000-8000-000000000010";
+  const facultyId = "00000000-0000-4000-8000-000000000011";
+
+  function createQuery(result: unknown) {
+    const query: any = {
+      select: vi.fn(() => query),
+      eq: vi.fn(() => query),
+      is: vi.fn(() => query),
+      maybeSingle: vi.fn(async () => ({ data: result, error: null })),
+      single: vi.fn(async () => ({ data: { id: "rule-id" }, error: null })),
+    };
+    query.then = (resolve: (value: unknown) => unknown) =>
+      Promise.resolve(resolve({ data: result, error: null }));
+    return query;
+  }
+
+  function request(body: unknown) {
+    return api.request("/admin/assignment-rules", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer test",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+  }
+
+  it("assigns every matching active student and saves the rule", async () => {
+    const ruleUpsert = vi.fn(() => createQuery({ id: "rule-id" }));
+    const assignmentUpsert = vi.fn(async () => ({ data: null, error: null }));
+    mocks.authenticate.mockResolvedValue({
+      user: { id: actorId },
+      profile: { role: "admin" },
+      supabase: {
+        from: (table: string) => {
+          if (table === "evaluation_periods")
+            return createQuery({ id: periodId, is_active: true });
+          if (table === "evaluation_assignment_rules")
+            return { upsert: ruleUpsert };
+          if (table === "students") {
+            const query = createQuery([
+              { id: "student-1", course: "BSCS", year_level: 1 },
+              { id: "student-2", course: "BSCS", year_level: 1 },
+            ]);
+            return query;
+          }
+          return { upsert: assignmentUpsert };
+        },
+      },
+    });
+
+    const response = await request({
+      facultyId,
+      periodId,
+      studentCourse: "BSCS",
+      yearLevel: 1,
+      courseCode: "CS101",
+    });
+
+    expect(response.status).toBe(201);
+    await expect(response.json()).resolves.toEqual({
+      data: { ruleId: "rule-id", matchedStudents: 2 },
+    });
+    expect(ruleUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        faculty_id: facultyId,
+        period_id: periodId,
+        student_course: "BSCS",
+        year_level: 1,
+        course_code: "CS101",
+      }),
+      { onConflict: "faculty_id,period_id,rule_key" }
+    );
+    expect(assignmentUpsert).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ student_id: "student-1" }),
+        expect.objectContaining({ student_id: "student-2" }),
+      ]),
+      { onConflict: "faculty_id,student_id,period_id", ignoreDuplicates: true }
+    );
+  });
+
+  it("rejects bulk assignment rules for closed periods", async () => {
+    mocks.authenticate.mockResolvedValue({
+      user: { id: actorId },
+      profile: { role: "admin" },
+      supabase: {
+        from: () => createQuery({ id: periodId, is_active: false }),
+      },
+    });
+
+    const response = await request({ facultyId, periodId });
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({
+      message: "Bulk assignments are available only for the open period",
+    });
+  });
+});

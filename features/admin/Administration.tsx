@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   periodSchema,
   assignmentSchema,
+  bulkAssignmentSchema,
   createFacultySchema,
   emailSchema,
   passwordSchema,
@@ -296,36 +297,82 @@ export function PeriodAdministration() {
           transform={convert}
         />
         {periods.data && accounts.data && (
-          <AdminForm
-            title="Add assignment"
-            path="/admin/assignments"
-            schema={assignmentSchema}
-            fields={[
-              {
-                name: "periodId",
-                label: "Period",
-                options: periods.data.data.map(p => ({
-                  value: p.id,
-                  label: `${p.semester} ${p.school_year}`,
-                })),
-              },
-              {
-                name: "facultyId",
-                label: "Faculty",
-                options: people
-                  .filter(p => p.role === "faculty")
-                  .map(p => ({ value: p.id, label: p.full_name })),
-              },
-              {
-                name: "studentId",
-                label: "Student",
-                options: people
-                  .filter(p => p.role === "student")
-                  .map(p => ({ value: p.id, label: p.full_name })),
-              },
-              { name: "courseCode", label: "Course code" },
-            ]}
-          />
+          <>
+            <AdminForm
+              title="Add assignment"
+              path="/admin/assignments"
+              schema={assignmentSchema}
+              fields={[
+                {
+                  name: "periodId",
+                  label: "Period",
+                  options: periods.data.data.map(p => ({
+                    value: p.id,
+                    label: `${p.semester} ${p.school_year}`,
+                  })),
+                },
+                {
+                  name: "facultyId",
+                  label: "Faculty",
+                  options: people
+                    .filter(p => p.role === "faculty")
+                    .map(p => ({ value: p.id, label: p.full_name })),
+                },
+                {
+                  name: "studentId",
+                  label: "Student",
+                  options: people
+                    .filter(p => p.role === "student")
+                    .map(p => ({ value: p.id, label: p.full_name })),
+                },
+                { name: "courseCode", label: "Course code" },
+              ]}
+            />
+            <AdminForm
+              title="Assign matching students"
+              path="/admin/assignment-rules"
+              schema={bulkAssignmentSchema}
+              description="Assign every active student matching the optional filters. New matching students will be assigned automatically while this period is open."
+              fields={[
+                {
+                  name: "periodId",
+                  label: "Open period",
+                  options: periods.data.data
+                    .filter(p => p.is_active)
+                    .map(p => ({
+                      value: p.id,
+                      label: `${p.semester} ${p.school_year}`,
+                    })),
+                },
+                {
+                  name: "facultyId",
+                  label: "Faculty",
+                  options: people
+                    .filter(p => p.role === "faculty")
+                    .map(p => ({ value: p.id, label: p.full_name })),
+                },
+                { name: "studentCourse", label: "Student course (optional)" },
+                {
+                  name: "yearLevel",
+                  label: "Year level (optional)",
+                  options: [
+                    { value: "", label: "All year levels" },
+                    ...[1, 2, 3, 4, 5, 6].map(level => ({
+                      value: String(level),
+                      label: `Year ${level}`,
+                    })),
+                  ],
+                },
+                { name: "courseCode", label: "Faculty course code (optional)" },
+              ]}
+              transform={values => ({
+                ...values,
+                studentCourse: values.studentCourse || undefined,
+                yearLevel: values.yearLevel || undefined,
+                courseCode: values.courseCode || undefined,
+              })}
+            />
+          </>
         )}
       </div>
       <ul className="divide-y">

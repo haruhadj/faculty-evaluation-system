@@ -121,6 +121,45 @@ export const facultyAssignments = pgTable(
   ]
 );
 
+export const evaluationAssignmentRules = pgTable(
+  "evaluation_assignment_rules",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    facultyId: uuid("faculty_id")
+      .notNull()
+      .references(() => faculty.id, { onDelete: "cascade" }),
+    periodId: uuid("period_id")
+      .notNull()
+      .references(() => evaluationPeriods.id, { onDelete: "cascade" }),
+    studentCourse: text("student_course"),
+    yearLevel: smallint("year_level"),
+    courseCode: text("course_code"),
+    ruleKey: text("rule_key")
+      .notNull()
+      .generatedAlwaysAs(
+        sql`coalesce("student_course", '') || '|' || coalesce("year_level"::text, '') || '|' || coalesce("course_code", '')`
+      ),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  table => [
+    index("assignment_rules_period_faculty_idx").on(
+      table.periodId,
+      table.facultyId
+    ),
+    check(
+      "assignment_rules_year_level_range",
+      sql`${table.yearLevel} is null or ${table.yearLevel} between 1 and 6`
+    ),
+    uniqueIndex("assignment_rules_unique_key").on(
+      table.facultyId,
+      table.periodId,
+      table.ruleKey
+    ),
+  ]
+);
+
 export const evaluationForms = pgTable(
   "evaluation_forms",
   {
