@@ -237,6 +237,54 @@ export function DeleteAccount({ id, name }: { id: string; name: string }) {
   );
 }
 
+export function CredentialActions({
+  id,
+  email,
+  archived = false,
+}: {
+  id: string;
+  email?: string | null;
+  archived?: boolean;
+}) {
+  if (archived) return null;
+
+  return (
+    <>
+      <AdminForm
+        title="Reset password"
+        path={`/admin/accounts/${id}/password`}
+        method="PATCH"
+        fields={[
+          {
+            name: "password",
+            label: "New password",
+            type: "password",
+            autoComplete: "new-password",
+          },
+        ]}
+        schema={passwordSchema}
+        description="Set a temporary password. The user must choose a new password when they sign in."
+      />
+      <AdminForm
+        title="Change email"
+        path={`/admin/accounts/${id}/email`}
+        method="PATCH"
+        fields={[
+          {
+            name: "email",
+            label: "New email address",
+            type: "email",
+            autoComplete: "email",
+            value: email ?? "",
+          },
+        ]}
+        schema={emailSchema}
+        description="This becomes the user’s sign-in and password-recovery email."
+      />
+    </>
+  );
+}
+
 export function PeriodAdministration() {
   const periods = useQuery({
     queryKey: ["admin", "periods"],
@@ -483,41 +531,11 @@ export function AccountAdministration() {
                 </span>
               </span>
               <div className="flex flex-wrap justify-end gap-2">
-                {!account.archived_at && (
-                  <AdminForm
-                    title="Reset password"
-                    path={`/admin/accounts/${account.id}/password`}
-                    method="PATCH"
-                    fields={[
-                      {
-                        name: "password",
-                        label: "New password",
-                        type: "password",
-                        autoComplete: "new-password",
-                      },
-                    ]}
-                    schema={passwordSchema}
-                    description="Set a temporary password. The user must choose a new password when they sign in."
-                  />
-                )}
-                {!account.archived_at && (
-                  <AdminForm
-                    title="Change email"
-                    path={`/admin/accounts/${account.id}/email`}
-                    method="PATCH"
-                    fields={[
-                      {
-                        name: "email",
-                        label: "New email address",
-                        type: "email",
-                        autoComplete: "email",
-                        value: account.email ?? "",
-                      },
-                    ]}
-                    schema={emailSchema}
-                    description="This becomes the user’s sign-in and password-recovery email."
-                  />
-                )}
+                <CredentialActions
+                  id={account.id}
+                  email={account.email}
+                  archived={Boolean(account.archived_at)}
+                />
                 <DeleteAccount id={account.id} name={account.full_name} />
                 {!account.archived_at && !account.last_sign_in_at && (
                   <AdminForm

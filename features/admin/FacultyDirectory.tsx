@@ -2,7 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { useState } from "react";
-import { DeleteAccount } from "@/features/admin/Administration";
+import {
+  CredentialActions,
+  DeleteAccount,
+} from "@/features/admin/Administration";
 import { PersonEditor } from "@/features/admin/PersonEditor";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -190,7 +193,7 @@ export function FacultyDirectory() {
 
         <div className="overflow-hidden border border-border bg-card">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] text-left">
+            <table className="w-full min-w-[1080px] text-left">
               <thead>
                 <tr className="border-b border-border/70 bg-background text-[10px] font-extrabold uppercase tracking-[0.14em] text-subtle">
                   {[
@@ -251,6 +254,10 @@ export function FacultyDirectory() {
                                 department: person.department,
                                 position: person.position,
                               }}
+                            />
+                            <CredentialActions
+                              id={person.id}
+                              archived={Boolean(profile.archived_at)}
                             />
                             <DeleteAccount
                               id={person.id}
