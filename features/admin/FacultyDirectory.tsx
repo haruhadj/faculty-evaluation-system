@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { useState } from "react";
-import { ArchiveAccount } from "@/features/admin/Administration";
+import { DeleteAccount } from "@/features/admin/Administration";
 import { PersonEditor } from "@/features/admin/PersonEditor";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -252,9 +252,9 @@ export function FacultyDirectory() {
                                 position: person.position,
                               }}
                             />
-                            <ArchiveAccount
+                            <DeleteAccount
                               id={person.id}
-                              archived={!!profile.archived_at}
+                              name={profile.full_name}
                             />
                           </div>
                         </td>

@@ -34,6 +34,17 @@ try {
     assert(questions.length > 0, "Period snapshot populated");
     await tx`select set_config('request.jwt.claim.sub',${admin.id},true)`;
     await tx`set local role authenticated`;
+    await tx
+      .savepoint(async s => {
+        await assert.rejects(
+          s`select public.delete_account(${admin.id}::uuid)`,
+          /cannot delete your own account/
+        );
+        throw rollback;
+      })
+      .catch(e => {
+        if (e !== rollback) throw e;
+      });
     await tx`select public.archive_account(${admin.id}::uuid,true)`;
     await tx`select set_config('request.jwt.claim.sub',${remainingAdmin.id},true)`;
     await tx
@@ -154,8 +165,23 @@ try {
       .catch(e => {
         if (e !== rollback) throw e;
       });
+    await tx`select public.delete_account(${faculty.id}::uuid)`;
+    assert.equal(
+      (
+        await tx`select count(*)::int as count from public.profiles where id=${faculty.id}`
+      )[0].count,
+      0,
+      "Account deletion removes the profile"
+    );
+    assert.equal(
+      (
+        await tx`select count(*)::int as count from public.evaluation_forms where faculty_id=${faculty.id} or student_id=${faculty.id}`
+      )[0].count,
+      0,
+      "Account deletion removes evaluation history"
+    );
     console.log(
-      "PASS: snapshot immutability, archive RLS, last-admin guard, complete submission, duplicate rejection, faculty privacy and weighted summary"
+      "PASS: snapshot immutability, archive RLS, account deletion guards, complete submission, duplicate rejection, faculty privacy and weighted summary"
     );
     throw rollback;
   });

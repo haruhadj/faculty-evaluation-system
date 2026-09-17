@@ -11,6 +11,7 @@ import {
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AuthProfile } from "./supabase";
 import { adminClientOrThrow } from "./http";
+import { deleteAccount } from "./account-deletion";
 
 export const administration = new Hono<{
   Variables: { profile: AuthProfile; supabase: SupabaseClient };
@@ -46,6 +47,18 @@ administration.patch(
         p_id: c.req.valid("param").id,
         p_archive: c.req.valid("json").archived,
       })
+    );
+    return c.json({ success: true });
+  }
+);
+administration.delete(
+  "/accounts/:id",
+  zValidator("param", resourceIdSchema),
+  async c => {
+    await deleteAccount(
+      c.get("supabase"),
+      adminClientOrThrow(),
+      c.req.valid("param").id
     );
     return c.json({ success: true });
   }

@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { useState } from "react";
-import { ArchiveAccount } from "@/features/admin/Administration";
+import { DeleteAccount } from "@/features/admin/Administration";
 import { PersonEditor } from "@/features/admin/PersonEditor";
 import { StudentImport } from "@/features/admin/StudentImport";
 import { api } from "@/lib/api";
@@ -273,9 +273,9 @@ export function StudentDirectory() {
                               yearLevel: String(student.year_level),
                             }}
                           />
-                          <ArchiveAccount
+                          <DeleteAccount
                             id={student.id}
-                            archived={!!student.profile.archived_at}
+                            name={student.profile.full_name}
                           />
                         </div>
                       </td>

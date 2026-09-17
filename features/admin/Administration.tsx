@@ -17,6 +17,17 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 type Account = {
   id: string;
@@ -153,55 +164,61 @@ export function AdminForm({
   );
 }
 
-export function ArchiveAccount({
-  id,
-  archived,
-}: {
-  id: string;
-  archived: boolean;
-}) {
-  const [confirm, setConfirm] = useState(false);
+export function DeleteAccount({ id, name }: { id: string; name: string }) {
+  const [open, setOpen] = useState(false);
   const cache = useQueryClient();
   const mutation = useMutation({
-    mutationFn: () =>
-      api(`/admin/accounts/${id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ archived: !archived }),
-      }),
+    mutationFn: () => api(`/admin/accounts/${id}`, { method: "DELETE" }),
     onSuccess: async () => {
       await cache.invalidateQueries();
-      setConfirm(false);
+      setOpen(false);
     },
   });
   return (
-    <Dialog
-      open={confirm}
+    <AlertDialog
+      open={open}
       onOpenChange={next => {
-        if (!mutation.isPending) setConfirm(next);
+        if (mutation.isPending) return;
+        setOpen(next);
+        if (!next) mutation.reset();
       }}
     >
-      <DialogTrigger asChild>
-        <Button size="sm" variant="outline">
-          {archived ? "Restore" : "Archive"}
+      <AlertDialogTrigger asChild>
+        <Button size="sm" variant="destructive" aria-label={`Delete ${name}`}>
+          Delete
         </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
-            {archived ? "Restore account" : "Archive account"}
-          </DialogTitle>
-          <DialogDescription>
-            {archived
-              ? "Restore access and eligibility for new assignments."
-              : "Disable access and new assignments. Historical evaluations will be preserved."}
-          </DialogDescription>
-        </DialogHeader>
-        {mutation.error && <p role="alert">{mutation.error.message}</p>}
-        <Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>
-          {mutation.isPending ? "Saving…" : "Confirm"}
-        </Button>
-      </DialogContent>
-    </Dialog>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete {name} permanently?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This permanently removes the account, sign-in identity, academic
+            records, assignments, evaluations, and evaluation history. This
+            action cannot be undone.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {mutation.error && (
+          <p role="alert" className="text-sm text-destructive">
+            {mutation.error.message}
+          </p>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={mutation.isPending}>
+            Cancel
+          </AlertDialogCancel>
+          <AlertDialogAction
+            disabled={mutation.isPending}
+            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            onClick={event => {
+              event.preventDefault();
+              mutation.mutate();
+            }}
+          >
+            {mutation.isPending ? "Deleting…" : "Delete permanently"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
@@ -379,8 +396,8 @@ export function AccountAdministration() {
           ]}
         />
         <p className="text-sm text-muted-foreground">
-          Creating an administrator sends an invitation. Archiving preserves all
-          academic history.
+          Creating an administrator sends an invitation. Deleting an account
+          permanently removes its sign-in identity and academic history.
         </p>
         {accounts.error && <p role="alert">{accounts.error.message}</p>}
         <ul className="divide-y">
@@ -409,10 +426,7 @@ export function AccountAdministration() {
                     schema={passwordSchema}
                   />
                 )}
-                <ArchiveAccount
-                  id={account.id}
-                  archived={!!account.archived_at}
-                />
+                <DeleteAccount id={account.id} name={account.full_name} />
                 {!account.archived_at && (
                   <AdminForm
                     title="Resend invitation"

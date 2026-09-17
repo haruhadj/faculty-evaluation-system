@@ -427,13 +427,14 @@ function DocumentationContent({
               <ol className="mt-5 space-y-5">
                 <Step number="1" title="Review administrators and accounts">
                   Use account administration to invite administrators, set
-                  passwords when necessary, resend invitations, and archive
-                  accounts while preserving academic history.
+                  passwords when necessary, resend invitations, and permanently
+                  delete accounts that should no longer exist.
                 </Step>
                 <Step number="2" title="Maintain faculty records">
                   Add or edit faculty information, then filter by name,
-                  department, or account status. Archive records rather than
-                  removing historical context.
+                  department, or account status. Delete records only when the
+                  account and its academic history should be permanently
+                  removed.
                 </Step>
                 <Step number="3" title="Maintain student records">
                   Add students individually or use the import flow. Filter by
@@ -900,8 +901,8 @@ function DocumentationContent({
                 "The active period determines which assignments are available and which current results are shown. It keeps separate cycles from being mixed together.",
               ],
               [
-                "Can administrators archive records?",
-                "Yes. Archiving is used to preserve academic history while removing an account from active operational use.",
+                "Can administrators delete records?",
+                "Yes. Deletion permanently removes the account, sign-in identity, assignments, evaluations, and academic history. A confirmation is required before deletion.",
               ],
               [
                 "What is the rating scale?",
@@ -1036,8 +1037,8 @@ function DocumentationContent({
                 "The descriptive label shown alongside an aggregate score.",
               ],
               [
-                "Archived account",
-                "An account retained for history but no longer treated as active operational data.",
+                "Deleted account",
+                "An account and its associated sign-in identity, assignments, evaluations, and academic history that have been permanently removed.",
               ],
               [
                 "Evaluation history",

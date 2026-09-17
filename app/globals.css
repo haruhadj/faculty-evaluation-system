@@ -299,7 +299,9 @@
       rgb(6 27 99 / 0.84) 100%
     ),
     url("/school-building.jpeg");
-  background-position: center, 52% 58%;
+  background-position:
+    center,
+    52% 58%;
   background-repeat: no-repeat;
   background-size: cover;
 }

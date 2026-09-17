@@ -17,6 +17,7 @@ import {
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Hono } from "hono";
 import { administration } from "./administration";
+import { deleteAccount } from "./account-deletion";
 import { getDb } from "./db";
 import { sql } from "drizzle-orm";
 import {
@@ -438,9 +439,7 @@ async function deletePerson(c: any) {
   );
   if (!person)
     throw new HTTPException(404, { message: "Faculty record not found" });
-  unwrap(
-    await supabase.rpc("archive_account", { p_id: person.id, p_archive: true })
-  );
+  await deleteAccount(supabase, adminClientOrThrow(), person.id);
   return c.body(null, 204);
 }
 

@@ -36,6 +36,13 @@
       "when": 1789110000001,
       "tag": "0004_immutable_submissions",
       "breakpoints": false
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1789110000002,
+      "tag": "0005_delete_account",
+      "breakpoints": false
     }
   ]
 }
