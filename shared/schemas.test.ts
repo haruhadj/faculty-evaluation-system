@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   criterionSchema,
+  createStudentSchema,
   submitEvaluationSchema,
   updateFacultySchema,
 } from "./schemas";
@@ -36,6 +37,25 @@ describe("evaluation input contracts", () => {
 
   it("requires a meaningful faculty update", () => {
     expect(updateFacultySchema.safeParse({}).success).toBe(false);
+  });
+
+  it("limits college students to Years 1 through 4", () => {
+    const student = {
+      fullName: "College Student",
+      studentNumber: "S-100",
+      course: "BS Computer Science",
+      email: "student@example.com",
+    };
+
+    expect(
+      createStudentSchema.safeParse({ ...student, yearLevel: 1 }).success
+    ).toBe(true);
+    expect(
+      createStudentSchema.safeParse({ ...student, yearLevel: 4 }).success
+    ).toBe(true);
+    expect(
+      createStudentSchema.safeParse({ ...student, yearLevel: 5 }).success
+    ).toBe(false);
   });
 
   it("accepts only whole-number relative weights from 1 to 3", () => {

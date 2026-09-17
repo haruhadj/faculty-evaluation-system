@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, KeyRound, RefreshCw } from "lucide-react";
 import {
   createFacultySchema,
@@ -7,6 +7,7 @@ import {
   updateFacultySchema,
   updateStudentSchema,
 } from "@shared/schemas";
+import { COLLEGE_COURSES, COLLEGE_YEAR_LEVELS } from "@shared/const";
 import { api } from "@/lib/api";
 import { generateTemporaryPassword } from "@/lib/password-generator";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 type PersonEditorProps = {
   type: "faculty" | "students";
@@ -47,6 +55,12 @@ export function PersonEditor({
   const queryClient = useQueryClient();
   const isFaculty = type === "faculty";
   const noun = isFaculty ? "faculty member" : "student";
+  const courses = useQuery<{ data: string[] }>({
+    queryKey: ["admin", "students", "courses"],
+    queryFn: () => api<{ data: string[] }>("/students/courses"),
+    enabled: !isFaculty,
+  });
+  const courseOptions = mergeCourseOptions(courses.data?.data, values.course);
   const fields = [
     { name: "fullName", label: "Full name" },
     ...(isFaculty
@@ -58,7 +72,7 @@ export function PersonEditor({
       : [
           { name: "studentNumber", label: "Student number" },
           { name: "course", label: "Course" },
-          { name: "yearLevel", label: "Year level (1–6)", inputType: "number" },
+          { name: "yearLevel", label: "Year level" },
         ]),
     ...(id
       ? []
@@ -285,26 +299,94 @@ export function PersonEditor({
             )}
             <fieldset disabled={mutation.isPending} className="space-y-4">
               {fields.map(field => (
-                <label key={field.name} className="block text-sm font-medium">
+                <div key={field.name} className="block text-sm font-medium">
                   {field.label}
-                  <input
-                    name={field.name}
-                    type={"inputType" in field ? field.inputType : "text"}
-                    value={values[field.name] ?? ""}
-                    onChange={event =>
-                      setValues(previous => ({
-                        ...previous,
-                        [field.name]: event.target.value,
-                      }))
-                    }
-                    aria-invalid={Boolean(errors[field.name])}
-                    aria-describedby={
-                      errors[field.name]
-                        ? `person-${id ?? type}-${field.name}-error`
-                        : undefined
-                    }
-                    className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-                  />
+                  {field.name === "course" ? (
+                    <Select
+                      value={values[field.name] ?? ""}
+                      onValueChange={value =>
+                        setValues(previous => ({
+                          ...previous,
+                          [field.name]: value,
+                        }))
+                      }
+                    >
+                      <SelectTrigger
+                        aria-label={field.label}
+                        aria-invalid={Boolean(errors[field.name])}
+                        aria-describedby={
+                          errors[field.name]
+                            ? `person-${id ?? type}-${field.name}-error`
+                            : undefined
+                        }
+                        className="mt-1 h-10 w-full border-input bg-background text-sm"
+                      >
+                        <SelectValue placeholder="Select a college program" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {courseOptions.map(option => (
+                          <SelectItem key={option} value={option}>
+                            {option}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : field.name === "yearLevel" ? (
+                    <Select
+                      value={values[field.name] ?? ""}
+                      onValueChange={value =>
+                        setValues(previous => ({
+                          ...previous,
+                          [field.name]: value,
+                        }))
+                      }
+                    >
+                      <SelectTrigger
+                        aria-label={field.label}
+                        aria-invalid={Boolean(errors[field.name])}
+                        aria-describedby={
+                          errors[field.name]
+                            ? `person-${id ?? type}-${field.name}-error`
+                            : undefined
+                        }
+                        className="mt-1 h-10 w-full border-input bg-background text-sm"
+                      >
+                        <SelectValue placeholder="Select year level" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {COLLEGE_YEAR_LEVELS.map(level => (
+                          <SelectItem key={level} value={String(level)}>
+                            Year {level}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <input
+                      name={field.name}
+                      type={"inputType" in field ? field.inputType : "text"}
+                      value={values[field.name] ?? ""}
+                      aria-label={field.label}
+                      onChange={event =>
+                        setValues(previous => ({
+                          ...previous,
+                          [field.name]: event.target.value,
+                        }))
+                      }
+                      aria-invalid={Boolean(errors[field.name])}
+                      aria-describedby={
+                        errors[field.name]
+                          ? `person-${id ?? type}-${field.name}-error`
+                          : undefined
+                      }
+                      className="mt-1 block h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                    />
+                  )}
+                  {field.name === "yearLevel" && (
+                    <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                      College students may be enrolled in Year 1 through Year 4.
+                    </span>
+                  )}
                   {field.name === "email" && (
                     <span className="mt-1 block text-xs font-normal text-muted-foreground">
                       Secondary: used for sign-in and password recovery.
@@ -318,7 +400,7 @@ export function PersonEditor({
                       {errors[field.name]}
                     </span>
                   )}
-                </label>
+                </div>
               ))}
             </fieldset>
             {mutation.error && (
@@ -355,4 +437,17 @@ export function PersonEditor({
       </DialogContent>
     </Dialog>
   );
+}
+
+function mergeCourseOptions(
+  existingCourses: string[] | undefined,
+  current?: string
+) {
+  return [
+    ...new Set([
+      ...COLLEGE_COURSES,
+      ...(existingCourses ?? []),
+      ...(current ? [current] : []),
+    ]),
+  ];
 }

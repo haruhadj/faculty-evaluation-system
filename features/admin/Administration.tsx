@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
+import { KeyRound, Mail, MoreHorizontal } from "lucide-react";
 import {
   periodSchema,
   assignmentSchema,
@@ -9,6 +10,7 @@ import {
   emailSchema,
   passwordSchema,
 } from "@shared/schemas";
+import { COLLEGE_COURSES, COLLEGE_YEAR_LEVELS } from "@shared/const";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/PasswordInput";
@@ -31,6 +33,14 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 type Account = {
   id: string;
@@ -65,6 +75,7 @@ export function AdminForm({
   method = "POST",
   transform = value => value,
   description = "Review the details before saving.",
+  trigger,
 }: {
   title: string;
   path: string;
@@ -73,6 +84,7 @@ export function AdminForm({
   method?: string;
   transform?: (value: Record<string, string>) => unknown;
   description?: string;
+  trigger?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [validation, setValidation] = useState("");
@@ -97,9 +109,11 @@ export function AdminForm({
       }}
     >
       <DialogTrigger asChild>
-        <Button size="sm" variant="outline">
-          {title}
-        </Button>
+        {trigger ?? (
+          <Button size="sm" variant="outline">
+            {title}
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent
         className="max-h-[90dvh] overflow-y-auto"
@@ -241,12 +255,78 @@ export function CredentialActions({
   id,
   email,
   archived = false,
+  compact = false,
 }: {
   id: string;
   email?: string | null;
   archived?: boolean;
+  compact?: boolean;
 }) {
   if (archived) return null;
+
+  if (compact) {
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="outline"
+            size="icon-sm"
+            aria-label="More account actions"
+            title="More account actions"
+          >
+            <MoreHorizontal className="size-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuLabel>Account actions</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <AdminForm
+            title="Reset password"
+            path={`/admin/accounts/${id}/password`}
+            method="PATCH"
+            fields={[
+              {
+                name: "password",
+                label: "New password",
+                type: "password",
+                autoComplete: "new-password",
+              },
+            ]}
+            schema={passwordSchema}
+            description="Set a temporary password. The user must choose a new password when they sign in."
+            trigger={
+              <DropdownMenuItem>
+                <KeyRound className="size-4" />
+                Reset password
+              </DropdownMenuItem>
+            }
+          />
+          <AdminForm
+            title="Change email"
+            path={`/admin/accounts/${id}/email`}
+            method="PATCH"
+            fields={[
+              {
+                name: "email",
+                label: "New email address",
+                type: "email",
+                autoComplete: "email",
+                value: email ?? "",
+              },
+            ]}
+            schema={emailSchema}
+            description="This becomes the user’s sign-in and password-recovery email."
+            trigger={
+              <DropdownMenuItem>
+                <Mail className="size-4" />
+                Change email
+              </DropdownMenuItem>
+            }
+          />
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
 
   return (
     <>
@@ -294,6 +374,13 @@ export function PeriodAdministration() {
     queryKey: ["admin", "accounts"],
     queryFn: () => api<{ data: Account[] }>("/admin/accounts"),
   });
+  const courses = useQuery<{ data: string[] }>({
+    queryKey: ["admin", "students", "courses"],
+    queryFn: () => api<{ data: string[] }>("/students/courses"),
+  });
+  const courseOptions = [
+    ...new Set([...COLLEGE_COURSES, ...(courses.data?.data ?? [])]),
+  ];
   const fields = (p?: Period): Field[] => [
     { name: "schoolYear", label: "School year", value: p?.school_year },
     { name: "semester", label: "Semester", value: p?.semester },
@@ -380,7 +467,7 @@ export function PeriodAdministration() {
               title="Assign matching students"
               path="/admin/assignment-rules"
               schema={bulkAssignmentSchema}
-              description="Assign every active student matching the optional filters. New matching students will be assigned automatically while this period is open."
+              description="Assign every active student matching the optional program and Year 1–4 filters. New matching students will be assigned automatically while this period is open."
               fields={[
                 {
                   name: "periodId",
@@ -399,13 +486,23 @@ export function PeriodAdministration() {
                     .filter(p => p.role === "faculty")
                     .map(p => ({ value: p.id, label: p.full_name })),
                 },
-                { name: "studentCourse", label: "Student course (optional)" },
+                {
+                  name: "studentCourse",
+                  label: "Student program (optional)",
+                  options: [
+                    { value: "", label: "All programs" },
+                    ...courseOptions.map(course => ({
+                      value: course,
+                      label: course,
+                    })),
+                  ],
+                },
                 {
                   name: "yearLevel",
                   label: "Year level (optional)",
                   options: [
                     { value: "", label: "All year levels" },
-                    ...[1, 2, 3, 4, 5, 6].map(level => ({
+                    ...COLLEGE_YEAR_LEVELS.map(level => ({
                       value: String(level),
                       label: `Year ${level}`,
                     })),

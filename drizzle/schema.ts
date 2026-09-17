@@ -150,7 +150,7 @@ export const evaluationAssignmentRules = pgTable(
     ),
     check(
       "assignment_rules_year_level_range",
-      sql`${table.yearLevel} is null or ${table.yearLevel} between 1 and 6`
+      sql`${table.yearLevel} is null or ${table.yearLevel} between 1 and 4`
     ),
     uniqueIndex("assignment_rules_unique_key").on(
       table.facultyId,

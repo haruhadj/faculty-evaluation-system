@@ -50,6 +50,13 @@
       "when": 1789110000003,
       "tag": "0006_limit_criterion_weights",
       "breakpoints": false
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1789110000004,
+      "tag": "0008_college_year_level_limit",
+      "breakpoints": false
     }
   ]
 }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_COLLEGE_YEAR_LEVEL } from "./const";
 
 export const roleSchema = z.enum(["student", "faculty", "admin"]);
 export type Role = z.infer<typeof roleSchema>;
@@ -32,11 +33,17 @@ export const updateFacultySchema = createFacultySchema
     "At least one field is required"
   );
 
+const collegeYearLevelSchema = z.coerce
+  .number()
+  .int("Year level must be a whole number")
+  .min(1, "Year level must be between 1 and 4")
+  .max(MAX_COLLEGE_YEAR_LEVEL, "Year level must be between 1 and 4");
+
 export const createStudentSchema = z.object({
   fullName: z.string().trim().min(2).max(120),
   studentNumber: z.string().trim().min(1).max(40),
   course: z.string().trim().min(1).max(120),
-  yearLevel: z.coerce.number().int().min(1).max(6),
+  yearLevel: collegeYearLevelSchema,
   email: z.email(),
   password: passwordSchema.shape.password.optional(),
 });
@@ -83,7 +90,7 @@ export const bulkAssignmentSchema = z.object({
   facultyId: z.uuid(),
   periodId: z.uuid(),
   studentCourse: z.string().trim().max(120).optional(),
-  yearLevel: z.coerce.number().int().min(1).max(6).optional(),
+  yearLevel: collegeYearLevelSchema.optional(),
   courseCode: z.string().trim().max(80).optional(),
 });
 export const updateCriterionSchema = criterionSchema
@@ -132,7 +139,7 @@ export const listQuerySchema = z.object({
 
 export const studentListQuerySchema = listQuerySchema.extend({
   course: z.string().trim().max(120).optional(),
-  yearLevel: z.coerce.number().int().min(1).max(6).optional(),
+  yearLevel: collegeYearLevelSchema.optional(),
   status: z.enum(["all", "active", "archived"]).default("all"),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(10).max(100).default(25),

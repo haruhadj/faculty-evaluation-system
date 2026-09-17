@@ -4,6 +4,19 @@ export const AXIOS_TIMEOUT_MS = 30_000;
 export const UNAUTHED_ERR_MSG = "Please login (10001)";
 export const NOT_ADMIN_ERR_MSG = "You do not have required permission (10002)";
 
+export const COLLEGE_YEAR_LEVELS = [1, 2, 3, 4] as const;
+export const MAX_COLLEGE_YEAR_LEVEL = 4;
+
+export const COLLEGE_COURSES = [
+  "Bachelor of Science in Business Administration — Major in Marketing Management",
+  "Bachelor of Science in Hospitality Management",
+  "Bachelor of Science in Secondary Education",
+  "Bachelor of Science in Computer Science",
+  "Bachelor of Science in Custom Administration",
+  "Bachelor of Science in Elementary Education",
+  "Bachelor of Science in Criminology",
+] as const;
+
 // One-time nonce cookie that binds an OAuth login to the browser that started
 // it. The `__Host-` prefix forces the cookie host-only (Secure, Path=/, no
 // Domain), so a sibling *.manus.space site cannot plant a matching value in a

@@ -1,7 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Filter,
+  GraduationCap,
+  Search,
+  X,
+} from "lucide-react";
 import { useState } from "react";
+import { COLLEGE_COURSES, COLLEGE_YEAR_LEVELS } from "@shared/const";
 import {
   CredentialActions,
   DeleteAccount,
@@ -15,8 +23,16 @@ import {
   rowVariants,
 } from "@/components/motion/MotionPrimitives";
 import { LoadingPanel } from "@/features/workspace/WorkspacePrimitives";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 const pageSize = 25;
+const allFilterValue = "__all_filter__";
 
 type Student = {
   id: string;
@@ -67,6 +83,10 @@ export function StudentDirectory() {
   });
 
   const pagination = students.data?.pagination;
+  const courseOptions = mergeCourseOptions(courses.data?.data);
+  const hasActiveFilters = Boolean(
+    search || course || yearLevel || status !== "all"
+  );
   const firstResult = pagination?.total
     ? (pagination.page - 1) * pagination.pageSize + 1
     : 0;
@@ -94,6 +114,14 @@ export function StudentDirectory() {
     setPage(1);
   }
 
+  function clearFilters() {
+    setSearch("");
+    setCourse("");
+    setYearLevel("");
+    setStatus("all");
+    setPage(1);
+  }
+
   if (students.error)
     return (
       <div
@@ -109,109 +137,163 @@ export function StudentDirectory() {
       isLoading={students.isLoading}
       loading={<LoadingPanel label="Loading students from Supabase…" />}
     >
-      <section className="space-y-4">
-        <div className="flex flex-col justify-between gap-3 border-b border-border pb-4 sm:flex-row sm:items-center">
-          <p className="text-[11px] font-semibold text-muted-foreground">
-            {pagination?.total
-              ? `Showing ${firstResult}–${lastResult} of ${pagination.total} students`
-              : "No students match the current filters"}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <StudentImport />
-            <PersonEditor type="students" />
+      <section className="space-y-5">
+        <div className="rounded-xl border border-border bg-card p-5 sm:p-6">
+          <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
+            <div className="flex gap-3">
+              <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-info-muted text-info">
+                <GraduationCap size={21} aria-hidden="true" />
+              </div>
+              <div>
+                <h2 className="font-display text-[22px] text-foreground">
+                  College students
+                </h2>
+                <p className="mt-1 max-w-xl text-[12px] leading-5 text-muted-foreground">
+                  Keep student records aligned with the college curriculum. All
+                  programs use four year levels, from Year 1 to Year 4.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2 sm:justify-end">
+              <StudentImport />
+              <PersonEditor type="students" />
+            </div>
+          </div>
+          <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border/70 pt-4 text-[11px] font-semibold text-muted-foreground">
+            <span className="inline-flex items-center gap-2 text-foreground">
+              <span
+                className="size-2 rounded-full bg-success"
+                aria-hidden="true"
+              />
+              {pagination?.total
+                ? `Showing ${firstResult}–${lastResult} of ${pagination.total} student records`
+                : "No matching student records"}
+            </span>
+            <span className="text-subtle">Curriculum range: Years 1–4</span>
           </div>
         </div>
 
-        <div className="border border-border bg-card p-4 sm:p-5">
-          <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_180px_150px_180px]">
-            <label className="relative block">
-              <span className="sr-only">Search students</span>
-              <Search
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-subtle"
-                size={16}
-                aria-hidden="true"
-              />
-              <input
-                value={search}
-                onChange={event => updateSearch(event.target.value)}
-                placeholder="Search by name, course, or student number…"
-                className="h-11 w-full rounded-lg border border-input bg-muted pl-10 pr-3 text-[12px] font-semibold text-foreground outline-none focus:border-info focus:ring-2 focus:ring-info-muted"
-              />
-            </label>
-            <label>
-              <span className="sr-only">Filter by course</span>
-              <select
-                value={course}
-                onChange={event => updateCourse(event.target.value)}
-                className="h-11 w-full rounded-lg border border-input bg-muted px-3 text-[11px] font-bold text-foreground outline-none focus:border-info focus:ring-2 focus:ring-info-muted"
-              >
-                <option value="">All courses</option>
-                {courses.data?.data.map(option => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span className="sr-only">Filter by year level</span>
-              <select
-                value={yearLevel}
-                onChange={event => updateYearLevel(event.target.value)}
-                className="h-11 w-full rounded-lg border border-input bg-muted px-3 text-[11px] font-bold text-foreground outline-none focus:border-info focus:ring-2 focus:ring-info-muted"
-              >
-                <option value="">All year levels</option>
-                {[1, 2, 3, 4, 5, 6].map(level => (
-                  <option key={level} value={level}>
-                    Year {level}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span className="sr-only">Filter by account status</span>
-              <select
-                value={status}
-                onChange={event =>
-                  updateStatus(event.target.value as StudentStatus)
-                }
-                className="h-11 w-full rounded-lg border border-input bg-muted px-3 text-[11px] font-bold text-foreground outline-none focus:border-info focus:ring-2 focus:ring-info-muted"
-              >
-                {statusOptions.map(option => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          {courses.data?.data.length ? (
-            <div className="mt-4 flex items-center gap-2 overflow-x-auto border-t border-border/70 pt-4">
-              <span className="shrink-0 text-[10px] font-extrabold uppercase tracking-[0.12em] text-subtle">
-                Browse by course
-              </span>
+        <div className="rounded-xl border border-border bg-card p-4 sm:p-5">
+          <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div className="flex items-start gap-2.5">
+              <Filter className="mt-0.5 size-4 text-info" aria-hidden="true" />
+              <div>
+                <h2 className="text-[13px] font-extrabold text-foreground">
+                  Filter student records
+                </h2>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  Search by identity, program, year, or account status.
+                </p>
+              </div>
+            </div>
+            {hasActiveFilters && (
               <button
                 type="button"
-                aria-pressed={!course}
-                onClick={() => updateCourse("")}
-                className={`shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-bold transition ${!course ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:border-info hover:text-info"}`}
+                onClick={clearFilters}
+                className="inline-flex items-center gap-1.5 self-start text-[11px] font-bold text-info hover:text-primary sm:self-auto"
               >
-                All
+                <X size={14} aria-hidden="true" />
+                Clear filters
               </button>
-              {courses.data.data.map(option => (
-                <button
-                  key={option}
-                  type="button"
-                  aria-pressed={course === option}
-                  onClick={() => updateCourse(option)}
-                  className={`shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-bold transition ${course === option ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:border-info hover:text-info"}`}
+            )}
+          </div>
+          <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(210px,0.9fr)_150px_170px]">
+            <label className="block">
+              <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.1em] text-subtle">
+                Search
+              </span>
+              <div className="relative">
+                <Search
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-subtle"
+                  size={16}
+                  aria-hidden="true"
+                />
+                <input
+                  value={search}
+                  onChange={event => updateSearch(event.target.value)}
+                  placeholder="Search name or student number…"
+                  className="h-11 w-full rounded-lg border border-input bg-muted pl-10 pr-3 text-[12px] font-semibold text-foreground outline-none focus:border-info focus:ring-2 focus:ring-info-muted"
+                />
+              </div>
+            </label>
+            <div>
+              <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.1em] text-subtle">
+                Program
+              </span>
+              <Select
+                value={course || allFilterValue}
+                onValueChange={value =>
+                  updateCourse(value === allFilterValue ? "" : value)
+                }
+              >
+                <SelectTrigger
+                  aria-label="Filter by program"
+                  className="h-11 w-full rounded-lg border-input bg-muted text-[11px] font-bold text-foreground"
                 >
-                  {option}
-                </button>
-              ))}
+                  <SelectValue placeholder="All programs" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={allFilterValue}>All programs</SelectItem>
+                  {courseOptions.map(option => (
+                    <SelectItem key={option} value={option}>
+                      {option}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-          ) : null}
+            <div>
+              <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.1em] text-subtle">
+                Year level
+              </span>
+              <Select
+                value={yearLevel || allFilterValue}
+                onValueChange={value =>
+                  updateYearLevel(value === allFilterValue ? "" : value)
+                }
+              >
+                <SelectTrigger
+                  aria-label="Filter by year level"
+                  className="h-11 w-full rounded-lg border-input bg-muted text-[11px] font-bold text-foreground"
+                >
+                  <SelectValue placeholder="All year levels" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={allFilterValue}>
+                    All year levels
+                  </SelectItem>
+                  {COLLEGE_YEAR_LEVELS.map(level => (
+                    <SelectItem key={level} value={String(level)}>
+                      Year {level}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.1em] text-subtle">
+                Account status
+              </span>
+              <Select
+                value={status}
+                onValueChange={value => updateStatus(value as StudentStatus)}
+              >
+                <SelectTrigger
+                  aria-label="Filter by account status"
+                  className="h-11 w-full rounded-lg border-input bg-muted text-[11px] font-bold text-foreground"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {statusOptions.map(option => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
         </div>
 
         <div className="overflow-hidden border border-border bg-card">
@@ -248,11 +330,16 @@ export function StudentDirectory() {
                       <td className="px-5 py-4 text-[11px] font-extrabold text-foreground">
                         {student.profile.full_name}
                       </td>
-                      <td className="px-5 py-4 text-[11px] font-semibold text-muted-foreground">
+                      <td
+                        className="max-w-[280px] px-5 py-4 text-[11px] font-semibold leading-4 text-muted-foreground"
+                        title={student.course}
+                      >
                         {student.course}
                       </td>
                       <td className="px-5 py-4 text-[11px] font-semibold text-muted-foreground">
-                        Year {student.year_level}
+                        <span className="inline-flex rounded-full bg-info-muted px-2.5 py-1 text-[10px] font-extrabold text-info">
+                          Year {student.year_level}
+                        </span>
                       </td>
                       <td className="px-5 py-4 text-[11px] font-semibold text-muted-foreground">
                         {student.student_number}
@@ -279,6 +366,7 @@ export function StudentDirectory() {
                           <CredentialActions
                             id={student.id}
                             archived={Boolean(student.profile.archived_at)}
+                            compact
                           />
                           <DeleteAccount
                             id={student.id}
@@ -295,7 +383,16 @@ export function StudentDirectory() {
                       colSpan={6}
                       className="px-5 py-12 text-center text-[12px] font-semibold text-subtle"
                     >
-                      No students match the current filters.
+                      <p>No students match the current filters.</p>
+                      {hasActiveFilters && (
+                        <button
+                          type="button"
+                          onClick={clearFilters}
+                          className="mt-2 font-bold text-info hover:text-primary"
+                        >
+                          Clear filters and show all students
+                        </button>
+                      )}
                     </td>
                   </tr>
                 )}
@@ -334,6 +431,10 @@ export function StudentDirectory() {
       </section>
     </ContentTransition>
   );
+}
+
+function mergeCourseOptions(existingCourses: string[] | undefined) {
+  return [...new Set([...COLLEGE_COURSES, ...(existingCourses ?? [])])];
 }
 
 function buildStudentQuery(filters: {
