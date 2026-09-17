@@ -187,17 +187,17 @@ export function QuestionnaireEditor(props: EditorProps) {
                 </label>
                 <label className="block">
                   Relative weight
-                  <input
+                  <select
                     name="weight"
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    max="100"
-                    defaultValue={props.weight ?? 1}
+                    defaultValue={String(props.weight ?? 1)}
                     className={inputClass}
                     aria-invalid={!!errors.weight}
                     aria-describedby={`${formId}-weight`}
-                  />
+                  >
+                    <option value="1">1 — Standard importance</option>
+                    <option value="2">2 — Important</option>
+                    <option value="3">3 — Highly important</option>
+                  </select>
                   {errorFor("weight")}
                 </label>
                 <label className="flex items-center gap-2">

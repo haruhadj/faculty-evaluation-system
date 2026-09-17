@@ -52,7 +52,11 @@ export const updateStudentSchema = createStudentSchema
 export const criterionSchema = z.object({
   categoryId: z.uuid(),
   description: z.string().trim().min(1).max(500),
-  weight: z.coerce.number().positive().max(100),
+  weight: z.coerce
+    .number()
+    .int("Weight must be a whole number")
+    .min(1, "Weight must be between 1 and 3")
+    .max(3, "Weight must be between 1 and 3"),
   isActive: z.boolean().optional(),
 });
 

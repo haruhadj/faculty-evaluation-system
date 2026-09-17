@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { submitEvaluationSchema, updateFacultySchema } from "./schemas";
+import {
+  criterionSchema,
+  submitEvaluationSchema,
+  updateFacultySchema,
+} from "./schemas";
 
 const facultyId = "b0b1b649-9c6e-4565-a2f4-2e6ae4703a6a";
 const criterionId = "6f6220e1-3298-4cde-b3c8-0a12bfb5591d";
@@ -32,5 +36,28 @@ describe("evaluation input contracts", () => {
 
   it("requires a meaningful faculty update", () => {
     expect(updateFacultySchema.safeParse({}).success).toBe(false);
+  });
+
+  it("accepts only whole-number relative weights from 1 to 3", () => {
+    const baseQuestion = {
+      categoryId: facultyId,
+      description: "Clear explanation",
+    };
+
+    expect(
+      criterionSchema.safeParse({ ...baseQuestion, weight: 1 }).success
+    ).toBe(true);
+    expect(
+      criterionSchema.safeParse({ ...baseQuestion, weight: 3 }).success
+    ).toBe(true);
+    expect(
+      criterionSchema.safeParse({ ...baseQuestion, weight: 0 }).success
+    ).toBe(false);
+    expect(
+      criterionSchema.safeParse({ ...baseQuestion, weight: 1.5 }).success
+    ).toBe(false);
+    expect(
+      criterionSchema.safeParse({ ...baseQuestion, weight: 4 }).success
+    ).toBe(false);
   });
 });

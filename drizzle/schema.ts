@@ -78,7 +78,10 @@ export const criteria = pgTable(
   },
   table => [
     index("criteria_category_idx").on(table.categoryId),
-    check("criteria_weight_positive", sql`${table.weight} > 0`),
+    check(
+      "criteria_weight_range",
+      sql`${table.weight} between 1 and 3 and ${table.weight} = trunc(${table.weight})`
+    ),
   ]
 );
 

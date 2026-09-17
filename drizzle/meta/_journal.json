@@ -43,6 +43,13 @@
       "when": 1789110000002,
       "tag": "0005_delete_account",
       "breakpoints": false
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1789110000003,
+      "tag": "0006_limit_criterion_weights",
+      "breakpoints": false
     }
   ]
 }

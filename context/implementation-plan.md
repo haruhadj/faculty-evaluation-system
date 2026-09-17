@@ -13,7 +13,7 @@ Source of truth: [init-prompt.xml](init-prompt.xml). This is a progress ledger, 
 - Archive removed faculty/students: disable access and new assignments but retain evaluation history. Support restoration.
 - Preserve the institutional visual style; use accessible forms, dialogs, and tables.
 - Use additive migrations. Never reset or reseed the shared database for verification.
-- Weights are relative weights, not percentages required to sum to 100.
+- Question weights are whole-number relative weights from 1 to 3, not percentages required to sum to 100.
 - Snapshot questions and weights when a period opens. Subsequent edits affect future periods only.
 - Optional period due dates determine overdue/late status; submissions remain allowed until the period closes.
 - Export CSV and PDF through authenticated streaming endpoints; persistent Storage copies are optional.

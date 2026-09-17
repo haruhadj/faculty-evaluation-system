@@ -39,15 +39,17 @@ describe("questionnaire administration", () => {
     ).toBe(403);
   });
 
-  it.each([{}, { weight: 0 }, { weight: -1 }, { description: " " }])(
-    "rejects invalid question updates: %j",
-    async input => {
-      authenticate({});
-      expect((await request(`/criteria/${questionId}`, input)).status).toBe(
-        400
-      );
-    }
-  );
+  it.each([
+    {},
+    { weight: 0 },
+    { weight: -1 },
+    { weight: 1.5 },
+    { weight: 4 },
+    { description: " " },
+  ])("rejects invalid question updates: %j", async input => {
+    authenticate({});
+    expect((await request(`/criteria/${questionId}`, input)).status).toBe(400);
+  });
 
   it("updates the question template for future periods", async () => {
     const update = vi.fn().mockReturnValue({
