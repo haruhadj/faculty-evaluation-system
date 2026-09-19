@@ -28,6 +28,14 @@ export type AdminDashboardData = {
     submittedEvaluations: number;
     completionRate: number;
   }>;
+  facultyProgress: Array<{
+    facultyId: string;
+    name: string;
+    department: string;
+    expectedEvaluations: number;
+    submittedEvaluations: number;
+    completionRate: number;
+  }>;
 };
 
 export function AdminDashboard({
@@ -197,51 +205,64 @@ export function AdminDashboard({
                 Submission progress
               </h2>
               <p className="mt-1 text-[12px] text-muted-foreground">
-                Evaluation activity by department
+                Evaluation activity by faculty
               </p>
             </div>
             <span className="text-[12px] font-medium text-info">
               {activePeriodLabel}
             </span>
           </div>
-          {data.activePeriod && data.departments.length > 0 ? (
+          {data.activePeriod && data.facultyProgress.length > 0 ? (
             <motion.div
               className="divide-y divide-border/70"
               variants={staggerVariants}
               initial="hidden"
               animate="visible"
             >
-              {data.departments.map(department => (
+              {data.facultyProgress.map(faculty => (
                 <motion.div
-                  key={department.name}
+                  key={faculty.facultyId}
                   variants={itemVariants}
                   className="px-5 py-5 sm:px-6"
                 >
                   <div className="flex items-start justify-between gap-5">
                     <div>
                       <h3 className="text-[13px] font-semibold text-foreground">
-                        {department.name}
+                        {faculty.name}
                       </h3>
                       <p className="mt-1 text-[12px] text-muted-foreground">
-                        {department.submittedEvaluations} of{" "}
-                        {department.expectedEvaluations} evaluations submitted
+                        {faculty.department} · {faculty.submittedEvaluations} of{" "}
+                        {faculty.expectedEvaluations} evaluations submitted
                       </p>
                     </div>
                     <span className="tabular-nums text-[15px] font-semibold text-foreground">
-                      {department.completionRate}%
+                      {faculty.completionRate}%
                     </span>
                   </div>
-                  <div
-                    className="mt-3 h-2 overflow-hidden rounded-full bg-muted"
-                    aria-label={`${department.name} completion: ${department.completionRate}%`}
-                  >
-                    <motion.div
-                      className="h-full rounded-full bg-info"
-                      initial={{ scaleX: 0 }}
-                      animate={{ scaleX: department.completionRate / 100 }}
-                      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-                      style={{ transformOrigin: "left" }}
-                    />
+                  <div className="mt-3 flex items-center gap-4">
+                    <div
+                      className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-muted"
+                      aria-label={`${faculty.name} completion: ${faculty.completionRate}%`}
+                    >
+                      <motion.div
+                        className="h-full rounded-full bg-info"
+                        initial={{ scaleX: 0 }}
+                        animate={{ scaleX: faculty.completionRate / 100 }}
+                        transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                        style={{ transformOrigin: "left" }}
+                      />
+                    </div>
+                    <button
+                      onClick={() =>
+                        onNavigate(
+                          `/admin/reports/${faculty.facultyId}?periodId=${data.activePeriod?.id ?? ""}`
+                        )
+                      }
+                      aria-label={`Open report for ${faculty.name}`}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-md text-[10px] font-extrabold text-info hover:text-primary focus-visible:outline-none"
+                    >
+                      Open faculty report <ArrowUpRight size={13} aria-hidden="true" />
+                    </button>
                   </div>
                 </motion.div>
               ))}

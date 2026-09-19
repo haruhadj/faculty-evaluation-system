@@ -13,6 +13,7 @@ import {
 } from "@/features/admin/Administration";
 import { EvaluationMonitor } from "@/features/admin/EvaluationMonitor";
 import { PerformanceReports } from "@/features/admin/PerformanceReports";
+import { FacultyPerformanceReport } from "@/features/admin/FacultyPerformanceReport";
 import { FacultyDashboard } from "@/features/faculty/FacultyDashboard";
 import { LoginPage, ResetPasswordPage } from "@/features/auth/AuthScreens";
 import {
@@ -246,7 +247,13 @@ function renderWorkspaceContent({
       </>
     );
   }
-  if (currentKey === "reports") return <PerformanceReports />;
+  if (currentKey === "reports") {
+    return facultyId ? (
+      <FacultyPerformanceReport facultyId={facultyId} onNavigate={navigate} />
+    ) : (
+      <PerformanceReports />
+    );
+  }
   if (currentKey === "forms") return <EvaluationMonitor />;
 
   return <AdminDataPage type={currentKey as AdminDataPageType} />;

@@ -859,13 +859,40 @@ async function facultySummary(c: any) {
     throw new HTTPException(403, {
       message: "Faculty members can only view their own results",
     });
-  const { data, error } = await c
-    .get("supabase")
-    .rpc("faculty_evaluation_summary", {
+  const supabase = c.get("supabase");
+  const periodId = c.req.query("periodId");
+  const scoreQuery = supabase
+    .from("evaluation_scores")
+    .select("rating, form:evaluation_forms!inner(faculty_id, period_id)")
+    .eq("form.faculty_id", facultyId);
+  if (periodId) scoreQuery.eq("form.period_id", periodId);
+
+  const [summaryResult, scoreResult] = await Promise.all([
+    supabase.rpc("faculty_evaluation_summary", {
       p_faculty_id: facultyId,
-      p_period_id: c.req.query("periodId") || null,
-    });
-  return c.json({ data: unwrap({ data, error }) });
+      p_period_id: periodId || null,
+    }),
+    scoreQuery,
+  ]);
+  const summary = unwrap<Record<string, unknown>>(summaryResult);
+  const scores = unwrap<Array<{ rating: number | string }>>(scoreResult);
+  const ratingCounts = new Map([1, 2, 3, 4].map(rating => [rating, 0]));
+
+  scores.forEach(row => {
+    const rating = Number(row.rating);
+    if (ratingCounts.has(rating)) {
+      ratingCounts.set(rating, (ratingCounts.get(rating) ?? 0) + 1);
+    }
+  });
+
+  return c.json({
+    data: {
+      ...summary,
+      responseDistribution: Array.from(ratingCounts.entries()).map(
+        ([rating, count]) => ({ rating, count })
+      ),
+    },
+  });
 }
 
 async function facultyPerformanceReport(c: any) {
@@ -1065,6 +1092,7 @@ async function adminDashboardOverview(c: any) {
         completionRate: 0,
         overallAverage: null,
         departments: [],
+        facultyProgress: [],
       },
     });
   }
@@ -1073,7 +1101,9 @@ async function adminDashboardOverview(c: any) {
     [
       supabase
         .from("faculty_assignments")
-        .select("faculty_id, student_id, faculty:faculty!inner(department)")
+        .select(
+          "faculty_id, student_id, faculty:faculty!inner(department, profile:profiles!inner(full_name))"
+        )
         .eq("period_id", activePeriod.id),
       supabase
         .from("evaluation_forms")
@@ -1098,7 +1128,19 @@ async function adminDashboardOverview(c: any) {
   const assignments = assignmentsResult.data as Array<{
     faculty_id: string;
     student_id: string;
-    faculty: { department: string } | Array<{ department: string }>;
+    faculty:
+      | {
+          department: string;
+          profile:
+            | { full_name: string }
+            | Array<{ full_name: string }>;
+        }
+      | Array<{
+          department: string;
+          profile:
+            | { full_name: string }
+            | Array<{ full_name: string }>;
+        }>;
   }>;
   const submittedForms = formsResult.data as Array<{
     faculty_id: string;
@@ -1116,11 +1158,24 @@ async function adminDashboardOverview(c: any) {
     string,
     { expectedEvaluations: number; submittedEvaluations: number }
   >();
+  const facultyProgress = new Map<
+    string,
+    {
+      facultyId: string;
+      name: string;
+      department: string;
+      expectedEvaluations: number;
+      submittedEvaluations: number;
+    }
+  >();
   for (const assignment of assignments) {
     const facultyRecord = Array.isArray(assignment.faculty)
       ? assignment.faculty[0]
       : assignment.faculty;
     const department = facultyRecord?.department ?? "Unassigned department";
+    const profile = Array.isArray(facultyRecord?.profile)
+      ? facultyRecord.profile[0]
+      : facultyRecord?.profile;
     const current = departments.get(department) ?? {
       expectedEvaluations: 0,
       submittedEvaluations: 0,
@@ -1134,6 +1189,23 @@ async function adminDashboardOverview(c: any) {
       current.submittedEvaluations += 1;
     }
     departments.set(department, current);
+
+    const faculty = facultyProgress.get(assignment.faculty_id) ?? {
+      facultyId: assignment.faculty_id,
+      name: profile?.full_name ?? "Faculty member",
+      department,
+      expectedEvaluations: 0,
+      submittedEvaluations: 0,
+    };
+    faculty.expectedEvaluations += 1;
+    if (
+      completedAssignments.has(
+        `${assignment.faculty_id}:${assignment.student_id}`
+      )
+    ) {
+      faculty.submittedEvaluations += 1;
+    }
+    facultyProgress.set(assignment.faculty_id, faculty);
   }
 
   const expectedEvaluations = assignments.length;
@@ -1176,6 +1248,18 @@ async function adminDashboardOverview(c: any) {
             ? Math.round(
                 (department.submittedEvaluations /
                   department.expectedEvaluations) *
+                  100
+              )
+            : 0,
+        }))
+        .sort((left, right) => left.name.localeCompare(right.name)),
+      facultyProgress: Array.from(facultyProgress.values())
+        .map(faculty => ({
+          ...faculty,
+          completionRate: faculty.expectedEvaluations
+            ? Math.round(
+                (faculty.submittedEvaluations /
+                  faculty.expectedEvaluations) *
                   100
               )
             : 0,
