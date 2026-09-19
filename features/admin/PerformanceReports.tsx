@@ -238,7 +238,82 @@ export function PerformanceReports() {
               {rows.length} result{rows.length === 1 ? "" : "s"}
             </span>
           </div>
-          <div className="overflow-x-auto">
+          <div className="space-y-2 p-3 md:hidden">
+            {rows.map(row => {
+              const score = Number(row.overall_score);
+              const detailUrl = `/admin/reports/${row.faculty_id}?periodId=${row.period_id}`;
+              const period = periods.data?.data.find(
+                candidate => candidate.id === row.period_id
+              );
+
+              return (
+                <Link
+                  key={`${row.faculty_id}-${row.period_id}`}
+                  href={detailUrl}
+                  className="group block rounded-lg border border-border/80 bg-background p-4 transition-colors hover:border-primary/50 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-extrabold text-foreground group-hover:text-primary">
+                        {row.faculty_name}
+                      </p>
+                      <p className="mt-1 truncate text-[10px] font-semibold text-subtle">
+                        {row.department}
+                        {row.position ? ` · ${row.position}` : ""}
+                      </p>
+                    </div>
+                    <ArrowUpRight
+                      size={17}
+                      className="shrink-0 text-subtle transition-colors group-hover:text-primary"
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <div className="mt-4 grid grid-cols-2 gap-3 border-t border-border/70 pt-3">
+                    <div>
+                      <p className="text-[9px] font-extrabold uppercase tracking-[0.1em] text-subtle">
+                        Period
+                      </p>
+                      <p className="mt-1 text-[11px] font-semibold text-muted-foreground">
+                        {formatPeriod(period, row.period_id)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[9px] font-extrabold uppercase tracking-[0.1em] text-subtle">
+                        Responses
+                      </p>
+                      <p className="mt-1 text-[11px] font-semibold tabular-nums text-muted-foreground">
+                        {row.response_count}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-4 flex items-center justify-between gap-4">
+                    <div className="min-w-0 flex-1">
+                      <div className="mb-2 flex items-center justify-between gap-3">
+                        <span className="text-[9px] font-extrabold uppercase tracking-[0.1em] text-subtle">
+                          Overall score
+                        </span>
+                        <span className={`font-display text-[20px] ${scoreTone(score)}`}>
+                          {score.toFixed(2)}
+                        </span>
+                      </div>
+                      <div className="h-2 bg-muted" aria-hidden="true">
+                        <div
+                          className="h-full bg-primary"
+                          style={{
+                            width: `${Math.max(0, Math.min(100, (score / 4) * 100))}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                    <span className={`shrink-0 text-right text-[10px] font-extrabold ${scoreTone(score)}`}>
+                      {row.interpretation}
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[760px] text-left">
               <thead>
                 <tr className="border-b border-border bg-background text-[10px] font-extrabold uppercase tracking-[0.13em] text-subtle">

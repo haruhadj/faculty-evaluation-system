@@ -123,6 +123,20 @@ function shortLabel(description: string) {
     : description;
 }
 
+function criterionChartLabel(description: string) {
+  return description.length > 25
+    ? `${description.slice(0, 22).trimEnd()}…`
+    : description;
+}
+
+function dimensionChartLabel(category: string) {
+  const normalized = category.toLowerCase();
+  if (normalized.includes("academic")) return "Academic";
+  if (normalized.includes("learning")) return "Learning";
+  if (normalized.includes("attitude")) return "Attitude";
+  return shortLabel(category);
+}
+
 export function FacultyPerformanceReport({
   facultyId,
   onNavigate,
@@ -179,6 +193,7 @@ export function FacultyPerformanceReport({
     });
     return Array.from(categories.entries()).map(([category, scores]) => ({
       category,
+      chartLabel: dimensionChartLabel(category),
       score: Number(
         (scores.reduce((total, value) => total + value, 0) / scores.length).toFixed(2)
       ),
@@ -192,6 +207,7 @@ export function FacultyPerformanceReport({
           ...criterion,
           score: Number(criterion.score),
           shortDescription: shortLabel(criterion.description),
+          chartLabel: criterionChartLabel(criterion.description),
         }))
         .sort((left, right) => left.score - right.score),
     [criteria]
@@ -457,7 +473,7 @@ export function FacultyPerformanceReport({
                     <BarChart
                       data={categoryData}
                       layout="vertical"
-                      margin={{ top: 8, right: 18, bottom: 8, left: 4 }}
+                      margin={{ top: 8, right: 18, bottom: 8, left: -6 }}
                     >
                       <CartesianGrid horizontal={false} stroke="var(--border)" />
                       <XAxis
@@ -470,8 +486,9 @@ export function FacultyPerformanceReport({
                       />
                       <YAxis
                         type="category"
-                        dataKey="category"
-                        width={120}
+                        dataKey="chartLabel"
+                        width={78}
+                        tickMargin={4}
                         tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
                         axisLine={false}
                         tickLine={false}
@@ -625,7 +642,7 @@ export function FacultyPerformanceReport({
                   <BarChart
                     data={criterionData}
                     layout="vertical"
-                    margin={{ top: 4, right: 18, bottom: 4, left: 4 }}
+                    margin={{ top: 4, right: 18, bottom: 4, left: -6 }}
                   >
                     <CartesianGrid horizontal={false} stroke="var(--border)" />
                     <XAxis
@@ -638,8 +655,9 @@ export function FacultyPerformanceReport({
                     />
                     <YAxis
                       type="category"
-                      dataKey="shortDescription"
-                      width={150}
+                      dataKey="chartLabel"
+                      width={108}
+                      tickMargin={4}
                       tick={{ fill: "var(--muted-foreground)", fontSize: 9 }}
                       axisLine={false}
                       tickLine={false}
