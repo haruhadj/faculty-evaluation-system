@@ -56,6 +56,7 @@ type Period = {
   school_year: string;
   semester: string;
   is_active: boolean;
+  opened_at: string | null;
   due_at: string | null;
 };
 type Field = {
@@ -66,6 +67,14 @@ type Field = {
   autoComplete?: string;
   options?: { value: string; label: string }[];
 };
+
+function formatPeriodDate(value: string | null) {
+  if (!value) return "Not set";
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
+}
 
 export function AdminForm({
   title,
@@ -526,9 +535,15 @@ export function PeriodAdministration() {
             key={p.id}
             className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
           >
-            <span>
-              {p.semester} {p.school_year} · {p.is_active ? "Open" : "Closed"}
-            </span>
+            <div>
+              <p>
+                {p.semester} {p.school_year} · {p.is_active ? "Open" : "Closed"}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Submission window: {formatPeriodDate(p.opened_at)} →{" "}
+                {p.due_at ? formatPeriodDate(p.due_at) : "No deadline"}
+              </p>
+            </div>
             <AdminForm
               title="Edit period"
               path={`/admin/periods/${p.id}`}

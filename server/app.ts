@@ -211,6 +211,18 @@ api.get(
   evaluationMonitor
 );
 api.get(
+  "/evaluations/:id",
+  requireRole("admin"),
+  zValidator("param", resourceIdSchema),
+  evaluationDetails
+);
+api.delete(
+  "/evaluations/:id",
+  requireRole("admin"),
+  zValidator("param", resourceIdSchema),
+  deleteEvaluation
+);
+api.get(
   "/evaluations/faculty/:facultyId/summary",
   requireRole("faculty", "admin"),
   facultySummary
@@ -632,7 +644,7 @@ async function listPendingEvaluations(c: any) {
     await supabase
       .from("faculty_assignments")
       .select(
-        "faculty_id, course_code, faculty:faculty!inner(id, department, position, profile:profiles!inner(full_name,archived_at)), period:evaluation_periods!inner(id, school_year, semester, is_active)"
+        "faculty_id, course_code, faculty:faculty!inner(id, department, position, profile:profiles!inner(full_name,archived_at)), period:evaluation_periods!inner(id, school_year, semester, is_active, opened_at, due_at)"
       )
       .eq("student_id", studentId)
       .eq("period.is_active", true)
@@ -689,7 +701,7 @@ async function listMyEvaluations(c: any) {
       .get("supabase")
       .from("evaluation_forms")
       .select(
-        "id, submitted_at, faculty:faculty!inner(department, position, profile:profiles!inner(full_name)), period:evaluation_periods!inner(school_year, semester, is_active)"
+        "id, submitted_at, faculty:faculty!inner(department, position, profile:profiles!inner(full_name)), period:evaluation_periods!inner(school_year, semester, is_active, opened_at, due_at)"
       )
       .eq("student_id", c.get("user").id)
       .order("submitted_at", { ascending: false })
@@ -702,7 +714,7 @@ async function evaluationMonitor(c: any) {
   const periodId = c.req.valid("query").periodId;
   let periodQuery = supabase
     .from("evaluation_periods")
-    .select("id, school_year, semester, due_at");
+    .select("id, school_year, semester, opened_at, due_at");
   periodQuery = periodId
     ? periodQuery.eq("id", periodId)
     : periodQuery.eq("is_active", true);
@@ -710,6 +722,7 @@ async function evaluationMonitor(c: any) {
     id: string;
     school_year: string;
     semester: string;
+    opened_at: string | null;
     due_at: string | null;
   } | null;
   if (!activePeriod)
@@ -724,7 +737,7 @@ async function evaluationMonitor(c: any) {
       .eq("period_id", activePeriod.id),
     supabase
       .from("evaluation_forms")
-      .select("faculty_id, student_id, submitted_at")
+      .select("id, faculty_id, student_id, submitted_at")
       .eq("period_id", activePeriod.id),
   ]);
   if (assignmentsResult.error || formsResult.error) {
@@ -738,28 +751,105 @@ async function evaluationMonitor(c: any) {
   const completedAssignments = new Set(
     formsResult.data.map((row: any) => `${row.faculty_id}:${row.student_id}`)
   );
-  const assignments = assignmentsResult.data.map((assignment: any) => ({
-    ...assignment,
-    status: (() => {
-      const form = formsResult.data.find(
-        (row: any) =>
-          row.faculty_id === assignment.faculty_id &&
-          row.student_id === assignment.student_id
-      );
-      const due = activePeriod.due_at ? Date.parse(activePeriod.due_at) : null;
-      return form
-        ? due && Date.parse(form.submitted_at) > due
-          ? "Submitted late"
-          : "Submitted"
-        : due && Date.now() > due
-          ? "Overdue"
-          : "Pending";
-    })(),
-    isSubmitted: completedAssignments.has(
-      `${assignment.faculty_id}:${assignment.student_id}`
-    ),
-  }));
+  const formsByAssignment = new Map<
+    string,
+    { id: string; submitted_at: string }
+  >(
+    formsResult.data.map(
+      (row: any) =>
+        [`${row.faculty_id}:${row.student_id}`, row] as [
+          string,
+          { id: string; submitted_at: string },
+        ]
+    )
+  );
+  const due = activePeriod.due_at ? Date.parse(activePeriod.due_at) : null;
+  const assignments = assignmentsResult.data.map((assignment: any) => {
+    const assignmentKey = `${assignment.faculty_id}:${assignment.student_id}`;
+    const form = formsByAssignment.get(assignmentKey);
+    return {
+      ...assignment,
+      formId: form?.id ?? null,
+      submittedAt: form?.submitted_at ?? null,
+      status: getEvaluationStatus(form, due),
+      isSubmitted: completedAssignments.has(assignmentKey),
+    };
+  });
   return c.json({ data: { activePeriod, assignments } });
+}
+
+function getEvaluationStatus(
+  form: { submitted_at: string } | undefined,
+  dueAt: number | null
+) {
+  if (form) {
+    return dueAt && Date.parse(form.submitted_at) > dueAt
+      ? "Submitted late"
+      : "Submitted";
+  }
+  return dueAt && Date.now() > dueAt ? "Overdue" : "Pending";
+}
+
+async function evaluationDetails(c: any) {
+  const data = unwrap(
+    await c
+      .get("supabase")
+      .from("evaluation_forms")
+      .select(
+        "id, submitted_at, overall_comment, faculty:faculty!inner(profile:profiles!inner(full_name)), student:students!inner(student_number, course, year_level, profile:profiles!inner(full_name)), period:evaluation_periods!inner(school_year, semester), scores:evaluation_scores(rating, criteria_id, criteria:criteria!inner(description, category:criteria_categories!inner(name)))"
+      )
+      .eq("id", c.req.valid("param").id)
+      .maybeSingle()
+  ) as any;
+  if (!data) throw new HTTPException(404, { message: "Evaluation not found" });
+
+  return c.json({
+    data: {
+      ...data,
+      scores: (data.scores ?? []).map((score: any) => {
+        const criteria = Array.isArray(score.criteria)
+          ? score.criteria[0]
+          : score.criteria;
+        const category = Array.isArray(criteria?.category)
+          ? criteria.category[0]
+          : criteria?.category;
+        return {
+          rating: score.rating,
+          criteriaId: score.criteria_id,
+          description: criteria?.description ?? "Criterion unavailable",
+          category: category?.name ?? "Uncategorized",
+        };
+      }),
+    },
+  });
+}
+
+async function deleteEvaluation(c: any) {
+  const db = getDb();
+  if (!db)
+    throw new HTTPException(503, {
+      message: "Evaluation storage is unavailable",
+    });
+
+  try {
+    await db.transaction(async tx => {
+      await tx.execute(
+        sql`select set_config('request.jwt.claim.sub', ${c.get("user").id}, true)`
+      );
+      await tx.execute(sql`set local role authenticated`);
+      await tx.execute(
+        sql`select public.admin_delete_evaluation(${c.req.valid("param").id}::uuid)`
+      );
+    });
+  } catch (cause) {
+    const error = cause as { cause?: { message?: string }; message?: string };
+    const message = error.cause?.message ?? "Evaluation could not be removed";
+    throw new HTTPException(/not found/i.test(message) ? 404 : 400, {
+      message,
+    });
+  }
+
+  return c.body(null, 204);
 }
 
 async function facultySummary(c: any) {

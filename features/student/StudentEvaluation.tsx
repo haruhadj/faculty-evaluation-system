@@ -28,7 +28,13 @@ type Assignment = {
     position: string;
     profile: { full_name: string } | Array<{ full_name: string }>;
   };
-  period: { id: string; school_year: string; semester: string };
+  period: {
+    id: string;
+    school_year: string;
+    semester: string;
+    opened_at: string | null;
+    due_at: string | null;
+  };
 };
 
 type Criterion = {
@@ -51,7 +57,13 @@ type HistoryItem = {
     position: string;
     profile: { full_name: string } | Array<{ full_name: string }>;
   };
-  period: { school_year: string; semester: string; is_active: boolean };
+  period: {
+    school_year: string;
+    semester: string;
+    is_active: boolean;
+    opened_at: string | null;
+    due_at: string | null;
+  };
 };
 
 const labels = ["", "Strongly Disagree", "Disagree", "Agree", "Strongly Agree"];
@@ -60,6 +72,18 @@ const personName = (profile: Assignment["faculty"]["profile"]) =>
   Array.isArray(profile)
     ? (profile[0]?.full_name ?? "Faculty member")
     : profile.full_name;
+
+function formatSubmissionDate(value: string | null) {
+  if (!value) return "Not set";
+  return new Intl.DateTimeFormat("en-PH", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
+}
+
+function isLateSubmission(submittedAt: string, dueAt: string | null) {
+  return Boolean(dueAt && Date.parse(submittedAt) > Date.parse(dueAt));
+}
 
 function Avatar({ name }: { name: string }) {
   const initials = name
@@ -361,6 +385,16 @@ export function StudentDashboardConnected({
                       <p className="mt-1 text-[10px] text-subtle">
                         {item.period.semester} · {item.period.school_year}
                       </p>
+                      <p className="mt-2 text-[10px] leading-4 text-muted-foreground">
+                        <span className="font-semibold text-foreground">
+                          Submission window
+                        </span>
+                        <br />
+                        {formatSubmissionDate(item.period.opened_at)} →{" "}
+                        {item.period.due_at
+                          ? formatSubmissionDate(item.period.due_at)
+                          : "No deadline"}
+                      </p>
                     </div>
                     <button
                       onClick={() =>
@@ -442,6 +476,10 @@ export function StudentHistoryConnected() {
             <AnimatePresence initial={false} mode="popLayout">
               {items.map(item => {
                 const name = personName(item.faculty.profile);
+                const late = isLateSubmission(
+                  item.submitted_at,
+                  item.period.due_at
+                );
                 return (
                   <motion.div
                     key={item.id}
@@ -473,9 +511,24 @@ export function StudentHistoryConnected() {
                             dateStyle: "long",
                           }).format(new Date(item.submitted_at))}
                         </p>
+                        <p className="mt-1 text-[10px] text-subtle">
+                          Due: {formatSubmissionDate(item.period.due_at)}
+                        </p>
                       </div>
-                      <span className="bg-info-muted px-2.5 py-1 text-[9px] font-extrabold text-info">
-                        Recorded
+                      <span
+                        className={`px-2.5 py-1 text-[9px] font-extrabold ${
+                          !item.period.due_at
+                            ? "bg-info-muted text-info"
+                            : late
+                              ? "bg-warning-muted text-warning-foreground"
+                              : "bg-success-muted text-success"
+                        }`}
+                      >
+                        {!item.period.due_at
+                          ? "No deadline"
+                          : late
+                            ? "Submitted late"
+                            : "Submitted on time"}
                       </span>
                     </div>
                   </motion.div>
@@ -631,6 +684,22 @@ export function EvaluationConnected({
             <p className="mt-2 text-[13px] text-primary-foreground">
               {assignment?.faculty.position} · {assignment?.faculty.department}
             </p>
+            <div className="mt-5 border-t border-primary-foreground/20 pt-4">
+              <p className="text-[10px] font-bold text-accent">
+                Submission window
+              </p>
+              <p className="mt-1 text-[12px] text-primary-foreground">
+                {formatSubmissionDate(assignment?.period.opened_at ?? null)} →{" "}
+                {assignment?.period.due_at
+                  ? formatSubmissionDate(assignment.period.due_at)
+                  : "No deadline"}
+              </p>
+              <p className="mt-1 text-[10px] leading-4 text-primary-foreground/80">
+                {assignment?.period.due_at
+                  ? "Responses after the due date are accepted but marked late."
+                  : "No deadline has been set for this evaluation period."}
+              </p>
+            </div>
           </div>
           <div className="sm:text-right">
             <p className="text-[12px] font-bold text-primary-foreground">

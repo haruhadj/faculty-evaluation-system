@@ -460,7 +460,9 @@ function DocumentationContent({
                 <Step number="6" title="Review evaluation forms">
                   Use the monitor to filter assignments by period, status, or
                   search term. Pending, overdue, submitted, and submitted-late
-                  states help identify follow-up work.
+                  states help identify follow-up work. Open a submitted response
+                  to review its ratings and comment, or remove it when a
+                  correction is required; removal is confirmed and recorded.
                 </Step>
                 <Step number="7" title="Review performance reports">
                   Filter by period or department, inspect response counts and
@@ -902,7 +904,7 @@ function DocumentationContent({
               ],
               [
                 "Can administrators delete records?",
-                "Yes. Deletion permanently removes the account, sign-in identity, assignments, evaluations, and academic history. A confirmation is required before deletion.",
+                "Administrators can permanently remove an account and its related records with confirmation. From the evaluation monitor, they can also remove one submitted response; that assignment becomes pending again and the action is recorded.",
               ],
               [
                 "What is the rating scale?",
