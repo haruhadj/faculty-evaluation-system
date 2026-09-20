@@ -863,26 +863,79 @@ async function facultySummary(c: any) {
   const periodId = c.req.query("periodId");
   const scoreQuery = supabase
     .from("evaluation_scores")
-    .select("rating, form:evaluation_forms!inner(faculty_id, period_id)")
+    .select("criteria_id, rating, form:evaluation_forms!inner(faculty_id, period_id)")
     .eq("form.faculty_id", facultyId);
   if (periodId) scoreQuery.eq("form.period_id", periodId);
 
-  const [summaryResult, scoreResult] = await Promise.all([
+  const historyQuery = supabase
+    .from("evaluation_scores")
+    .select(
+      "criteria_id, rating, criteria:criteria!inner(description), form:evaluation_forms!inner(faculty_id, period_id)"
+    )
+    .eq("form.faculty_id", facultyId);
+
+  const [summaryResult, scoreResult, historyResult] = await Promise.all([
     supabase.rpc("faculty_evaluation_summary", {
       p_faculty_id: facultyId,
       p_period_id: periodId || null,
     }),
     scoreQuery,
+    historyQuery,
   ]);
   const summary = unwrap<Record<string, unknown>>(summaryResult);
-  const scores = unwrap<Array<{ rating: number | string }>>(scoreResult);
+  const scores = unwrap<
+    Array<{ criteria_id: string; rating: number | string }>
+  >(scoreResult);
+  const historyScores = unwrap<
+    Array<{
+      criteria_id: string;
+      rating: number | string;
+      criteria: { description: string } | Array<{ description: string }> | null;
+      form: { period_id: string } | Array<{ period_id: string }> | null;
+    }>
+  >(historyResult);
   const ratingCounts = new Map([1, 2, 3, 4].map(rating => [rating, 0]));
+  const criterionRatingCounts = new Map<string, Map<number, number>>();
 
   scores.forEach(row => {
     const rating = Number(row.rating);
     if (ratingCounts.has(rating)) {
       ratingCounts.set(rating, (ratingCounts.get(rating) ?? 0) + 1);
     }
+
+    const criterionCounts = criterionRatingCounts.get(row.criteria_id) ?? new Map();
+    criterionCounts.set(rating, (criterionCounts.get(rating) ?? 0) + 1);
+    criterionRatingCounts.set(row.criteria_id, criterionCounts);
+  });
+
+  const criterionHistoryTotals = new Map<
+    string,
+    {
+      criterionId: string;
+      description: string;
+      periodId: string;
+      total: number;
+      count: number;
+    }
+  >();
+  historyScores.forEach(row => {
+    const criterion = Array.isArray(row.criteria)
+      ? row.criteria[0]
+      : row.criteria;
+    const form = Array.isArray(row.form) ? row.form[0] : row.form;
+    if (!criterion || !form) return;
+
+    const key = `${row.criteria_id}:${form.period_id}`;
+    const current = criterionHistoryTotals.get(key) ?? {
+      criterionId: row.criteria_id,
+      description: criterion.description,
+      periodId: form.period_id,
+      total: 0,
+      count: 0,
+    };
+    current.total += Number(row.rating);
+    current.count += 1;
+    criterionHistoryTotals.set(key, current);
   });
 
   return c.json({
@@ -890,6 +943,22 @@ async function facultySummary(c: any) {
       ...summary,
       responseDistribution: Array.from(ratingCounts.entries()).map(
         ([rating, count]) => ({ rating, count })
+      ),
+      criterionDistribution: Array.from(criterionRatingCounts.entries()).flatMap(
+        ([criterionId, counts]) =>
+          Array.from(counts.entries()).map(([rating, count]) => ({
+            criterionId,
+            rating,
+            count,
+          }))
+      ),
+      criterionHistory: Array.from(criterionHistoryTotals.values()).map(
+        ({ criterionId, description, periodId: historyPeriodId, total, count }) => ({
+          criterionId,
+          description,
+          periodId: historyPeriodId,
+          score: Number((total / count).toFixed(2)),
+        })
       ),
     },
   });

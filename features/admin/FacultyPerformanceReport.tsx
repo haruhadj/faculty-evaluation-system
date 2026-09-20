@@ -51,11 +51,28 @@ type CriterionScore = {
   score: number;
 };
 
+type CriterionChartDatum = CriterionScore & {
+  shortDescription: string;
+  chartLabel: string;
+  color?: string;
+};
+
 type FacultySummary = {
   overallScore: number | null;
   interpretation: string | null;
   criteria: CriterionScore[];
   responseDistribution?: Array<{ rating: number; count: number }>;
+  criterionDistribution?: Array<{
+    criterionId: string;
+    rating: number;
+    count: number;
+  }>;
+  criterionHistory?: Array<{
+    criterionId: string;
+    description: string;
+    periodId: string;
+    score: number;
+  }>;
 };
 
 type FacultyPerformanceReportProps = {
@@ -64,6 +81,7 @@ type FacultyPerformanceReportProps = {
 };
 
 type DimensionView = "overview" | "compare" | "trends" | "responses";
+type CriterionView = "ranked" | "categories" | "distribution" | "history";
 
 const dimensionViewOptions: Array<{ id: DimensionView; label: string }> = [
   { id: "overview", label: "Overview" },
@@ -78,6 +96,26 @@ const dimensionViewDescriptions: Record<DimensionView, string> = {
   trends: "Track overall score and response volume across completed evaluation periods.",
   responses: "See how submitted ratings are distributed across the four-point scale.",
 };
+
+const criterionViewOptions: Array<{ id: CriterionView; label: string }> = [
+  { id: "ranked", label: "Ranked" },
+  { id: "categories", label: "Categories" },
+  { id: "distribution", label: "Distribution" },
+  { id: "history", label: "History" },
+];
+
+const criterionViewDescriptions: Record<CriterionView, string> = {
+  ranked: "Ranked averages surface where the clearest strengths and attention areas sit.",
+  categories: "Group criterion averages by evaluation dimension to compare related signals.",
+  distribution: "See the aggregate spread of submitted ratings for every criterion.",
+  history: "Follow one criterion across completed evaluation periods.",
+};
+
+const categoryChartColors = [
+  "var(--primary)",
+  "var(--info)",
+  "var(--success)",
+];
 
 const chartTooltipStyle = {
   backgroundColor: "var(--popover)",
@@ -145,6 +183,8 @@ export function FacultyPerformanceReport({
   const requestedPeriodId = searchParams.get("periodId") ?? "";
   const [periodId, setPeriodId] = useState(requestedPeriodId);
   const [dimensionView, setDimensionView] = useState<DimensionView>("compare");
+  const [criterionView, setCriterionView] = useState<CriterionView>("ranked");
+  const [historyCriterionId, setHistoryCriterionId] = useState("");
   const periods = useQuery({
     queryKey: ["admin", "periods"],
     queryFn: () => api<{ data: Period[] }>("/evaluation-periods"),
@@ -200,7 +240,7 @@ export function FacultyPerformanceReport({
     }));
   }, [criteria]);
 
-  const criterionData = useMemo(
+  const criterionData = useMemo<CriterionChartDatum[]>(
     () =>
       criteria
         .map(criterion => ({
@@ -211,6 +251,105 @@ export function FacultyPerformanceReport({
         }))
         .sort((left, right) => left.score - right.score),
     [criteria]
+  );
+
+  const categoryCriterionData = useMemo(() => {
+    const categories = Array.from(
+      new Set(criterionData.map(criterion => criterion.category))
+    ).sort((left, right) => left.localeCompare(right));
+    const colorByCategory = new Map(
+      categories.map((category, index) => [
+        category,
+        categoryChartColors[index % categoryChartColors.length],
+      ])
+    );
+
+    return [...criterionData]
+      .sort(
+        (left, right) =>
+          left.category.localeCompare(right.category) || right.score - left.score
+      )
+      .map(criterion => ({
+        ...criterion,
+        color: colorByCategory.get(criterion.category) ?? "var(--primary)",
+      }));
+  }, [criterionData]);
+
+  const criterionDistributionData = useMemo(() => {
+    const countsByCriterion = new Map<string, Map<number, number>>();
+    (summary.data?.data.criterionDistribution ?? []).forEach(item => {
+      const counts = countsByCriterion.get(item.criterionId) ?? new Map();
+      counts.set(Number(item.rating), Number(item.count));
+      countsByCriterion.set(item.criterionId, counts);
+    });
+
+    return criterionData.map(criterion => {
+      const counts = countsByCriterion.get(criterion.id) ?? new Map();
+      const total = Array.from(counts.values()).reduce(
+        (sum, count) => sum + count,
+        0
+      );
+      const percentageFor = (rating: number) => {
+        const count = counts.get(rating) ?? 0;
+        return total ? Number(((count / total) * 100).toFixed(1)) : 0;
+      };
+
+      return {
+        ...criterion,
+        rating1: percentageFor(1),
+        rating2: percentageFor(2),
+        rating3: percentageFor(3),
+        rating4: percentageFor(4),
+      };
+    });
+  }, [criterionData, summary.data?.data.criterionDistribution]);
+
+  const historyCriterionOptions = useMemo(() => {
+    const historyByCriterion = new Map<
+      string,
+      { description: string; periods: Set<string> }
+    >();
+    (summary.data?.data.criterionHistory ?? []).forEach(point => {
+      const criterion = historyByCriterion.get(point.criterionId) ?? {
+        description: point.description,
+        periods: new Set<string>(),
+      };
+      criterion.periods.add(point.periodId);
+      historyByCriterion.set(point.criterionId, criterion);
+    });
+
+    return Array.from(historyByCriterion.entries())
+      .filter(([, criterion]) => criterion.periods.size >= 2)
+      .map(([id, criterion]) => ({ id, description: criterion.description }))
+      .sort((left, right) => left.description.localeCompare(right.description));
+  }, [summary.data?.data.criterionHistory]);
+
+  const activeHistoryCriterionId = historyCriterionOptions.some(
+    criterion => criterion.id === historyCriterionId
+  )
+    ? historyCriterionId
+    : (historyCriterionOptions[0]?.id ?? "");
+
+  const criterionHistoryData = useMemo(
+    () =>
+      (summary.data?.data.criterionHistory ?? [])
+        .filter(point => point.criterionId === activeHistoryCriterionId)
+        .map(point => {
+          const period = periods.data?.data.find(
+            candidate => candidate.id === point.periodId
+          );
+          return {
+            ...point,
+            period: formatPeriod(period, point.periodId),
+            order: periodOrder(period),
+          };
+        })
+        .sort((left, right) => left.order - right.order),
+    [
+      activeHistoryCriterionId,
+      periods.data?.data,
+      summary.data?.data.criterionHistory,
+    ]
   );
 
   const trendData = useMemo(
@@ -255,6 +394,15 @@ export function FacultyPerformanceReport({
 
   const hasTrendData = trendData.length >= 2;
   const hasResponseData = distributionData.some(item => item.count > 0);
+  const hasCriterionDistributionData = criterionDistributionData.some(
+    criterion =>
+      criterion.rating1 +
+        criterion.rating2 +
+        criterion.rating3 +
+        criterion.rating4 >
+      0
+  );
+  const hasCriterionHistoryData = historyCriterionOptions.length > 0;
   const availableDimensionViews = useMemo(
     () =>
       dimensionViewOptions.filter(view => {
@@ -270,6 +418,28 @@ export function FacultyPerformanceReport({
       setDimensionView("compare");
     }
   }, [availableDimensionViews, dimensionView]);
+
+  const availableCriterionViews = useMemo(
+    () =>
+      criterionViewOptions.filter(view => {
+        if (view.id === "distribution") return hasCriterionDistributionData;
+        if (view.id === "history") return hasCriterionHistoryData;
+        return true;
+      }),
+    [hasCriterionDistributionData, hasCriterionHistoryData]
+  );
+
+  useEffect(() => {
+    if (!availableCriterionViews.some(view => view.id === criterionView)) {
+      setCriterionView("ranked");
+    }
+  }, [availableCriterionViews, criterionView]);
+
+  useEffect(() => {
+    if (activeHistoryCriterionId !== historyCriterionId) {
+      setHistoryCriterionId(activeHistoryCriterionId);
+    }
+  }, [activeHistoryCriterionId, historyCriterionId]);
 
   const highestCriterion = criterionData.at(-1);
   const lowestCriterion = criterionData[0];
@@ -634,51 +804,204 @@ export function FacultyPerformanceReport({
 
             <ChartSection
               title="Criterion signal"
-              description="Ranked averages surface where the clearest strengths and attention areas sit."
+              description={criterionViewDescriptions[criterionView]}
               icon={BarChart3}
+              actions={
+                <div
+                  role="group"
+                  aria-label="Criterion signal chart view"
+                  className="inline-flex flex-wrap rounded-md border border-border bg-muted/40 p-1"
+                >
+                  {availableCriterionViews.map(view => (
+                    <button
+                      key={view.id}
+                      type="button"
+                      aria-pressed={criterionView === view.id}
+                      onClick={() => setCriterionView(view.id)}
+                      className={`rounded px-2.5 py-1.5 text-[10px] font-extrabold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                        criterionView === view.id
+                          ? "bg-card text-foreground shadow-sm"
+                          : "text-subtle hover:text-foreground"
+                      }`}
+                    >
+                      {view.label}
+                    </button>
+                  ))}
+                </div>
+              }
             >
-              <div className="h-[345px] w-full" aria-label="Horizontal bar chart of criterion scores">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={criterionData}
-                    layout="vertical"
-                    margin={{ top: 4, right: 18, bottom: 4, left: -6 }}
+              {criterionView === "history" && (
+                <label className="mb-4 flex max-w-sm flex-col gap-2 text-[10px] font-extrabold uppercase tracking-[0.12em] text-subtle">
+                  Criterion
+                  <select
+                    value={activeHistoryCriterionId}
+                    onChange={event => setHistoryCriterionId(event.target.value)}
+                    className="h-10 rounded-md border border-input bg-background px-3 text-[12px] font-semibold normal-case tracking-normal text-foreground"
                   >
-                    <CartesianGrid horizontal={false} stroke="var(--border)" />
-                    <XAxis
-                      type="number"
-                      domain={[1, 4]}
-                      ticks={[1, 2, 3, 4]}
-                      tick={{ fill: "var(--subtle)", fontSize: 9 }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-                    <YAxis
-                      type="category"
-                      dataKey="chartLabel"
-                      width={108}
-                      tickMargin={4}
-                      tick={{ fill: "var(--muted-foreground)", fontSize: 9 }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-                    <ReferenceLine x={2.5} stroke="var(--accent)" strokeDasharray="4 4" />
-                    <Bar dataKey="score" radius={[0, 3, 3, 0]}>
-                      {criterionData.map(criterion => (
-                        <Cell
-                          key={criterion.id}
-                          fill={criterion.score >= 3.25 ? "var(--success)" : criterion.score >= 2.5 ? "var(--primary)" : "var(--warning)"}
-                        />
-                      ))}
-                    </Bar>
-                    <Tooltip contentStyle={chartTooltipStyle} />
-                  </BarChart>
+                    {historyCriterionOptions.map(criterion => (
+                      <option key={criterion.id} value={criterion.id}>
+                        {criterion.description}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <div
+                className="h-[345px] w-full"
+                role="img"
+                aria-label={`${criterionView} chart of criterion evaluation data`}
+              >
+                <ResponsiveContainer width="100%" height="100%">
+                  {criterionView === "ranked" || criterionView === "categories" ? (
+                    <BarChart
+                      data={
+                        criterionView === "ranked"
+                          ? criterionData
+                          : categoryCriterionData
+                      }
+                      layout="vertical"
+                      margin={{ top: 4, right: 18, bottom: 4, left: -6 }}
+                    >
+                      <CartesianGrid horizontal={false} stroke="var(--border)" />
+                      <XAxis
+                        type="number"
+                        domain={[1, 4]}
+                        ticks={[1, 2, 3, 4]}
+                        tick={{ fill: "var(--subtle)", fontSize: 9 }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        type="category"
+                        dataKey="chartLabel"
+                        width={108}
+                        tickMargin={4}
+                        tick={{ fill: "var(--muted-foreground)", fontSize: 9 }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <ReferenceLine x={2.5} stroke="var(--accent)" strokeDasharray="4 4" />
+                      <Bar dataKey="score" radius={[0, 3, 3, 0]}>
+                        {(criterionView === "ranked"
+                          ? criterionData
+                          : categoryCriterionData
+                        ).map(criterion => (
+                          <Cell
+                            key={criterion.id}
+                            fill={
+                              criterionView === "ranked"
+                                ? criterion.score >= 3.25
+                                  ? "var(--success)"
+                                  : criterion.score >= 2.5
+                                    ? "var(--primary)"
+                                    : "var(--warning)"
+                                : criterion.color ?? "var(--primary)"
+                            }
+                          />
+                        ))}
+                      </Bar>
+                      <Tooltip contentStyle={chartTooltipStyle} />
+                    </BarChart>
+                  ) : criterionView === "distribution" ? (
+                    <BarChart
+                      data={criterionDistributionData}
+                      layout="vertical"
+                      margin={{ top: 4, right: 18, bottom: 4, left: -6 }}
+                    >
+                      <CartesianGrid horizontal={false} stroke="var(--border)" />
+                      <XAxis
+                        type="number"
+                        domain={[0, 100]}
+                        ticks={[0, 25, 50, 75, 100]}
+                        tickFormatter={value => `${value}%`}
+                        tick={{ fill: "var(--subtle)", fontSize: 9 }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        type="category"
+                        dataKey="chartLabel"
+                        width={108}
+                        tickMargin={4}
+                        tick={{ fill: "var(--muted-foreground)", fontSize: 9 }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <Bar dataKey="rating1" stackId="ratings" name="1 · Strongly Disagree" fill="var(--destructive)" />
+                      <Bar dataKey="rating2" stackId="ratings" name="2 · Disagree" fill="var(--warning)" />
+                      <Bar dataKey="rating3" stackId="ratings" name="3 · Agree" fill="var(--info)" />
+                      <Bar dataKey="rating4" stackId="ratings" name="4 · Strongly Agree" fill="var(--success)" />
+                      <Tooltip contentStyle={chartTooltipStyle} />
+                    </BarChart>
+                  ) : (
+                    <LineChart
+                      data={criterionHistoryData}
+                      margin={{ top: 8, right: 12, bottom: 8, left: -18 }}
+                    >
+                      <CartesianGrid stroke="var(--border)" vertical={false} />
+                      <XAxis
+                        dataKey="period"
+                        tick={{ fill: "var(--subtle)", fontSize: 9 }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        domain={[1, 4]}
+                        ticks={[1, 2, 3, 4]}
+                        tick={{ fill: "var(--subtle)", fontSize: 9 }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <ReferenceLine y={2.5} stroke="var(--accent)" strokeDasharray="4 4" />
+                      <Line
+                        type="monotone"
+                        dataKey="score"
+                        name="Criterion average"
+                        stroke="var(--primary)"
+                        strokeWidth={3}
+                        dot={{
+                          fill: "var(--primary)",
+                          r: 4,
+                          strokeWidth: 2,
+                          stroke: "var(--card)",
+                        }}
+                        activeDot={{ r: 6 }}
+                      />
+                      <Tooltip contentStyle={chartTooltipStyle} />
+                    </LineChart>
+                  )}
                 </ResponsiveContainer>
               </div>
-              <p className="border-t border-border pt-4 text-[10px] leading-relaxed text-subtle">
-                The gold reference line marks the lower edge of the “Agree”
-                interpretation band at 2.50.
-              </p>
+              {criterionView === "categories" && (
+                <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-border pt-4 text-[10px] font-bold text-subtle">
+                  {Array.from(
+                    new Map(
+                      categoryCriterionData.map(criterion => [
+                        criterion.category,
+                        criterion.color,
+                      ])
+                    ).entries()
+                  ).map(([category, color]) => (
+                    <span key={category} className="inline-flex items-center gap-2">
+                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
+                      {category}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {criterionView === "distribution" && (
+                <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-border pt-4 text-[10px] font-bold text-subtle">
+                  <span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-destructive" /> 1 · Strongly Disagree</span>
+                  <span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-warning" /> 2 · Disagree</span>
+                  <span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-info" /> 3 · Agree</span>
+                  <span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-success" /> 4 · Strongly Agree</span>
+                </div>
+              )}
+              {criterionView !== "distribution" && (
+                <p className="border-t border-border pt-4 text-[10px] leading-relaxed text-subtle">
+                  The gold reference line marks the lower edge of the “Agree” interpretation band at 2.50.
+                </p>
+              )}
             </ChartSection>
           </div>
 
