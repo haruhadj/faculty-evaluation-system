@@ -37,9 +37,10 @@ export function registerAuthentication(api: Hono<ApiEnvironment>) {
       throwAuthenticationError(error);
     }
 
+    const requestPath = context.req.path.replace(/^\/api(?=\/)/, "");
     if (
       context.get("profile").must_change_password &&
-      !["/auth/me", "/auth/password"].includes(context.req.path)
+      !["/auth/me", "/auth/password"].includes(requestPath)
     ) {
       return context.json(
         {

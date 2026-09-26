@@ -47,6 +47,9 @@ describe("live password-change gate", () => {
     await expect(status.json()).resolves.toMatchObject({
       password_change_required: true,
     });
+
+    const proxiedStatus = await request("/api/auth/me");
+    expect(proxiedStatus.status).toBe(404);
   });
 
   it("keeps the account restricted if clearing its database flag fails", async () => {
