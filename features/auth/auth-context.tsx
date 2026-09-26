@@ -34,7 +34,7 @@ export type AuthContextValue = {
   linkGoogleIdentity: () => Promise<void>;
   unlinkGoogleIdentity: () => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
-  updatePassword: (password: string) => Promise<void>;
+  updatePassword: (password: string) => Promise<boolean>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 };
@@ -289,41 +289,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const updatePassword = useCallback(
-    async (password: string) => {
-      setLoading(true);
-      setError(null);
-
-      try {
-        await api("/auth/password", {
-          method: "PATCH",
-          body: JSON.stringify({ password }),
-        });
-        const signedOut = await supabase.auth.signOut({ scope: "global" });
-        if (
-          signedOut.error &&
-          !/session.*(missing|not found|invalid)/i.test(signedOut.error.message)
-        ) {
-          throw signedOut.error;
-        }
-        await loadProfile(null);
-        setRecoveryMode(false);
-      } catch (cause) {
-        setError(getErrorMessage(cause, "Password could not be changed"));
-        throw cause;
-      } finally {
-        setLoading(false);
-      }
-    },
-    [loadProfile]
-  );
-
-  const signOut = useCallback(async () => {
-    await supabase.auth.signOut();
-    await loadProfile(null);
-    setRecoveryMode(false);
-  }, [loadProfile]);
-
   const refreshProfile = useCallback(async () => {
     if (!session) return;
 
@@ -336,6 +301,53 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMustChangePassword(result.password_change_required);
     setGoogleIdentity(result.google_identity);
   }, [session]);
+
+  const updatePassword = useCallback(
+    async (password: string) => {
+      setLoading(true);
+      setError(null);
+
+      try {
+        const result = await api<{ sign_out_required: boolean }>(
+          "/auth/password",
+          {
+            method: "PATCH",
+            body: JSON.stringify({ password }),
+          }
+        );
+        if (result.sign_out_required) {
+          const signedOut = await supabase.auth.signOut({ scope: "global" });
+          if (
+            signedOut.error &&
+            !/session.*(missing|not found|invalid)/i.test(
+              signedOut.error.message
+            )
+          ) {
+            throw signedOut.error;
+          }
+          await loadProfile(null);
+          setRecoveryMode(false);
+          return true;
+        }
+
+        await refreshProfile();
+        setRecoveryMode(false);
+        return false;
+      } catch (cause) {
+        setError(getErrorMessage(cause, "Password could not be changed"));
+        throw cause;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [loadProfile, refreshProfile]
+  );
+
+  const signOut = useCallback(async () => {
+    await supabase.auth.signOut();
+    await loadProfile(null);
+    setRecoveryMode(false);
+  }, [loadProfile]);
 
   const value = useMemo(
     () => ({

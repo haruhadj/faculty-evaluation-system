@@ -56,6 +56,7 @@ api.get("/auth/me", c =>
 api.patch("/auth/password", zValidator("json", passwordSchema), async c => {
   const admin = adminClientOrThrow();
   const id = c.get("user").id;
+  const isInitialPasswordSetup = c.get("profile").must_change_password;
   const changed = await admin.auth.admin.updateUserById(id, {
     password: c.req.valid("json").password,
   });
@@ -72,7 +73,10 @@ api.patch("/auth/password", zValidator("json", passwordSchema), async c => {
       message:
         "Password changed, but account setup could not finish. Contact an administrator.",
     });
-  return c.json({ success: true, sign_out_required: true });
+  return c.json({
+    success: true,
+    sign_out_required: !isInitialPasswordSetup,
+  });
 });
 api.put("/auth/identity-state", async c => {
   const googleIdentity = getGoogleIdentity(c.get("user"));

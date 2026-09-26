@@ -253,8 +253,8 @@ export function ResetPasswordPage() {
       return;
     }
     try {
-      await updatePassword(password);
-      setUpdated(true);
+      const signInRequired = await updatePassword(password);
+      if (signInRequired) setUpdated(true);
     } catch (cause) {
       setFormError(
         cause instanceof Error ? cause.message : "Password update failed"
