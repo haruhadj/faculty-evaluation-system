@@ -4,6 +4,7 @@ import {
   type User,
 } from "@supabase/supabase-js";
 import type { Role } from "@shared/schemas";
+import { isLegacySchemaError } from "./schema-compat";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
@@ -13,6 +14,7 @@ export type AuthProfile = {
   full_name: string;
   role: Role;
   archived_at?: string | null;
+  must_change_password?: boolean;
 };
 
 function assertSupabaseConfig() {
@@ -43,11 +45,37 @@ export async function authenticate(
   const { data: auth, error: authError } =
     await supabase.auth.getUser(accessToken);
   if (authError || !auth.user) throw new Error("UNAUTHENTICATED");
-  const { data: profile, error: profileError } = await supabase
+  let { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("id, full_name, role, archived_at")
+    .select("id, full_name, role, archived_at, must_change_password")
     .eq("id", auth.user.id)
     .single();
+  if (profileError || !profile) {
+    const admin = createAdminClient();
+    if (admin) {
+      const result = await admin
+        .from("profiles")
+        .select("id, full_name, role, archived_at, must_change_password")
+        .eq("id", auth.user.id)
+        .single();
+      profile = result.data;
+      profileError = result.error;
+    }
+  }
+  // This branch can be previewed against a database that has not yet received
+  // the additive password-gate migration. Once the column exists, the live
+  // database value remains the sole authorization source of truth.
+  if (isLegacySchemaError(profileError)) {
+    const legacyProfile = await supabase
+      .from("profiles")
+      .select("id, full_name, role, archived_at")
+      .eq("id", auth.user.id)
+      .single();
+    profile = legacyProfile.data
+      ? { ...legacyProfile.data, must_change_password: false }
+      : null;
+    profileError = legacyProfile.error;
+  }
   if (profileError || !profile) throw new Error("PROFILE_NOT_FOUND");
   if (profile.archived_at) throw new Error("PROFILE_ARCHIVED");
   return { user: auth.user, profile: profile as AuthProfile, supabase };

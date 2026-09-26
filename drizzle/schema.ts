@@ -24,6 +24,7 @@ export const profiles = pgTable("profiles", {
   id: uuid("id").primaryKey(),
   fullName: text("full_name").notNull(),
   role: profileRole("role").notNull(),
+  mustChangePassword: boolean("must_change_password").default(false).notNull(),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
@@ -93,12 +94,13 @@ export const evaluationPeriods = pgTable(
     semester: text("semester").notNull(),
     dueAt: timestamp("due_at", { withTimezone: true }),
     openedAt: timestamp("opened_at", { withTimezone: true }),
+    state: text("state").default("draft").notNull(),
     isActive: boolean("is_active").default(true).notNull(),
   },
   table => [
-    uniqueIndex("one_active_evaluation_period")
-      .on(table.isActive)
-      .where(sql`${table.isActive} = true`),
+    uniqueIndex("one_operational_evaluation_period")
+      .on(sql`true`)
+      .where(sql`${table.state} in ('open', 'frozen')`),
   ]
 );
 

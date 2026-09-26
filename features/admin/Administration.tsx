@@ -50,11 +50,18 @@ type Account = {
   email: string | null;
   last_sign_in_at: string | null;
   password_change_required: boolean;
+  access_state:
+    | "archived"
+    | "password_change_required"
+    | "active"
+    | "invitation_pending"
+    | "admin_provisioned_never_signed_in";
 };
 type Period = {
   id: string;
   school_year: string;
   semester: string;
+  state: "draft" | "open" | "frozen" | "closed";
   is_active: boolean;
   opened_at: string | null;
   due_at: string | null;
@@ -263,11 +270,15 @@ export function DeleteAccount({ id, name }: { id: string; name: string }) {
 export function CredentialActions({
   id,
   email,
+  name,
+  role,
   archived = false,
   compact = false,
 }: {
   id: string;
   email?: string | null;
+  name?: string;
+  role?: string;
   archived?: boolean;
   compact?: boolean;
 }) {
@@ -322,9 +333,15 @@ export function CredentialActions({
                 autoComplete: "email",
                 value: email ?? "",
               },
+              {
+                name: "confirmEmail",
+                label: "Enter new email again",
+                type: "email",
+                autoComplete: "off",
+              },
             ]}
             schema={emailSchema}
-            description="This becomes the user’s sign-in and password-recovery email."
+            description={`Changing ${name ?? "this account"}${role ? ` (${role})` : ""}'s email immediately changes their sign-in and recovery destination. This does not verify mailbox ownership.`}
             trigger={
               <DropdownMenuItem>
                 <Mail className="size-4" />
@@ -366,9 +383,15 @@ export function CredentialActions({
             autoComplete: "email",
             value: email ?? "",
           },
+          {
+            name: "confirmEmail",
+            label: "Enter new email again",
+            type: "email",
+            autoComplete: "off",
+          },
         ]}
         schema={emailSchema}
-        description="This becomes the user’s sign-in and password-recovery email."
+        description={`Changing ${name ?? "this account"}${role ? ` (${role})` : ""}'s email immediately changes their sign-in and recovery destination. This does not verify mailbox ownership.`}
       />
     </>
   );
@@ -394,12 +417,14 @@ export function PeriodAdministration() {
     { name: "schoolYear", label: "School year", value: p?.school_year },
     { name: "semester", label: "Semester", value: p?.semester },
     {
-      name: "isActive",
+      name: "state",
       label: "Status",
-      value: String(p?.is_active ?? false),
+      value: p?.state ?? "draft",
       options: [
-        { value: "false", label: "Closed / draft" },
-        { value: "true", label: "Open" },
+        { value: "draft", label: "Draft" },
+        { value: "open", label: "Open" },
+        { value: "frozen", label: "Frozen — no submissions or reports" },
+        { value: "closed", label: "Closed — eligible reports released" },
       ],
     },
     {
@@ -418,7 +443,6 @@ export function PeriodAdministration() {
   ];
   const convert = (v: Record<string, string>) => ({
     ...v,
-    isActive: v.isActive === "true",
     dueAt: v.dueAt ? new Date(v.dueAt).toISOString() : null,
   });
   const people = accounts.data?.data.filter(p => !p.archived_at) ?? [];
@@ -537,7 +561,7 @@ export function PeriodAdministration() {
           >
             <div>
               <p>
-                {p.semester} {p.school_year} · {p.is_active ? "Open" : "Closed"}
+                {p.semester} {p.school_year} · {p.state}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
                 Submission window: {formatPeriodDate(p.opened_at)} →{" "}
@@ -566,6 +590,9 @@ export function RecentActivity() {
       api<{
         data: {
           id: string;
+          actor_name: string;
+          target_name: string | null;
+          reason_category: string | null;
           entity: string;
           action: string;
           created_at: string;
@@ -585,7 +612,11 @@ export function RecentActivity() {
           {result.data?.data.map(a => (
             <li className="flex justify-between gap-4 py-2" key={a.id}>
               <span>
-                {a.entity.replaceAll("_", " ")} · {a.action.toLowerCase()}
+                {a.actor_name} · {a.action.replaceAll("_", " ").toLowerCase()}
+                {a.target_name ? ` · ${a.target_name}` : ""}
+                {a.reason_category
+                  ? ` · ${a.reason_category.replaceAll("_", " ")}`
+                  : ""}
               </span>
               <time>{new Date(a.created_at).toLocaleString()}</time>
             </li>
@@ -617,8 +648,8 @@ export function AccountAdministration() {
           ]}
         />
         <p className="text-sm text-muted-foreground">
-          Creating an administrator sends an invitation. Deleting an account
-          permanently removes its sign-in identity and academic history.
+          Creating an administrator sends an invitation. Accounts with
+          assignment or evaluation history must be archived, not deleted.
         </p>
         {accounts.error && <p role="alert">{accounts.error.message}</p>}
         <ul className="divide-y">
@@ -633,19 +664,24 @@ export function AccountAdministration() {
                   · {account.role} · {account.email ?? "No email"}
                 </span>
                 <span className="block text-xs text-muted-foreground">
-                  {account.archived_at
-                    ? "Archived"
-                    : account.password_change_required
-                      ? "Active · Password change required"
-                      : account.last_sign_in_at
-                        ? "Active · Ready"
-                        : "Active · Invitation pending"}
+                  {
+                    {
+                      archived: "Archived",
+                      password_change_required: "Password change required",
+                      active: "Active",
+                      invitation_pending: "Invitation pending",
+                      admin_provisioned_never_signed_in:
+                        "Admin-provisioned — never signed in",
+                    }[account.access_state]
+                  }
                 </span>
               </span>
               <div className="flex flex-wrap justify-end gap-2">
                 <CredentialActions
                   id={account.id}
                   email={account.email}
+                  name={account.full_name}
+                  role={account.role}
                   archived={Boolean(account.archived_at)}
                 />
                 <DeleteAccount id={account.id} name={account.full_name} />

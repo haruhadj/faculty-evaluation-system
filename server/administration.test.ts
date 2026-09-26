@@ -68,6 +68,7 @@ describe("credential administration", () => {
 
     const response = await request(`/admin/accounts/${accountId}/email`, {
       email: "  NEW@example.com ",
+      confirmEmail: "new@example.com",
     });
 
     expect(response.status).toBe(200);
@@ -77,6 +78,7 @@ describe("credential administration", () => {
     });
     expect(insertActivity).toHaveBeenCalledWith({
       actor_id: actorId,
+      target_id: accountId,
       entity: "auth.users",
       action: "EMAIL_CHANGED",
     });
@@ -88,6 +90,13 @@ describe("credential administration", () => {
       error: null,
     });
     const insertActivity = vi.fn().mockResolvedValue({ error: null });
+    const restricted = vi.fn().mockReturnValue({
+      eq: () => ({
+        select: () => ({
+          single: async () => ({ data: { id: accountId }, error: null }),
+        }),
+      }),
+    });
     mocks.createAdminClient.mockReturnValue({
       auth: {
         admin: {
@@ -103,7 +112,7 @@ describe("credential administration", () => {
           updateUserById,
         },
       },
-      from: () => ({ insert: insertActivity }),
+      from: () => ({ insert: insertActivity, update: restricted }),
     });
 
     const response = await request(`/admin/accounts/${accountId}/password`, {
@@ -113,13 +122,11 @@ describe("credential administration", () => {
     expect(response.status).toBe(200);
     expect(updateUserById).toHaveBeenCalledWith(accountId, {
       password: "Temporary-N0t-logged!",
-      user_metadata: {
-        full_name: "A User",
-        force_password_change: true,
-      },
     });
+    expect(restricted).toHaveBeenCalledWith({ must_change_password: true });
     expect(insertActivity).toHaveBeenCalledWith({
       actor_id: actorId,
+      target_id: accountId,
       entity: "auth.users",
       action: "PASSWORD_RESET",
     });

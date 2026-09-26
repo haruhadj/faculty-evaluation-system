@@ -1,0 +1,108 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  authenticate: vi.fn(),
+  createAdminClient: vi.fn(),
+}));
+vi.mock("./supabase", () => mocks);
+import { api } from "./app";
+
+const userId = "00000000-0000-4000-8000-000000000001";
+
+function request(path: string, method = "GET", body?: unknown) {
+  return api.request(path, {
+    method,
+    headers: {
+      Authorization: "Bearer active-token",
+      ...(body ? { "Content-Type": "application/json" } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+}
+
+describe("live password-change gate", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.authenticate.mockResolvedValue({
+      user: { id: userId, email: "student@example.test" },
+      profile: {
+        id: userId,
+        full_name: "Test Student",
+        role: "student",
+        must_change_password: true,
+      },
+      supabase: {},
+    });
+  });
+
+  it("blocks ordinary API access while still allowing account status", async () => {
+    const blocked = await request("/evaluations/pending");
+    expect(blocked.status).toBe(403);
+    await expect(blocked.json()).resolves.toMatchObject({
+      code: "PASSWORD_CHANGE_REQUIRED",
+    });
+
+    const status = await request("/auth/me");
+    expect(status.status).toBe(200);
+    await expect(status.json()).resolves.toMatchObject({
+      password_change_required: true,
+    });
+  });
+
+  it("keeps the account restricted if clearing its database flag fails", async () => {
+    const updateUserById = vi.fn().mockResolvedValue({ error: null });
+    const updateProfile = vi.fn().mockReturnValue({
+      eq: () => ({
+        select: () => ({
+          single: async () => ({
+            data: null,
+            error: { message: "database unavailable" },
+          }),
+        }),
+      }),
+    });
+    mocks.createAdminClient.mockReturnValue({
+      auth: { admin: { updateUserById } },
+      from: () => ({ update: updateProfile }),
+    });
+
+    const response = await request("/auth/password", "PATCH", {
+      password: "A sufficiently long password!",
+    });
+    expect(response.status).toBe(503);
+    expect(updateUserById).toHaveBeenCalledWith(userId, {
+      password: "A sufficiently long password!",
+    });
+    expect(updateProfile).toHaveBeenCalledWith({ must_change_password: false });
+  });
+});
+
+describe("response confidentiality endpoints", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.authenticate.mockResolvedValue({
+      user: { id: userId },
+      profile: { id: userId, role: "admin", must_change_password: false },
+      supabase: {},
+    });
+  });
+
+  it("does not expose an individual response to administrators", async () => {
+    const response = await request(
+      "/evaluations/00000000-0000-4000-8000-000000000009"
+    );
+    expect(response.status).toBe(404);
+  });
+
+  it("rejects free-text reset notes and invalid reason categories", async () => {
+    const path = "/evaluations/00000000-0000-4000-8000-000000000009/reset";
+    const withNote = await request(path, "POST", {
+      reason_category: "technical_issue",
+      note: "A student name must not enter the audit log",
+    });
+    expect(withNote.status).toBe(400);
+
+    const invalid = await request(path, "POST", { reason_category: "other" });
+    expect(invalid.status).toBe(400);
+  });
+});

@@ -260,8 +260,7 @@ export function ResetPasswordPage() {
           {updated ? (
             <>
               <p className="mt-3 text-[13px] leading-6 text-muted-foreground">
-                Your password has been updated. You can continue to your
-                workspace.
+                Your password has been updated. Sign in again to continue.
               </p>
               <a
                 href="/login"

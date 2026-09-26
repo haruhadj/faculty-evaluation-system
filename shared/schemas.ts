@@ -12,9 +12,18 @@ export const passwordSchema = z.object({
   password: z.string().min(8).max(128),
 });
 
-export const emailSchema = z.object({
-  email: z.string().trim().pipe(z.email()),
-});
+export const emailSchema = z
+  .object({
+    email: z.string().trim().pipe(z.email()),
+    confirmEmail: z.string().trim().pipe(z.email()),
+  })
+  .refine(
+    value => value.email.toLowerCase() === value.confirmEmail.toLowerCase(),
+    {
+      path: ["confirmEmail"],
+      message: "Email addresses must match",
+    }
+  );
 
 export const createFacultySchema = z.object({
   fullName: z.string().trim().min(2).max(120),
@@ -73,11 +82,20 @@ export const categorySchema = z.object({
 });
 
 export const resourceIdSchema = z.object({ id: z.uuid() });
+export const resetSubmissionSchema = z.strictObject({
+  reason_category: z.enum([
+    "technical_issue",
+    "accidental_submission",
+    "student_requested_reset",
+    "authorized_test_reset",
+    "administrative_correction",
+  ]),
+});
 export const archiveSchema = z.object({ archived: z.boolean() });
 export const periodSchema = z.object({
   schoolYear: z.string().trim().min(4).max(30),
   semester: z.string().trim().min(1).max(80),
-  isActive: z.boolean(),
+  state: z.enum(["draft", "open", "frozen", "closed"]),
   dueAt: z.iso.datetime({ offset: true }).nullable(),
 });
 export const assignmentSchema = z.object({
