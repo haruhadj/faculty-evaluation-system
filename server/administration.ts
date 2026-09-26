@@ -14,6 +14,7 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import type { AuthProfile } from "./supabase";
 import { adminClientOrThrow } from "./http";
 import { deleteAccount } from "./account-deletion";
+import { isLegacySchemaError } from "./schema-compat";
 
 export const administration = new Hono<{
   Variables: {
@@ -34,10 +35,13 @@ administration.use("*", async (c, next) => {
     throw new HTTPException(403, { message: "Administrator access required" });
   await next();
 });
-function checked<T>(result: { data: T; error: { message: string } | null }) {
+function checked<T>(result: {
+  data: T | null;
+  error: { message: string } | null;
+}) {
   if (result.error)
     throw new HTTPException(400, { message: result.error.message });
-  return result.data;
+  return result.data as T;
 }
 administration.get("/accounts", async c =>
   c.json({ data: await listAccounts(c) })
@@ -143,24 +147,59 @@ administration.patch(
   }
 );
 administration.get("/activity", async c => {
-  const rows =
-    checked(
-      await c
-        .get("supabase")
-        .from("admin_activity")
-        .select(
-          "id,actor_id,target_id,entity,action,reason_category,created_at"
-        )
-        .order("created_at", { ascending: false })
-        .limit(20)
-    ) ?? [];
+  const supabase = c.get("supabase");
+  let result: any = await supabase
+    .from("admin_activity")
+    .select("id,actor_id,target_id,entity,action,reason_category,created_at")
+    .order("created_at", { ascending: false })
+    .limit(20);
+  let legacy = false;
+  if (isLegacySchemaError(result.error)) {
+    legacy = true;
+    result = await supabase
+      .from("admin_activity")
+      .select("id,actor_id,entity,action,created_at")
+      .order("created_at", { ascending: false })
+      .limit(20);
+  }
+  const rows = checked<any[]>(result) ?? [];
+  if (legacy) {
+    const actorIds = [
+      ...new Set(rows.map(row => row.actor_id).filter(Boolean)),
+    ] as string[];
+    const profiles = actorIds.length
+      ? await supabase
+          .from("profiles")
+          .select("id,full_name")
+          .in("id", actorIds)
+      : { data: [], error: null };
+    const actorNames = new Map(
+      (profiles.data ?? []).map(
+        (profile: { id: string; full_name: string }) => [
+          profile.id,
+          profile.full_name,
+        ]
+      )
+    );
+    return c.json({
+      data: rows.map(row => ({
+        ...row,
+        target_id: null,
+        reason_category: null,
+        actor_name: row.actor_id
+          ? (actorNames.get(row.actor_id) ?? "Account")
+          : "System",
+        target_name: null,
+      })),
+    });
+  }
   const ids = [
     ...new Set(
       rows.flatMap(row => [row.actor_id, row.target_id]).filter(Boolean)
     ),
   ] as string[];
   const people = ids.length
-    ? (checked(
+    ? (checked<any[]>(
         await adminClientOrThrow()
           .from("profiles")
           .select("id,full_name")
@@ -182,7 +221,7 @@ administration.get("/activity", async c => {
 });
 
 async function requireActiveAccount(c: AdministrationContext, id: string) {
-  const profile = checked(
+  const profile = checked<{ id: string; archived_at: string | null } | null>(
     await c
       .get("supabase")
       .from("profiles")
@@ -197,27 +236,37 @@ async function requireActiveAccount(c: AdministrationContext, id: string) {
 }
 
 async function listAccounts(c: AdministrationContext) {
-  const profiles = checked(
-    await c
-      .get("supabase")
+  const supabase = c.get("supabase");
+  let result: any = await supabase
+    .from("profiles")
+    .select("id,full_name,role,archived_at,must_change_password")
+    .order("full_name");
+  let legacy = false;
+  if (isLegacySchemaError(result.error)) {
+    legacy = true;
+    result = await supabase
       .from("profiles")
-      .select("id,full_name,role,archived_at,must_change_password")
-      .order("full_name")
-  ) as Array<{
+      .select("id,full_name,role,archived_at")
+      .order("full_name");
+  }
+  const profiles = (checked(result) ?? []) as Array<{
     id: string;
     full_name: string;
     role: string;
     archived_at: string | null;
-    must_change_password: boolean;
+    must_change_password?: boolean;
   }>;
   const authUsers = await listAuthUsers(adminClientOrThrow());
   const usersById = new Map(authUsers.map(user => [user.id, user]));
 
   return profiles.map(profile => {
     const user = usersById.get(profile.id);
+    const passwordChangeRequired = legacy
+      ? Boolean(user?.user_metadata?.force_password_change)
+      : Boolean(profile.must_change_password);
     const accessState = profile.archived_at
       ? "archived"
-      : profile.must_change_password
+      : passwordChangeRequired
         ? "password_change_required"
         : user?.last_sign_in_at
           ? "active"
@@ -229,7 +278,7 @@ async function listAccounts(c: AdministrationContext) {
       access_state: accessState,
       email: user?.email ?? null,
       last_sign_in_at: user?.last_sign_in_at ?? null,
-      password_change_required: profile.must_change_password,
+      password_change_required: passwordChangeRequired,
     };
   });
 }
@@ -341,7 +390,7 @@ administration.post(
   async c => {
     const rule = c.req.valid("json");
     const supabase = c.get("supabase");
-    const period = checked(
+    const period = checked<{ id: string; is_active: boolean } | null>(
       await supabase
         .from("evaluation_periods")
         .select("id, is_active")
@@ -355,7 +404,7 @@ administration.post(
         message: "Bulk assignments are available only for the open period",
       });
 
-    const savedRule = checked(
+    const savedRule = checked<{ id: string }>(
       await supabase
         .from("evaluation_assignment_rules")
         .upsert(

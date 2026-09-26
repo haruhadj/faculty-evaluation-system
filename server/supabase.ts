@@ -4,6 +4,7 @@ import {
   type User,
 } from "@supabase/supabase-js";
 import type { Role } from "@shared/schemas";
+import { isLegacySchemaError } from "./schema-compat";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
@@ -60,6 +61,20 @@ export async function authenticate(
       profile = result.data;
       profileError = result.error;
     }
+  }
+  // This branch can be previewed against a database that has not yet received
+  // the additive password-gate migration. Once the column exists, the live
+  // database value remains the sole authorization source of truth.
+  if (isLegacySchemaError(profileError)) {
+    const legacyProfile = await supabase
+      .from("profiles")
+      .select("id, full_name, role, archived_at")
+      .eq("id", auth.user.id)
+      .single();
+    profile = legacyProfile.data
+      ? { ...legacyProfile.data, must_change_password: false }
+      : null;
+    profileError = legacyProfile.error;
   }
   if (profileError || !profile) throw new Error("PROFILE_NOT_FOUND");
   if (profile.archived_at) throw new Error("PROFILE_ARCHIVED");

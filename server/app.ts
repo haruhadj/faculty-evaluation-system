@@ -35,6 +35,7 @@ import {
   unwrap,
   type ApiEnvironment,
 } from "./http";
+import { isLegacySchemaError } from "./schema-compat";
 
 export const api = new Hono<ApiEnvironment>();
 
@@ -300,6 +301,10 @@ async function requireReportsEnabled(
   next: Parameters<MiddlewareHandler<ApiEnvironment>>[1]
 ) {
   const state = await c.get("supabase").rpc("reports_enabled");
+  if (isLegacySchemaError(state.error)) {
+    await next();
+    return;
+  }
   if (state.error || state.data !== true)
     throw new HTTPException(503, {
       message: "Reports are temporarily unavailable",
@@ -583,13 +588,28 @@ async function listCategories(c: any) {
 }
 
 async function listEvaluationPeriods(c: any) {
-  const data = unwrap(
-    await c
-      .get("supabase")
+  const supabase = c.get("supabase");
+  let result = await supabase
+    .from("evaluation_periods")
+    .select("id, school_year, semester, state, is_active, due_at, opened_at")
+    .order("is_active", { ascending: false });
+  if (isLegacySchemaError(result.error)) {
+    result = await supabase
       .from("evaluation_periods")
-      .select("id, school_year, semester, state, is_active, due_at, opened_at")
-      .order("is_active", { ascending: false })
-  );
+      .select("id, school_year, semester, is_active, due_at, opened_at")
+      .order("is_active", { ascending: false });
+    if (!result.error) {
+      result.data = result.data.map((period: any) => ({
+        ...period,
+        state: period.is_active
+          ? "open"
+          : period.opened_at
+            ? "closed"
+            : "draft",
+      }));
+    }
+  }
+  const data = unwrap(result);
   return c.json({ data });
 }
 
@@ -1056,9 +1076,22 @@ async function facultyPerformanceReport(c: any) {
 }
 
 async function getReleasedPeriodIds(admin: SupabaseClient, facultyId?: string) {
-  const periods = unwrap(
-    await admin.from("evaluation_periods").select("id").eq("state", "closed")
-  ) as Array<{ id: string }>;
+  let periodResult = await admin
+    .from("evaluation_periods")
+    .select("id")
+    .eq("state", "closed");
+  if (isLegacySchemaError(periodResult.error)) {
+    const legacyPeriods = await admin
+      .from("evaluation_periods")
+      .select("id, is_active, opened_at")
+      .eq("is_active", false)
+      .not("opened_at", "is", null);
+    periodResult = {
+      ...legacyPeriods,
+      data: legacyPeriods.data?.map(period => ({ id: period.id })) ?? null,
+    } as typeof periodResult;
+  }
+  const periods = unwrap(periodResult) as Array<{ id: string }>;
   const closedIds = periods.map(period => period.id);
   if (!facultyId || closedIds.length === 0) return closedIds;
   const performance = unwrap(
@@ -1107,15 +1140,28 @@ async function exportFacultyPerformance(c: any) {
 
 async function reportOverview(c: any) {
   const supabase = adminClientOrThrow();
-  const activePeriod = unwrap(
-    await supabase
+  let periodResult = await supabase
+    .from("evaluation_periods")
+    .select("id, school_year, semester")
+    .eq("state", "closed")
+    .order("opened_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (isLegacySchemaError(periodResult.error)) {
+    periodResult = await supabase
       .from("evaluation_periods")
       .select("id, school_year, semester")
-      .eq("state", "closed")
+      .eq("is_active", false)
+      .not("opened_at", "is", null)
       .order("opened_at", { ascending: false })
       .limit(1)
-      .maybeSingle()
-  ) as { id: string; school_year: string; semester: string } | null;
+      .maybeSingle();
+  }
+  const activePeriod = unwrap(periodResult) as {
+    id: string;
+    school_year: string;
+    semester: string;
+  } | null;
   if (!activePeriod) {
     return c.json({
       data: {
@@ -1423,18 +1469,38 @@ async function adminDashboardOverview(c: any) {
 async function safeFacultyDashboardOverview(c: any) {
   const facultyId = c.get("user").id;
   const admin = adminClientOrThrow();
-  const activePeriod = unwrap(
-    await admin
+  let activePeriodResult = await admin
+    .from("evaluation_periods")
+    .select("id,school_year,semester,state")
+    .in("state", ["open", "frozen"])
+    .maybeSingle();
+  if (isLegacySchemaError(activePeriodResult.error)) {
+    activePeriodResult = (await admin
       .from("evaluation_periods")
-      .select("id,school_year,semester,state")
-      .in("state", ["open", "frozen"])
+      .select("id,school_year,semester,is_active")
+      .eq("is_active", true)
       .maybeSingle()
-  );
+      .then(result => ({
+        ...result,
+        data: result.data ? { ...result.data, state: "open" } : null,
+      }))) as typeof activePeriodResult;
+  }
+  const activePeriod = unwrap(activePeriodResult);
   const releasedPeriods = await getReleasedPeriodIds(admin, facultyId);
-  const periods = unwrap(
-    await admin
+  let periodsResult = await admin
+    .from("evaluation_periods")
+    .select("id,school_year,semester,state")
+    .in(
+      "id",
+      releasedPeriods.length
+        ? releasedPeriods
+        : ["00000000-0000-0000-0000-000000000000"]
+    )
+    .order("opened_at", { ascending: false });
+  if (isLegacySchemaError(periodsResult.error)) {
+    periodsResult = (await admin
       .from("evaluation_periods")
-      .select("id,school_year,semester,state")
+      .select("id,school_year,semester,is_active")
       .in(
         "id",
         releasedPeriods.length
@@ -1442,7 +1508,13 @@ async function safeFacultyDashboardOverview(c: any) {
           : ["00000000-0000-0000-0000-000000000000"]
       )
       .order("opened_at", { ascending: false })
-  ) as Array<{
+      .then(result => ({
+        ...result,
+        data:
+          result.data?.map(period => ({ ...period, state: "closed" })) ?? null,
+      }))) as typeof periodsResult;
+  }
+  const periods = unwrap(periodsResult) as Array<{
     id: string;
     school_year: string;
     semester: string;
