@@ -1,7 +1,14 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
-import { KeyRound, Mail, MoreHorizontal, ShieldAlert } from "lucide-react";
+import {
+  Archive,
+  KeyRound,
+  Mail,
+  MoreHorizontal,
+  RotateCcw,
+  ShieldAlert,
+} from "lucide-react";
 import {
   periodSchema,
   assignmentSchema,
@@ -271,6 +278,80 @@ export function DeleteAccount({ id, name }: { id: string; name: string }) {
             }}
           >
             {mutation.isPending ? "Deleting…" : "Delete permanently"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+export function ArchiveAccount({
+  id,
+  name,
+  archived,
+}: {
+  id: string;
+  name: string;
+  archived: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const cache = useQueryClient();
+  const action = archived ? "Restore" : "Archive";
+  const mutation = useMutation({
+    mutationFn: () =>
+      api(`/admin/accounts/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ archived: !archived }),
+      }),
+    onSuccess: async () => {
+      await cache.invalidateQueries();
+      setOpen(false);
+    },
+  });
+
+  return (
+    <AlertDialog
+      open={open}
+      onOpenChange={next => {
+        if (mutation.isPending) return;
+        setOpen(next);
+        if (!next) mutation.reset();
+      }}
+    >
+      <AlertDialogTrigger asChild>
+        <Button size="sm" variant="outline" aria-label={`${action} ${name}`}>
+          {archived ? <RotateCcw className="size-4" /> : <Archive className="size-4" />}
+          {action}
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {action} {name}?
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {archived
+              ? "This restores the account so the person can sign in and participate again."
+              : "This immediately blocks sign-in while preserving assignments and evaluation history."}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {mutation.error && (
+          <p role="alert" className="text-sm text-destructive">
+            {mutation.error.message}
+          </p>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={mutation.isPending}>
+            Cancel
+          </AlertDialogCancel>
+          <AlertDialogAction
+            disabled={mutation.isPending}
+            onClick={event => {
+              event.preventDefault();
+              mutation.mutate();
+            }}
+          >
+            {mutation.isPending ? `${action}ing…` : action}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -797,6 +878,11 @@ export function AccountAdministration() {
                   email={account.email}
                   name={account.full_name}
                   role={account.role}
+                  archived={Boolean(account.archived_at)}
+                />
+                <ArchiveAccount
+                  id={account.id}
+                  name={account.full_name}
                   archived={Boolean(account.archived_at)}
                 />
                 <DeleteAccount id={account.id} name={account.full_name} />
