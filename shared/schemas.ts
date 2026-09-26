@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_COLLEGE_YEAR_LEVEL } from "./const";
+import { FACULTY_PROGRAMS, MAX_COLLEGE_YEAR_LEVEL } from "./const";
 
 export const roleSchema = z.enum(["student", "faculty", "admin"]);
 export type Role = z.infer<typeof roleSchema>;
@@ -30,6 +30,7 @@ export const createFacultySchema = z.object({
   employeeNumber: z.string().trim().min(1).max(40),
   department: z.string().trim().min(1).max(120),
   position: z.string().trim().min(1).max(120),
+  programs: z.array(z.enum(FACULTY_PROGRAMS)).default([]),
   email: z.email(),
   password: passwordSchema.shape.password.optional(),
 });

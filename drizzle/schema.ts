@@ -53,6 +53,7 @@ export const faculty = pgTable(
     employeeNumber: text("employee_number").notNull(),
     department: text("department").notNull(),
     position: text("position").notNull(),
+    programs: text("programs").array().default(sql`'{}'::text[]`).notNull(),
   },
   table => [
     uniqueIndex("faculty_employee_number_key").on(table.employeeNumber),

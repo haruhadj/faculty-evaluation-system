@@ -419,7 +419,7 @@ async function listFaculty(c: any) {
     .get("supabase")
     .from("faculty")
     .select(
-      "id, employee_number, department, position, profile:profiles!inner(full_name,archived_at)",
+      "id, employee_number, department, position, programs, profile:profiles!inner(full_name,archived_at)",
       { count: "exact" }
     )
     .order("department")
@@ -453,6 +453,7 @@ async function createFaculty(c: any) {
     employee_number: input.employeeNumber,
     department: input.department,
     position: input.position,
+    programs: input.programs,
   });
 }
 
@@ -560,7 +561,7 @@ async function updatePerson(c: any, kind: "faculty" | "students") {
       const rows =
         kind === "faculty"
           ? await tx.execute(
-              sql`update public.faculty set employee_number=coalesce(${input.employeeNumber ?? null},employee_number), department=coalesce(${input.department ?? null},department), position=coalesce(${input.position ?? null},position) where id=${id}::uuid returning *`
+              sql`update public.faculty set employee_number=coalesce(${input.employeeNumber ?? null},employee_number), department=coalesce(${input.department ?? null},department), position=coalesce(${input.position ?? null},position), programs=case when ${input.programs !== undefined} then array(select jsonb_array_elements_text(${JSON.stringify(input.programs ?? [])}::jsonb)) else programs end where id=${id}::uuid returning *`
             )
           : await tx.execute(
               sql`update public.students set student_number=coalesce(${input.studentNumber ?? null},student_number), course=coalesce(${input.course ?? null},course), year_level=coalesce(${input.yearLevel ?? null}::smallint,year_level) where id=${id}::uuid returning *`

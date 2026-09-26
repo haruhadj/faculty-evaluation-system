@@ -14,6 +14,7 @@ import {
   DeleteAccount,
 } from "@/features/admin/Administration";
 import { PersonEditor } from "@/features/admin/PersonEditor";
+import { FACULTY_PROGRAMS } from "@shared/const";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import {
@@ -42,6 +43,7 @@ type Faculty = {
   employee_number: string;
   department: string;
   position: string;
+  programs: string[];
   profile: FacultyProfile | FacultyProfile[];
 };
 
@@ -262,13 +264,14 @@ export function FacultyDirectory() {
 
         <div className="overflow-hidden border border-border bg-card">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1080px] text-left">
+            <table className="w-full min-w-[1200px] text-left">
               <thead>
                 <tr className="border-b border-border/70 bg-background text-[10px] font-extrabold uppercase tracking-[0.14em] text-subtle">
                   {[
                     "Faculty member",
                     "Department",
                     "Position",
+                    "Programs taught",
                     "Employee number",
                     "Status",
                     "Actions",
@@ -309,6 +312,13 @@ export function FacultyDirectory() {
                           {person.position}
                         </td>
                         <td className="px-5 py-4 text-[11px] font-semibold text-muted-foreground">
+                          {person.programs.length
+                            ? FACULTY_PROGRAMS.filter(program =>
+                                person.programs.includes(program)
+                              ).join(", ")
+                            : "Not set"}
+                        </td>
+                        <td className="px-5 py-4 text-[11px] font-semibold text-muted-foreground">
                           {person.employee_number}
                         </td>
                         <td className="px-5 py-4">
@@ -328,6 +338,7 @@ export function FacultyDirectory() {
                                 employeeNumber: person.employee_number,
                                 department: person.department,
                                 position: person.position,
+                                programs: person.programs,
                               }}
                             />
                             <CredentialActions
@@ -348,7 +359,7 @@ export function FacultyDirectory() {
                 {!faculty.data?.data.length && (
                   <tr>
                     <td
-                      colSpan={6}
+                      colSpan={7}
                       className="px-5 py-12 text-center text-[12px] font-semibold text-subtle"
                     >
                       <p>No faculty members match the current filters.</p>

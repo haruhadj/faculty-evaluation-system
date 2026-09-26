@@ -148,6 +148,13 @@
       "when": 1789900000010,
       "tag": "0020_allow_permanent_account_deletion",
       "breakpoints": false
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1789900000011,
+      "tag": "0021_faculty_programs",
+      "breakpoints": false
     }
   ]
 }
