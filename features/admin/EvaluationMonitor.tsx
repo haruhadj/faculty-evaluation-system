@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
-import { Eye, Search, Trash2 } from "lucide-react";
-import { assignmentSchema } from "@shared/schemas";
+import { Search, RotateCcw } from "lucide-react";
+import { assignmentSchema, resetSubmissionSchema } from "@shared/schemas";
 import { api } from "@/lib/api";
 import { AdminForm, PeriodAdministration } from "./Administration";
 import { Button } from "@/components/ui/button";
@@ -18,14 +18,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import {
   ContentTransition,
   rowVariants,
@@ -44,25 +36,6 @@ type Assignment = {
   student: { profile: { full_name: string } };
 };
 
-type EvaluationDetails = {
-  submitted_at: string;
-  overall_comment: string | null;
-  faculty: { profile: { full_name: string } };
-  student: {
-    student_number: string;
-    course: string;
-    year_level: number;
-    profile: { full_name: string };
-  };
-  period: { school_year: string; semester: string };
-  scores: Array<{
-    criteriaId: string;
-    rating: number;
-    description: string;
-    category: string;
-  }>;
-};
-
 const statusClasses: Record<string, string> = {
   Submitted: "border-success/30 bg-success-muted text-success",
   "Submitted late":
@@ -79,98 +52,7 @@ function formatDate(value: string | null) {
   }).format(new Date(value));
 }
 
-function EvaluationResponseDialog({ formId }: { formId: string }) {
-  const [open, setOpen] = useState(false);
-  const details = useQuery({
-    queryKey: ["admin", "evaluation", formId],
-    queryFn: () => api<{ data: EvaluationDetails }>(`/evaluations/${formId}`),
-    enabled: open,
-  });
-  const data = details.data?.data;
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button size="sm" variant="outline">
-          <Eye />
-          View response
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Submitted evaluation</DialogTitle>
-          <DialogDescription>
-            Read-only response details for administrative review.
-          </DialogDescription>
-        </DialogHeader>
-        {details.isLoading && <p>Loading response…</p>}
-        {details.error && (
-          <p role="alert" className="text-sm text-destructive">
-            {details.error.message}
-          </p>
-        )}
-        {data && (
-          <div className="space-y-5 text-sm">
-            <dl className="grid gap-3 border bg-muted/20 p-4 sm:grid-cols-2">
-              <div>
-                <dt className="text-muted-foreground">Student</dt>
-                <dd className="font-medium">
-                  {data.student.profile.full_name}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Faculty</dt>
-                <dd className="font-medium">
-                  {data.faculty.profile.full_name}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Student number</dt>
-                <dd>{data.student.student_number}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Submitted</dt>
-                <dd>{formatDate(data.submitted_at)}</dd>
-              </div>
-            </dl>
-            <div className="overflow-x-auto border">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="bg-muted/40">
-                    <th className="p-3">Category</th>
-                    <th className="p-3">Criterion</th>
-                    <th className="p-3 text-right">Rating</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.scores.map(score => (
-                    <tr key={score.criteriaId} className="border-t">
-                      <td className="p-3 text-muted-foreground">
-                        {score.category}
-                      </td>
-                      <td className="p-3">{score.description}</td>
-                      <td className="p-3 text-right font-semibold tabular-nums">
-                        {score.rating} / 4
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="border bg-muted/20 p-4">
-              <p className="font-medium">Overall comment</p>
-              <p className="mt-2 whitespace-pre-wrap text-muted-foreground">
-                {data.overall_comment || "No comment provided."}
-              </p>
-            </div>
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function RemoveSubmission({
+function ResetSubmission({
   formId,
   studentName,
 }: {
@@ -178,9 +60,22 @@ function RemoveSubmission({
   studentName: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState<
+    | "technical_issue"
+    | "accidental_submission"
+    | "student_requested_reset"
+    | "authorized_test_reset"
+    | "administrative_correction"
+  >("technical_issue");
   const cache = useQueryClient();
   const removal = useMutation({
-    mutationFn: () => api(`/evaluations/${formId}`, { method: "DELETE" }),
+    mutationFn: () =>
+      api(`/evaluations/${formId}/reset`, {
+        method: "POST",
+        body: JSON.stringify(
+          resetSubmissionSchema.parse({ reason_category: reason })
+        ),
+      }),
     onSuccess: async () => {
       await cache.invalidateQueries({ queryKey: ["admin", "forms"] });
       setOpen(false);
@@ -200,21 +95,39 @@ function RemoveSubmission({
         <Button
           size="sm"
           variant="destructive"
-          aria-label={`Remove ${studentName}'s submission`}
-          title="Remove submission"
+          aria-label={`Reset ${studentName}'s submission`}
+          title="Reset submission"
         >
-          <Trash2 />
+          <RotateCcw />
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Remove this submission?</AlertDialogTitle>
+          <AlertDialogTitle>Reset this submission?</AlertDialogTitle>
           <AlertDialogDescription>
-            This permanently removes {studentName}&apos;s submitted ratings and
-            comment. The assignment will become pending again so the student can
-            submit a new response. This action is recorded and cannot be undone.
+            This removes {studentName}&apos;s submitted response and returns the
+            assignment to pending. The category is recorded; response content is
+            not.
           </AlertDialogDescription>
         </AlertDialogHeader>
+        <label className="block text-sm">
+          Reason category
+          <select
+            value={reason}
+            onChange={event => setReason(event.target.value as typeof reason)}
+            className="mt-1 w-full rounded border bg-background p-2"
+          >
+            <option value="technical_issue">Technical issue</option>
+            <option value="accidental_submission">Accidental submission</option>
+            <option value="student_requested_reset">
+              Student-requested reset
+            </option>
+            <option value="authorized_test_reset">Authorized test reset</option>
+            <option value="administrative_correction">
+              Administrative correction
+            </option>
+          </select>
+        </label>
         {removal.error && (
           <p role="alert" className="text-sm text-destructive">
             {removal.error.message}
@@ -232,7 +145,7 @@ function RemoveSubmission({
               removal.mutate();
             }}
           >
-            {removal.isPending ? "Removing…" : "Remove submission"}
+            {removal.isPending ? "Resetting…" : "Reset submission"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -487,8 +400,7 @@ export function EvaluationMonitor() {
                       <td className="p-3">
                         {a.isSubmitted && a.formId ? (
                           <div className="flex flex-wrap gap-2">
-                            <EvaluationResponseDialog formId={a.formId} />
-                            <RemoveSubmission
+                            <ResetSubmission
                               formId={a.formId}
                               studentName={a.student.profile.full_name}
                             />

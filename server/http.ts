@@ -37,6 +37,19 @@ export function registerAuthentication(api: Hono<ApiEnvironment>) {
       throwAuthenticationError(error);
     }
 
+    if (
+      context.get("profile").must_change_password &&
+      !["/auth/me", "/auth/password"].includes(context.req.path)
+    ) {
+      return context.json(
+        {
+          code: "PASSWORD_CHANGE_REQUIRED",
+          message: "Change your temporary password to continue",
+        },
+        403
+      );
+    }
+
     await next();
   });
 }
@@ -56,14 +69,14 @@ export function requireRole(
 }
 
 export function unwrap<T>(result: {
-  data: T;
+  data: T | null;
   error: { message: string } | null;
 }): T {
   if (result.error) {
     throw new HTTPException(400, { message: result.error.message });
   }
 
-  return result.data;
+  return result.data as T;
 }
 
 export function adminClientOrThrow() {

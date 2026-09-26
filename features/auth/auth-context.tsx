@@ -81,13 +81,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     try {
-      const result = await api<{ profile: ClientProfile }>("/auth/me");
+      const result = await api<{
+        profile: ClientProfile;
+        password_change_required: boolean;
+      }>("/auth/me");
       if (requestId !== profileRequest.current) return;
 
       setProfile(result.profile);
-      setMustChangePassword(
-        Boolean(nextSession.user.user_metadata?.force_password_change)
-      );
+      setMustChangePassword(result.password_change_required);
       setError(null);
     } catch (cause) {
       if (requestId !== profileRequest.current) return;
@@ -173,23 +174,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const updatePassword = useCallback(async (password: string) => {
-    setLoading(true);
-    setError(null);
+  const updatePassword = useCallback(
+    async (password: string) => {
+      setLoading(true);
+      setError(null);
 
-    const { error: updateError } = await supabase.auth.updateUser({
-      password,
-      data: { force_password_change: false },
-    });
-    setLoading(false);
-    if (updateError) {
-      setError(updateError.message);
-      throw updateError;
-    }
-
-    setRecoveryMode(false);
-    setMustChangePassword(false);
-  }, []);
+      try {
+        await api("/auth/password", {
+          method: "PATCH",
+          body: JSON.stringify({ password }),
+        });
+        const signedOut = await supabase.auth.signOut({ scope: "global" });
+        if (
+          signedOut.error &&
+          !/session.*(missing|not found|invalid)/i.test(signedOut.error.message)
+        ) {
+          throw signedOut.error;
+        }
+        await loadProfile(null);
+        setRecoveryMode(false);
+      } catch (cause) {
+        setError(getErrorMessage(cause, "Password could not be changed"));
+        throw cause;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [loadProfile]
+  );
 
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
@@ -200,8 +212,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshProfile = useCallback(async () => {
     if (!session) return;
 
-    const result = await api<{ profile: ClientProfile }>("/auth/me");
+    const result = await api<{
+      profile: ClientProfile;
+      password_change_required: boolean;
+    }>("/auth/me");
     setProfile(result.profile);
+    setMustChangePassword(result.password_change_required);
   }, [session]);
 
   const value = useMemo(

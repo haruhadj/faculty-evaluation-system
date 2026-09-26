@@ -79,6 +79,7 @@ describe("student provisioning", () => {
   });
 
   it("creates a student directly with an admin-provided temporary password", async () => {
+    const inserts: Record<string, unknown> = {};
     const createUser = vi.fn().mockResolvedValue({
       data: { user: { id: "new-id" } },
       error: null,
@@ -94,18 +95,21 @@ describe("student provisioning", () => {
           inviteUserByEmail,
         },
       },
-      from: () => ({
+      from: (table: string) => ({
         select: () => ({
           eq: () => ({
             maybeSingle: async () => ({ data: null, error: null }),
           }),
         }),
-        insert: (value: unknown) => ({
-          error: null,
-          select: () => ({
-            single: async () => ({ data: value, error: null }),
-          }),
-        }),
+        insert: (value: unknown) => {
+          inserts[table] = value;
+          return {
+            error: null,
+            select: () => ({
+              single: async () => ({ data: value, error: null }),
+            }),
+          };
+        },
       }),
     };
     mocks.createAdminClient.mockReturnValue(admin);
@@ -121,8 +125,13 @@ describe("student provisioning", () => {
       user_metadata: {
         full_name: input.fullName,
         role: "student",
-        force_password_change: true,
       },
+    });
+    expect(inserts.profiles).toEqual({
+      id: "new-id",
+      full_name: input.fullName,
+      role: "student",
+      must_change_password: true,
     });
     expect(inviteUserByEmail).not.toHaveBeenCalled();
   });

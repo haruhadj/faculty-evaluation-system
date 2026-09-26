@@ -65,11 +65,14 @@ export function AccountSettingsDialog({
         method: "PATCH",
         body: JSON.stringify({ fullName: trimmedName }),
       });
-      if (hasPasswordChange) await updatePassword(newPassword);
-      await refreshProfile();
+      if (hasPasswordChange) {
+        await updatePassword(newPassword);
+      } else {
+        await refreshProfile();
+      }
       toast.success(
         hasPasswordChange
-          ? "Account details and password updated"
+          ? "Password updated. Sign in again to continue."
           : "Account details updated"
       );
       onClose();

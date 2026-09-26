@@ -47,11 +47,19 @@ administration.patch(
   zValidator("param", resourceIdSchema),
   zValidator("json", archiveSchema),
   async c => {
+    const targetId = c.req.valid("param").id;
+    const archived = c.req.valid("json").archived;
     checked(
       await c.get("supabase").rpc("archive_account", {
-        p_id: c.req.valid("param").id,
-        p_archive: c.req.valid("json").archived,
+        p_id: targetId,
+        p_archive: archived,
       })
+    );
+    await recordCredentialActivity(
+      adminClientOrThrow(),
+      c.get("user").id,
+      targetId,
+      archived ? "ACCOUNT_ARCHIVED" : "ACCOUNT_RESTORED"
     );
     return c.json({ success: true });
   }
@@ -76,20 +84,27 @@ administration.patch(
     const id = c.req.valid("param").id;
     await requireActiveAccount(c, id);
     const admin = adminClientOrThrow();
-    const account = await admin.auth.admin.getUserById(id);
-    if (account.error || !account.data.user)
-      throw new HTTPException(404, { message: "Account not found" });
-
+    const restricted = await admin
+      .from("profiles")
+      .update({ must_change_password: true })
+      .eq("id", id)
+      .select("id")
+      .single();
+    if (restricted.error || !restricted.data)
+      throw new HTTPException(503, {
+        message: "Could not restrict account before resetting its password",
+      });
     const result = await admin.auth.admin.updateUserById(id, {
       password: c.req.valid("json").password,
-      user_metadata: {
-        ...account.data.user.user_metadata,
-        force_password_change: true,
-      },
     });
     if (result.error)
       throw new HTTPException(400, { message: result.error.message });
-    await recordCredentialActivity(admin, c.get("user").id, "PASSWORD_RESET");
+    await recordCredentialActivity(
+      admin,
+      c.get("user").id,
+      id,
+      "PASSWORD_RESET"
+    );
     return c.json({ success: true });
   }
 );
@@ -118,22 +133,53 @@ administration.patch(
     });
     if (result.error)
       throw new HTTPException(400, { message: result.error.message });
-    await recordCredentialActivity(admin, c.get("user").id, "EMAIL_CHANGED");
+    await recordCredentialActivity(
+      admin,
+      c.get("user").id,
+      id,
+      "EMAIL_CHANGED"
+    );
     return c.json({ success: true, email });
   }
 );
-administration.get("/activity", async c =>
-  c.json({
-    data: checked(
+administration.get("/activity", async c => {
+  const rows =
+    checked(
       await c
         .get("supabase")
         .from("admin_activity")
-        .select("id,entity,action,created_at")
+        .select(
+          "id,actor_id,target_id,entity,action,reason_category,created_at"
+        )
         .order("created_at", { ascending: false })
         .limit(20)
+    ) ?? [];
+  const ids = [
+    ...new Set(
+      rows.flatMap(row => [row.actor_id, row.target_id]).filter(Boolean)
     ),
-  })
-);
+  ] as string[];
+  const people = ids.length
+    ? (checked(
+        await adminClientOrThrow()
+          .from("profiles")
+          .select("id,full_name")
+          .in("id", ids)
+      ) ?? [])
+    : [];
+  const names = new Map(people.map(person => [person.id, person.full_name]));
+  return c.json({
+    data: rows.map(row => ({
+      ...row,
+      actor_name: row.actor_id
+        ? (names.get(row.actor_id) ?? "Deleted account")
+        : "System",
+      target_name: row.target_id
+        ? (names.get(row.target_id) ?? "Deleted account")
+        : null,
+    })),
+  });
+});
 
 async function requireActiveAccount(c: AdministrationContext, id: string) {
   const profile = checked(
@@ -155,26 +201,35 @@ async function listAccounts(c: AdministrationContext) {
     await c
       .get("supabase")
       .from("profiles")
-      .select("id,full_name,role,archived_at")
+      .select("id,full_name,role,archived_at,must_change_password")
       .order("full_name")
   ) as Array<{
     id: string;
     full_name: string;
     role: string;
     archived_at: string | null;
+    must_change_password: boolean;
   }>;
   const authUsers = await listAuthUsers(adminClientOrThrow());
   const usersById = new Map(authUsers.map(user => [user.id, user]));
 
   return profiles.map(profile => {
     const user = usersById.get(profile.id);
+    const accessState = profile.archived_at
+      ? "archived"
+      : profile.must_change_password
+        ? "password_change_required"
+        : user?.last_sign_in_at
+          ? "active"
+          : user?.invited_at
+            ? "invitation_pending"
+            : "admin_provisioned_never_signed_in";
     return {
       ...profile,
+      access_state: accessState,
       email: user?.email ?? null,
       last_sign_in_at: user?.last_sign_in_at ?? null,
-      password_change_required: Boolean(
-        user?.user_metadata?.force_password_change
-      ),
+      password_change_required: profile.must_change_password,
     };
   });
 }
@@ -195,11 +250,15 @@ async function listAuthUsers(admin: SupabaseClient) {
 async function recordCredentialActivity(
   admin: SupabaseClient,
   actorId: string,
+  targetId: string,
   action: string
 ) {
-  const result = await admin
-    .from("admin_activity")
-    .insert({ actor_id: actorId, entity: "auth.users", action });
+  const result = await admin.from("admin_activity").insert({
+    actor_id: actorId,
+    target_id: targetId,
+    entity: "auth.users",
+    action,
+  });
   if (result.error)
     console.error("Could not record credential administration activity", {
       action,
@@ -217,7 +276,7 @@ administration.post("/periods", zValidator("json", periodSchema), async c => {
           .insert({
             school_year: p.schoolYear,
             semester: p.semester,
-            is_active: p.isActive,
+            state: p.state,
             due_at: p.dueAt,
           })
           .select()
@@ -241,7 +300,7 @@ administration.patch(
           .update({
             school_year: p.schoolYear,
             semester: p.semester,
-            is_active: p.isActive,
+            state: p.state,
             due_at: p.dueAt,
           })
           .eq("id", c.req.valid("param").id)

@@ -13,6 +13,7 @@ export type AuthProfile = {
   full_name: string;
   role: Role;
   archived_at?: string | null;
+  must_change_password?: boolean;
 };
 
 function assertSupabaseConfig() {
@@ -43,11 +44,23 @@ export async function authenticate(
   const { data: auth, error: authError } =
     await supabase.auth.getUser(accessToken);
   if (authError || !auth.user) throw new Error("UNAUTHENTICATED");
-  const { data: profile, error: profileError } = await supabase
+  let { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("id, full_name, role, archived_at")
+    .select("id, full_name, role, archived_at, must_change_password")
     .eq("id", auth.user.id)
     .single();
+  if (profileError || !profile) {
+    const admin = createAdminClient();
+    if (admin) {
+      const result = await admin
+        .from("profiles")
+        .select("id, full_name, role, archived_at, must_change_password")
+        .eq("id", auth.user.id)
+        .single();
+      profile = result.data;
+      profileError = result.error;
+    }
+  }
   if (profileError || !profile) throw new Error("PROFILE_NOT_FOUND");
   if (profile.archived_at) throw new Error("PROFILE_ARCHIVED");
   return { user: auth.user, profile: profile as AuthProfile, supabase };

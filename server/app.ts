@@ -7,15 +7,17 @@ import {
   facultyListQuerySchema,
   listQuerySchema,
   profileUpdateSchema,
+  passwordSchema,
   submitEvaluationSchema,
   studentListQuerySchema,
   updateFacultySchema,
   updateStudentSchema,
   updateCriterionSchema,
   resourceIdSchema,
+  resetSubmissionSchema,
 } from "@shared/schemas";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 import { administration } from "./administration";
 import { deleteAccount } from "./account-deletion";
 import { getDb } from "./db";
@@ -46,8 +48,30 @@ api.get("/auth/me", c =>
   c.json({
     user: { id: c.get("user").id, email: c.get("user").email },
     profile: c.get("profile"),
+    password_change_required: Boolean(c.get("profile").must_change_password),
   })
 );
+api.patch("/auth/password", zValidator("json", passwordSchema), async c => {
+  const admin = adminClientOrThrow();
+  const id = c.get("user").id;
+  const changed = await admin.auth.admin.updateUserById(id, {
+    password: c.req.valid("json").password,
+  });
+  if (changed.error)
+    throw new HTTPException(400, { message: changed.error.message });
+  const cleared = await admin
+    .from("profiles")
+    .update({ must_change_password: false })
+    .eq("id", id)
+    .select("id")
+    .single();
+  if (cleared.error || !cleared.data)
+    throw new HTTPException(503, {
+      message:
+        "Password changed, but account setup could not finish. Contact an administrator.",
+    });
+  return c.json({ success: true, sign_out_required: true });
+});
 api.route("/admin", administration);
 api.post(
   "/admin/create-administrator",
@@ -61,7 +85,7 @@ api.post(
   zValidator("param", resourceIdSchema),
   async c => {
     const admin = adminClientOrThrow();
-    const profile = unwrap(
+    const profile = unwrap<{ id: string; archived_at: string | null } | null>(
       await admin
         .from("profiles")
         .select("id,archived_at")
@@ -87,6 +111,12 @@ api.post(
     );
     if (invitation.error)
       throw new HTTPException(400, { message: invitation.error.message });
+    await recordAccountEvent(
+      admin,
+      c.get("user").id,
+      profile.id,
+      "INVITATION_RESENT"
+    );
     return c.json({ sent: true });
   }
 );
@@ -210,47 +240,52 @@ api.get(
   zValidator("query", listQuerySchema),
   evaluationMonitor
 );
-api.get(
-  "/evaluations/:id",
+api.post(
+  "/evaluations/:id/reset",
   requireRole("admin"),
   zValidator("param", resourceIdSchema),
-  evaluationDetails
-);
-api.delete(
-  "/evaluations/:id",
-  requireRole("admin"),
-  zValidator("param", resourceIdSchema),
-  deleteEvaluation
+  zValidator("json", resetSubmissionSchema),
+  resetEvaluation
 );
 api.get(
   "/evaluations/faculty/:facultyId/summary",
   requireRole("faculty", "admin"),
+  requireReportsEnabled,
   facultySummary
 );
 
 api.get(
   "/reports/faculty-performance",
   requireRole("admin"),
+  requireReportsEnabled,
   zValidator("query", listQuerySchema),
   facultyPerformanceReport
 );
 api.get(
   "/reports/faculty-performance/export",
   requireRole("admin"),
+  requireReportsEnabled,
   zValidator("query", listQuerySchema),
   exportFacultyPerformance
 );
-api.get("/reports/overview", requireRole("admin"), reportOverview);
+api.get(
+  "/reports/overview",
+  requireRole("admin"),
+  requireReportsEnabled,
+  reportOverview
+);
 api.get("/dashboard/admin-stats", requireRole("admin"), adminStats);
 api.get(
   "/dashboard/admin-overview",
   requireRole("admin"),
+  requireReportsEnabled,
   adminDashboardOverview
 );
 api.get(
   "/dashboard/faculty-overview",
   requireRole("faculty"),
-  facultyDashboardOverview
+  requireReportsEnabled,
+  safeFacultyDashboardOverview
 );
 
 api.onError((error, c) => {
@@ -259,6 +294,18 @@ api.onError((error, c) => {
   console.error(error);
   return c.json({ message: "The request could not be completed" }, 500);
 });
+
+async function requireReportsEnabled(
+  c: Parameters<MiddlewareHandler<ApiEnvironment>>[0],
+  next: Parameters<MiddlewareHandler<ApiEnvironment>>[1]
+) {
+  const state = await c.get("supabase").rpc("reports_enabled");
+  if (state.error || state.data !== true)
+    throw new HTTPException(503, {
+      message: "Reports are temporarily unavailable",
+    });
+  await next();
+}
 
 async function findAuthUserByEmail(admin: SupabaseClient, email: string) {
   const normalizedEmail = email.toLowerCase();
@@ -274,6 +321,25 @@ async function findAuthUserByEmail(admin: SupabaseClient, email: string) {
     if (user) return user;
     if (result.data.users.length < 1000) return null;
   }
+}
+
+async function recordAccountEvent(
+  admin: SupabaseClient,
+  actorId: string,
+  targetId: string,
+  action: string
+) {
+  const result = await admin.from("admin_activity").insert({
+    actor_id: actorId,
+    target_id: targetId,
+    entity: "auth.users",
+    action,
+  });
+  if (result.error)
+    console.error("Could not record account activity", {
+      action,
+      error: result.error.message,
+    });
 }
 
 async function listFaculty(c: any) {
@@ -364,11 +430,7 @@ async function invitePerson(
         email: input.email,
         password: input.password,
         email_confirm: true,
-        user_metadata: {
-          full_name: input.fullName,
-          role,
-          force_password_change: Boolean(input.password),
-        },
+        user_metadata: { full_name: input.fullName, role },
       })
     : await admin.auth.admin.inviteUserByEmail(input.email, {
         data: { full_name: input.fullName, role },
@@ -379,14 +441,21 @@ async function invitePerson(
         provisioned.error?.message ?? `Could not create the ${role} account`,
     });
   const id = provisioned.data.user.id;
-  const profile = await admin
-    .from("profiles")
-    .insert({ id, full_name: input.fullName, role });
+  const profile = await admin.from("profiles").insert({
+    id,
+    full_name: input.fullName,
+    role,
+    must_change_password: Boolean(input.password),
+  });
   if (profile.error) {
     await admin.auth.admin.deleteUser(id);
     throw new HTTPException(400, { message: profile.error.message });
   }
-  if (role === "admin") return c.json({ data: { id } }, 201);
+  if (role === "admin") {
+    if (!input.password)
+      await recordAccountEvent(admin, c.get("user").id, id, "INVITATION_SENT");
+    return c.json({ data: { id } }, 201);
+  }
   const inserted = await admin
     .from(table)
     .insert({ id, ...record })
@@ -396,6 +465,8 @@ async function invitePerson(
     await admin.auth.admin.deleteUser(id);
     throw new HTTPException(400, { message: inserted.error.message });
   }
+  if (!input.password)
+    await recordAccountEvent(admin, c.get("user").id, id, "INVITATION_SENT");
   return c.json({ data: inserted.data }, 201);
 }
 
@@ -516,7 +587,7 @@ async function listEvaluationPeriods(c: any) {
     await c
       .get("supabase")
       .from("evaluation_periods")
-      .select("id, school_year, semester, is_active, due_at, opened_at")
+      .select("id, school_year, semester, state, is_active, due_at, opened_at")
       .order("is_active", { ascending: false })
   );
   return c.json({ data });
@@ -710,7 +781,7 @@ async function listMyEvaluations(c: any) {
 }
 
 async function evaluationMonitor(c: any) {
-  const supabase = c.get("supabase");
+  const supabase = adminClientOrThrow();
   const periodId = c.req.valid("query").periodId;
   let periodQuery = supabase
     .from("evaluation_periods")
@@ -790,41 +861,7 @@ function getEvaluationStatus(
   return dueAt && Date.now() > dueAt ? "Overdue" : "Pending";
 }
 
-async function evaluationDetails(c: any) {
-  const data = unwrap(
-    await c
-      .get("supabase")
-      .from("evaluation_forms")
-      .select(
-        "id, submitted_at, overall_comment, faculty:faculty!inner(profile:profiles!inner(full_name)), student:students!inner(student_number, course, year_level, profile:profiles!inner(full_name)), period:evaluation_periods!inner(school_year, semester), scores:evaluation_scores(rating, criteria_id, criteria:criteria!inner(description, category:criteria_categories!inner(name)))"
-      )
-      .eq("id", c.req.valid("param").id)
-      .maybeSingle()
-  ) as any;
-  if (!data) throw new HTTPException(404, { message: "Evaluation not found" });
-
-  return c.json({
-    data: {
-      ...data,
-      scores: (data.scores ?? []).map((score: any) => {
-        const criteria = Array.isArray(score.criteria)
-          ? score.criteria[0]
-          : score.criteria;
-        const category = Array.isArray(criteria?.category)
-          ? criteria.category[0]
-          : criteria?.category;
-        return {
-          rating: score.rating,
-          criteriaId: score.criteria_id,
-          description: criteria?.description ?? "Criterion unavailable",
-          category: category?.name ?? "Uncategorized",
-        };
-      }),
-    },
-  });
-}
-
-async function deleteEvaluation(c: any) {
+async function resetEvaluation(c: any) {
   const db = getDb();
   if (!db)
     throw new HTTPException(503, {
@@ -838,7 +875,7 @@ async function deleteEvaluation(c: any) {
       );
       await tx.execute(sql`set local role authenticated`);
       await tx.execute(
-        sql`select public.admin_delete_evaluation(${c.req.valid("param").id}::uuid)`
+        sql`select public.admin_reset_evaluation(${c.req.valid("param").id}::uuid, ${c.req.valid("json").reason_category})`
       );
     });
   } catch (cause) {
@@ -859,13 +896,46 @@ async function facultySummary(c: any) {
     throw new HTTPException(403, {
       message: "Faculty members can only view their own results",
     });
-  const supabase = c.get("supabase");
+  const supabase = adminClientOrThrow();
   const periodId = c.req.query("periodId");
+  const summary = unwrap<Record<string, unknown>>(
+    await c.get("supabase").rpc("faculty_evaluation_summary", {
+      p_faculty_id: facultyId,
+      p_period_id: periodId || null,
+    })
+  );
+  if (summary.availability !== "available") {
+    return c.json({
+      data: {
+        ...summary,
+        responseDistribution: [],
+        criterionDistribution: [],
+        criterionHistory: [],
+      },
+    });
+  }
+  const releasedPeriods = await getReleasedPeriodIds(supabase, facultyId);
+  const allowedPeriods = periodId
+    ? releasedPeriods.includes(periodId)
+      ? [periodId]
+      : []
+    : releasedPeriods;
+  if (allowedPeriods.length === 0)
+    return c.json({
+      data: {
+        ...summary,
+        responseDistribution: [],
+        criterionDistribution: [],
+        criterionHistory: [],
+      },
+    });
   const scoreQuery = supabase
     .from("evaluation_scores")
-    .select("criteria_id, rating, form:evaluation_forms!inner(faculty_id, period_id)")
+    .select(
+      "criteria_id, rating, form:evaluation_forms!inner(faculty_id, period_id)"
+    )
     .eq("form.faculty_id", facultyId);
-  if (periodId) scoreQuery.eq("form.period_id", periodId);
+  scoreQuery.in("form.period_id", allowedPeriods);
 
   const historyQuery = supabase
     .from("evaluation_scores")
@@ -873,19 +943,16 @@ async function facultySummary(c: any) {
       "criteria_id, rating, criteria:criteria!inner(description), form:evaluation_forms!inner(faculty_id, period_id)"
     )
     .eq("form.faculty_id", facultyId);
+  historyQuery.in("form.period_id", releasedPeriods);
 
-  const [summaryResult, scoreResult, historyResult] = await Promise.all([
-    supabase.rpc("faculty_evaluation_summary", {
-      p_faculty_id: facultyId,
-      p_period_id: periodId || null,
-    }),
+  const [scoreResult, historyResult] = await Promise.all([
     scoreQuery,
     historyQuery,
   ]);
-  const summary = unwrap<Record<string, unknown>>(summaryResult);
-  const scores = unwrap<
-    Array<{ criteria_id: string; rating: number | string }>
-  >(scoreResult);
+  const scores =
+    unwrap<Array<{ criteria_id: string; rating: number | string }>>(
+      scoreResult
+    );
   const historyScores = unwrap<
     Array<{
       criteria_id: string;
@@ -903,7 +970,8 @@ async function facultySummary(c: any) {
       ratingCounts.set(rating, (ratingCounts.get(rating) ?? 0) + 1);
     }
 
-    const criterionCounts = criterionRatingCounts.get(row.criteria_id) ?? new Map();
+    const criterionCounts =
+      criterionRatingCounts.get(row.criteria_id) ?? new Map();
     criterionCounts.set(rating, (criterionCounts.get(rating) ?? 0) + 1);
     criterionRatingCounts.set(row.criteria_id, criterionCounts);
   });
@@ -944,16 +1012,23 @@ async function facultySummary(c: any) {
       responseDistribution: Array.from(ratingCounts.entries()).map(
         ([rating, count]) => ({ rating, count })
       ),
-      criterionDistribution: Array.from(criterionRatingCounts.entries()).flatMap(
-        ([criterionId, counts]) =>
-          Array.from(counts.entries()).map(([rating, count]) => ({
-            criterionId,
-            rating,
-            count,
-          }))
+      criterionDistribution: Array.from(
+        criterionRatingCounts.entries()
+      ).flatMap(([criterionId, counts]) =>
+        Array.from(counts.entries()).map(([rating, count]) => ({
+          criterionId,
+          rating,
+          count,
+        }))
       ),
       criterionHistory: Array.from(criterionHistoryTotals.values()).map(
-        ({ criterionId, description, periodId: historyPeriodId, total, count }) => ({
+        ({
+          criterionId,
+          description,
+          periodId: historyPeriodId,
+          total,
+          count,
+        }) => ({
           criterionId,
           description,
           periodId: historyPeriodId,
@@ -966,14 +1041,35 @@ async function facultySummary(c: any) {
 
 async function facultyPerformanceReport(c: any) {
   const { department, periodId } = c.req.valid("query");
-  let query = c
-    .get("supabase")
+  const admin = adminClientOrThrow();
+  const releasedPeriods = await getReleasedPeriodIds(admin);
+  if (!releasedPeriods.length) return c.json({ data: [] });
+  let query = admin
     .from("faculty_performance_summary")
     .select("*")
+    .in("period_id", releasedPeriods)
+    .gte("response_count", 3)
     .order("overall_score", { ascending: false });
   if (department) query = query.eq("department", department);
   if (periodId) query = query.eq("period_id", periodId);
   return c.json({ data: unwrap(await query) });
+}
+
+async function getReleasedPeriodIds(admin: SupabaseClient, facultyId?: string) {
+  const periods = unwrap(
+    await admin.from("evaluation_periods").select("id").eq("state", "closed")
+  ) as Array<{ id: string }>;
+  const closedIds = periods.map(period => period.id);
+  if (!facultyId || closedIds.length === 0) return closedIds;
+  const performance = unwrap(
+    await admin
+      .from("faculty_performance_summary")
+      .select("period_id")
+      .eq("faculty_id", facultyId)
+      .in("period_id", closedIds)
+      .gte("response_count", 3)
+  ) as Array<{ period_id: string }>;
+  return performance.map(row => row.period_id);
 }
 
 async function exportFacultyPerformance(c: any) {
@@ -981,10 +1077,18 @@ async function exportFacultyPerformance(c: any) {
   const format = c.req.query("format") ?? "csv";
   if (!["csv", "pdf"].includes(format))
     throw new HTTPException(400, { message: "Choose CSV or PDF" });
-  let query = c
-    .get("supabase")
+  const admin = adminClientOrThrow();
+  const releasedPeriods = await getReleasedPeriodIds(admin);
+  let query = admin
     .from("faculty_performance_summary")
     .select("*")
+    .in(
+      "period_id",
+      releasedPeriods.length
+        ? releasedPeriods
+        : ["00000000-0000-0000-0000-000000000000"]
+    )
+    .gte("response_count", 3)
     .order("overall_score", { ascending: false });
   if (department) query = query.eq("department", department);
   if (periodId) query = query.eq("period_id", periodId);
@@ -1002,12 +1106,14 @@ async function exportFacultyPerformance(c: any) {
 }
 
 async function reportOverview(c: any) {
-  const supabase = c.get("supabase");
+  const supabase = adminClientOrThrow();
   const activePeriod = unwrap(
     await supabase
       .from("evaluation_periods")
       .select("id, school_year, semester")
-      .eq("is_active", true)
+      .eq("state", "closed")
+      .order("opened_at", { ascending: false })
+      .limit(1)
       .maybeSingle()
   ) as { id: string; school_year: string; semester: string } | null;
   if (!activePeriod) {
@@ -1028,11 +1134,12 @@ async function reportOverview(c: any) {
         "faculty_id, faculty_name, department, position, response_count, overall_score, interpretation"
       )
       .eq("period_id", activePeriod.id)
+      .gte("response_count", 3)
       .order("overall_score", { ascending: false }),
     supabase
       .from("evaluation_scores")
       .select(
-        "rating, criteria:criteria!inner(weight, category:criteria_categories!inner(name)), form:evaluation_forms!inner(period_id)"
+        "rating, criteria:criteria!inner(weight, category:criteria_categories!inner(name)), form:evaluation_forms!inner(period_id,faculty_id)"
       )
       .eq("form.period_id", activePeriod.id),
   ]);
@@ -1049,7 +1156,12 @@ async function reportOverview(c: any) {
     string,
     { weightedRatings: number; weights: number }
   >();
+  const releasedFaculty = new Set(
+    facultyResult.data.map(row => row.faculty_id)
+  );
   for (const row of scoreResult.data as any[]) {
+    const form = Array.isArray(row.form) ? row.form[0] : row.form;
+    if (!releasedFaculty.has(form?.faculty_id)) continue;
     const criterion = Array.isArray(row.criteria)
       ? row.criteria[0]
       : row.criteria;
@@ -1088,7 +1200,7 @@ async function reportOverview(c: any) {
 }
 
 async function adminStats(c: any) {
-  const supabase = c.get("supabase");
+  const supabase = adminClientOrThrow();
   const [faculty, students, evaluations] = await Promise.all([
     supabase
       .from("profiles")
@@ -1121,7 +1233,7 @@ async function adminStats(c: any) {
 }
 
 async function adminDashboardOverview(c: any) {
-  const supabase = c.get("supabase");
+  const supabase = adminClientOrThrow();
   const [faculty, students, activePeriodResult] = await Promise.all([
     supabase
       .from("profiles")
@@ -1166,30 +1278,23 @@ async function adminDashboardOverview(c: any) {
     });
   }
 
-  const [assignmentsResult, formsResult, performanceResult] = await Promise.all(
-    [
-      supabase
-        .from("faculty_assignments")
-        .select(
-          "faculty_id, student_id, faculty:faculty!inner(department, profile:profiles!inner(full_name))"
-        )
-        .eq("period_id", activePeriod.id),
-      supabase
-        .from("evaluation_forms")
-        .select("faculty_id, student_id")
-        .eq("period_id", activePeriod.id),
-      supabase
-        .from("faculty_performance_summary")
-        .select("overall_score, response_count")
-        .eq("period_id", activePeriod.id),
-    ]
-  );
-  if (assignmentsResult.error || formsResult.error || performanceResult.error) {
+  const [assignmentsResult, formsResult] = await Promise.all([
+    supabase
+      .from("faculty_assignments")
+      .select(
+        "faculty_id, student_id, faculty:faculty!inner(department, profile:profiles!inner(full_name))"
+      )
+      .eq("period_id", activePeriod.id),
+    supabase
+      .from("evaluation_forms")
+      .select("faculty_id, student_id")
+      .eq("period_id", activePeriod.id),
+  ]);
+  if (assignmentsResult.error || formsResult.error) {
     throw new HTTPException(400, {
       message:
         assignmentsResult.error?.message ??
         formsResult.error?.message ??
-        performanceResult.error?.message ??
         "Could not load evaluation progress",
     });
   }
@@ -1200,24 +1305,16 @@ async function adminDashboardOverview(c: any) {
     faculty:
       | {
           department: string;
-          profile:
-            | { full_name: string }
-            | Array<{ full_name: string }>;
+          profile: { full_name: string } | Array<{ full_name: string }>;
         }
       | Array<{
           department: string;
-          profile:
-            | { full_name: string }
-            | Array<{ full_name: string }>;
+          profile: { full_name: string } | Array<{ full_name: string }>;
         }>;
   }>;
   const submittedForms = formsResult.data as Array<{
     faculty_id: string;
     student_id: string;
-  }>;
-  const performanceRows = performanceResult.data as Array<{
-    overall_score: number | string;
-    response_count: number | string;
   }>;
 
   const completedAssignments = new Set(
@@ -1282,21 +1379,7 @@ async function adminDashboardOverview(c: any) {
     (total, department) => total + department.submittedEvaluations,
     0
   );
-  const scoredResponses = performanceRows.reduce(
-    (total, row) => total + Number(row.response_count),
-    0
-  );
-  const overallAverage = scoredResponses
-    ? Number(
-        (
-          performanceRows.reduce(
-            (total, row) =>
-              total + Number(row.overall_score) * Number(row.response_count),
-            0
-          ) / scoredResponses
-        ).toFixed(2)
-      )
-    : null;
+  const overallAverage = null;
 
   return c.json({
     data: {
@@ -1327,8 +1410,7 @@ async function adminDashboardOverview(c: any) {
           ...faculty,
           completionRate: faculty.expectedEvaluations
             ? Math.round(
-                (faculty.submittedEvaluations /
-                  faculty.expectedEvaluations) *
+                (faculty.submittedEvaluations / faculty.expectedEvaluations) *
                   100
               )
             : 0,
@@ -1338,149 +1420,78 @@ async function adminDashboardOverview(c: any) {
   });
 }
 
-async function facultyDashboardOverview(c: any) {
+async function safeFacultyDashboardOverview(c: any) {
   const facultyId = c.get("user").id;
   const admin = adminClientOrThrow();
-  const [activePeriodResult, historyResult] = await Promise.all([
-    admin
+  const activePeriod = unwrap(
+    await admin
       .from("evaluation_periods")
-      .select("id, school_year, semester")
-      .eq("is_active", true)
-      .maybeSingle(),
-    admin
-      .from("faculty_performance_summary")
-      .select("period_id, response_count, overall_score, interpretation")
-      .eq("faculty_id", facultyId),
-  ]);
-  if (activePeriodResult.error || historyResult.error) {
-    throw new HTTPException(400, {
-      message:
-        activePeriodResult.error?.message ??
-        historyResult.error?.message ??
-        "Could not load faculty dashboard data",
-    });
-  }
-
-  const activePeriod = activePeriodResult.data;
-  if (!activePeriod) {
-    const periods =
-      unwrap(
-        await admin.from("evaluation_periods").select("id,school_year,semester")
-      ) ?? [];
-    return c.json({
-      data: {
-        activePeriod: null,
-        responseCount: 0,
-        overallScore: null,
-        interpretation: null,
-        categoryScores: [],
-        history: (historyResult.data ?? []).map(row => ({
-          ...row,
-          period: periods.find(period => period.id === row.period_id) ?? null,
-        })),
-      },
-    });
-  }
-
-  const [activePerformanceResult, scoreResult, periodsResult] =
-    await Promise.all([
-      admin
-        .from("faculty_performance_summary")
-        .select("response_count, overall_score, interpretation")
-        .eq("faculty_id", facultyId)
-        .eq("period_id", activePeriod.id)
-        .maybeSingle(),
-      admin
-        .from("evaluation_scores")
-        .select(
-          "criteria_id, rating, form:evaluation_forms!inner(faculty_id, period_id)"
-        )
-        .eq("form.faculty_id", facultyId)
-        .eq("form.period_id", activePeriod.id),
-      admin.from("evaluation_periods").select("id, school_year, semester"),
-    ]);
-  if (
-    activePerformanceResult.error ||
-    scoreResult.error ||
-    periodsResult.error
-  ) {
-    throw new HTTPException(400, {
-      message:
-        activePerformanceResult.error?.message ??
-        scoreResult.error?.message ??
-        periodsResult.error?.message ??
-        "Could not load faculty results",
-    });
-  }
-
-  const snapshots =
-    unwrap(
-      await admin
-        .from("period_questions")
-        .select("criteria_id,weight,category_name")
-        .eq("period_id", activePeriod.id)
-    ) ?? [];
-  const snapshotById = new Map(snapshots.map(q => [q.criteria_id, q]));
-  const detailedSummary = unwrap<any>(
-    await c.get("supabase").rpc("faculty_evaluation_summary", {
-      p_faculty_id: facultyId,
-      p_period_id: activePeriod.id,
-    })
+      .select("id,school_year,semester,state")
+      .in("state", ["open", "frozen"])
+      .maybeSingle()
   );
-  const categoryTotals = new Map<
-    string,
-    { weightedRatings: number; weights: number }
-  >();
-  for (const row of scoreResult.data as any[]) {
-    const criterion = snapshotById.get(row.criteria_id);
-    const category = criterion ? { name: criterion.category_name } : null;
-    if (!criterion || !category) continue;
-    const current = categoryTotals.get(category.name) ?? {
-      weightedRatings: 0,
-      weights: 0,
-    };
-    current.weightedRatings += Number(row.rating) * Number(criterion.weight);
-    current.weights += Number(criterion.weight);
-    categoryTotals.set(category.name, current);
-  }
-  const periods = new Map(
-    periodsResult.data.map(period => [period.id, period])
-  );
-  const history = (
-    historyResult.data as Array<{
-      period_id: string;
-      response_count: number | string;
-      overall_score: number | string;
-      interpretation: string;
-    }>
-  )
-    .map(summary => ({
-      ...summary,
-      period: periods.get(summary.period_id) ?? null,
-    }))
-    .sort((left, right) =>
-      `${right.period?.school_year ?? ""} ${right.period?.semester ?? ""}`.localeCompare(
-        `${left.period?.school_year ?? ""} ${left.period?.semester ?? ""}`
+  const releasedPeriods = await getReleasedPeriodIds(admin, facultyId);
+  const periods = unwrap(
+    await admin
+      .from("evaluation_periods")
+      .select("id,school_year,semester,state")
+      .in(
+        "id",
+        releasedPeriods.length
+          ? releasedPeriods
+          : ["00000000-0000-0000-0000-000000000000"]
       )
-    );
-
+      .order("opened_at", { ascending: false })
+  ) as Array<{
+    id: string;
+    school_year: string;
+    semester: string;
+    state: string;
+  }>;
+  const history = unwrap(
+    await admin
+      .from("faculty_performance_summary")
+      .select("period_id,response_count,overall_score,interpretation")
+      .eq("faculty_id", facultyId)
+      .in(
+        "period_id",
+        releasedPeriods.length
+          ? releasedPeriods
+          : ["00000000-0000-0000-0000-000000000000"]
+      )
+      .gte("response_count", 3)
+  ) as Array<{
+    period_id: string;
+    response_count: number;
+    overall_score: number;
+    interpretation: string;
+  }>;
+  const currentPeriod = activePeriod ?? periods[0] ?? null;
+  const currentPerformance = history.find(
+    row => row.period_id === currentPeriod?.id
+  );
+  const summary = currentPerformance
+    ? unwrap<any>(
+        await c.get("supabase").rpc("faculty_evaluation_summary", {
+          p_faculty_id: facultyId,
+          p_period_id: currentPeriod.id,
+        })
+      )
+    : null;
   return c.json({
     data: {
-      activePeriod,
-      responseCount: Number(activePerformanceResult.data?.response_count ?? 0),
-      criteria: detailedSummary.criteria,
-      overallScore:
-        activePerformanceResult.data?.overall_score === undefined
-          ? null
-          : Number(activePerformanceResult.data.overall_score),
-      interpretation: activePerformanceResult.data?.interpretation ?? null,
-      categoryScores: Array.from(categoryTotals.entries())
-        .map(([name, totals]) => ({
-          name,
-          score: Number((totals.weightedRatings / totals.weights).toFixed(2)),
-        }))
-        .sort((left, right) => left.name.localeCompare(right.name)),
-      history,
+      activePeriod: currentPeriod,
+      availability: currentPerformance ? "available" : "not_released",
+      responseCount: currentPerformance?.response_count ?? 0,
+      criteria: summary?.criteria ?? [],
+      comments: summary?.comments ?? [],
+      overallScore: currentPerformance?.overall_score ?? null,
+      interpretation: currentPerformance?.interpretation ?? null,
+      categoryScores: [],
+      history: history.map(row => ({
+        ...row,
+        period: periods.find(period => period.id === row.period_id) ?? null,
+      })),
     },
   });
 }

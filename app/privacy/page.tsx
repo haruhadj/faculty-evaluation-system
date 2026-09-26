@@ -68,12 +68,26 @@ export default function PrivacyPage() {
         {
           heading: "Prototype data",
           children: (
-            <p>
-              Do not enter production records or sensitive personal information
-              unless the supervising faculty member has approved the activity.
-              This capstone prototype does not establish an official College
-              retention or records-management policy.
-            </p>
+            <div className="space-y-3">
+              <p>
+                Thesis testing uses scripted, non-official evaluation responses.
+                Results must not inform employment or disciplinary decisions.
+                Participation consent and the software-evaluation survey are
+                handled outside this system.
+              </p>
+              <p>
+                Identifiable pilot data is removed from the live system within
+                30 days after the thesis defense. Residual copies in managed
+                backups expire according to the Supabase project&apos;s
+                configured backup-retention window.
+              </p>
+              <p>
+                Comments are confidential with identity fields removed from
+                reports, but their wording may still identify a respondent.
+                Participants should use prepared, non-identifying sample
+                comments.
+              </p>
+            </div>
           ),
         },
         {

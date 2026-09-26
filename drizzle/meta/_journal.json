@@ -71,6 +71,55 @@
       "when": 1789784462652,
       "tag": "0009_evaluation_management",
       "breakpoints": false
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1789900000000,
+      "tag": "0010_password_gate",
+      "breakpoints": false
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1789900000001,
+      "tag": "0011_preserve_account_history",
+      "breakpoints": false
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1789900000002,
+      "tag": "0012_period_lifecycle",
+      "breakpoints": false
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1789900000003,
+      "tag": "0013_submission_reset",
+      "breakpoints": false
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1789900000004,
+      "tag": "0014_report_kill_switch",
+      "breakpoints": false
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1789900000005,
+      "tag": "0015_safe_faculty_summary",
+      "breakpoints": false
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1789900000006,
+      "tag": "0016_confidential_response_policies",
+      "breakpoints": false
     }
   ]
 }
