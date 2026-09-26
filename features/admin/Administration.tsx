@@ -837,8 +837,9 @@ export function AccountAdministration() {
           ]}
         />
         <p className="text-sm text-muted-foreground">
-          Creating an administrator sends an invitation. Accounts with
-          assignment or evaluation history must be archived, not deleted.
+          Creating an administrator sends an invitation. Archive blocks access
+          while preserving history; Delete permanently removes the account and
+          its related records.
         </p>
         {accounts.error && <p role="alert">{accounts.error.message}</p>}
         <ul className="divide-y">

@@ -905,7 +905,7 @@ function DocumentationContent({
               ],
               [
                 "Can administrators delete records?",
-                "Accounts with assignment or evaluation history must be archived instead of routinely deleted. Administrators can reset a submitted response with a fixed reason category; the assignment becomes pending again and the action is recorded without copying response content into the audit trail.",
+                "Archiving blocks sign-in while preserving account history. Permanent deletion removes the account and its related records. Administrators can reset a submitted response with a fixed reason category; the assignment becomes pending again and the action is recorded without copying response content into the audit trail.",
               ],
               [
                 "What is the rating scale?",

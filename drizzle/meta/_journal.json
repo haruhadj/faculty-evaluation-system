@@ -141,6 +141,13 @@
       "when": 1789900000009,
       "tag": "0019_constrain_audit_events",
       "breakpoints": false
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1789900000010,
+      "tag": "0020_allow_permanent_account_deletion",
+      "breakpoints": false
     }
   ]
 }

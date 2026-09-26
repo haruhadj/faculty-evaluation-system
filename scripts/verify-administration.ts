@@ -166,17 +166,19 @@ try {
       .catch(e => {
         if (e !== rollback) throw e;
       });
-    await tx
-      .savepoint(async s => {
-        await assert.rejects(
-          s`select public.delete_account(${faculty.id}::uuid)`,
-          /must be archived/
-        );
-        throw rollback;
-      })
-      .catch(e => {
-        if (e !== rollback) throw e;
-      });
+    await tx`select public.delete_account(${faculty.id}::uuid)`;
+    assert.equal(
+      (await tx`select count(*)::int as count from public.profiles where id=${faculty.id}`)[0]
+        .count,
+      0,
+      "Permanent deletion removes the account profile"
+    );
+    assert.equal(
+      (await tx`select count(*)::int as count from public.evaluation_forms where faculty_id=${faculty.id}`)[0]
+        .count,
+      0,
+      "Permanent deletion removes related evaluations"
+    );
     await tx`reset role`;
     assert.equal(
       (
@@ -193,7 +195,7 @@ try {
       "Account deletion preserves evaluation history"
     );
     console.log(
-      "PASS: snapshot immutability, archive RLS, frozen-period submission stop, thresholded reporting, history-preserving deletion, complete submission, duplicate rejection, and faculty privacy"
+      "PASS: snapshot immutability, archive RLS, frozen-period submission stop, thresholded reporting, permanent account deletion, complete submission, duplicate rejection, and faculty privacy"
     );
     throw rollback;
   });
