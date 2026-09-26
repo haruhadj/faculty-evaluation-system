@@ -16,6 +16,7 @@ describe("report exports", () => {
     ]);
     expect(csv).toContain("'=HYPERLINK");
     expect(csv).toContain("3.25");
+    expect(csv).toContain("Confidential aggregate report");
   });
   it("produces a readable PDF for an empty report", async () => {
     const document = await PDFDocument.load(await performancePdf([]));

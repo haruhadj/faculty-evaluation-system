@@ -783,17 +783,18 @@ function DocumentationContent({
               </h3>
               <ul className="mt-4 space-y-3 text-[12px] leading-6 text-muted-foreground">
                 <li>
-                  Student responses are presented as part of an aggregate report
-                  rather than as a public individual review.
+                  Student responses are released only as thresholded aggregate
+                  reports after a period is closed; individual response content
+                  is not available to administrators or faculty.
                 </li>
                 <li>
-                  Only use authorized demonstration accounts and approved test
-                  data.
+                  Only use authorized demonstration accounts, scripted
+                  non-identifying sample comments, and approved test data.
                 </li>
                 <li>
-                  The prototype uses Supabase for authentication and data
-                  storage, but it does not establish an official College
-                  retention policy.
+                  Testing responses are non-official and cannot inform
+                  employment decisions. Live pilot data is removed within 30
+                  days of the defense.
                 </li>
                 <li>
                   The interface supports keyboard focus states, readable labels,
@@ -896,15 +897,15 @@ function DocumentationContent({
               ],
               [
                 "Are student responses anonymous?",
-                "The interface is designed to present feedback as aggregate results. Account and assignment records still exist to operate the evaluation workflow, so do not assume the prototype is an anonymous data vault.",
+                "No. Reports remove identity fields and release only thresholded aggregates, but comment wording can still identify a respondent. Use prepared, non-identifying sample comments during thesis testing.",
               ],
               [
                 "Why is an evaluation period important?",
-                "The active period determines which assignments are available and which current results are shown. It keeps separate cycles from being mixed together.",
+                "A draft period is not available, an open period accepts submissions, a frozen period stops submissions without releasing results, and a closed period may release thresholded reports. This keeps cycles separate and supports safe incident response.",
               ],
               [
                 "Can administrators delete records?",
-                "Administrators can permanently remove an account and its related records with confirmation. From the evaluation monitor, they can also remove one submitted response; that assignment becomes pending again and the action is recorded.",
+                "Accounts with assignment or evaluation history must be archived instead of routinely deleted. Administrators can reset a submitted response with a fixed reason category; the assignment becomes pending again and the action is recorded without copying response content into the audit trail.",
               ],
               [
                 "What is the rating scale?",

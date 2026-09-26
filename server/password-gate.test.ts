@@ -106,3 +106,55 @@ describe("response confidentiality endpoints", () => {
     expect(invalid.status).toBe(400);
   });
 });
+
+describe("Google identity state", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.authenticate.mockResolvedValue({
+      user: {
+        id: userId,
+        identities: [
+          {
+            provider: "google",
+            identity_data: { email: "personal@example.test" },
+          },
+        ],
+      },
+      profile: { id: userId, role: "faculty", must_change_password: false },
+      supabase: {},
+    });
+  });
+
+  it("derives and audits a Google link from the verified user identity", async () => {
+    const select = vi.fn().mockReturnValue({
+      eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
+    });
+    const upsert = vi.fn().mockResolvedValue({ error: null });
+    const insert = vi.fn().mockResolvedValue({ error: null });
+    mocks.createAdminClient.mockReturnValue({
+      from: (table: string) => {
+        if (table === "auth_provider_states") return { select, upsert };
+        return { insert };
+      },
+    });
+
+    const response = await request("/auth/identity-state", "PUT");
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      google_identity: { provider: "google", email: "personal@example.test" },
+    });
+    expect(upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        user_id: userId,
+        google_email: "personal@example.test",
+      })
+    );
+    expect(insert).toHaveBeenCalledWith({
+      actor_id: userId,
+      target_id: userId,
+      entity: "auth.users",
+      action: "GOOGLE_LINKED",
+    });
+  });
+});

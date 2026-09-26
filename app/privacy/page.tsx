@@ -77,9 +77,7 @@ export default function PrivacyPage() {
               </p>
               <p>
                 Identifiable pilot data is removed from the live system within
-                30 days after the thesis defense. Residual copies in managed
-                backups expire according to the Supabase project&apos;s
-                configured backup-retention window.
+                30 days after the thesis defense.
               </p>
               <p>
                 Comments are confidential with identity fields removed from

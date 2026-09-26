@@ -1,4 +1,4 @@
-import { BookOpen } from "lucide-react";
+import { BookOpen, Chrome } from "lucide-react";
 import { motion } from "framer-motion";
 import { useState } from "react";
 import { PasswordInput } from "@/components/PasswordInput";
@@ -8,7 +8,8 @@ import { Logo } from "@/features/app-shell/WorkspaceShell";
 import { useAuth } from "@/hooks/useAuth";
 
 export function LoginPage() {
-  const { signIn, sendPasswordReset, loading, error } = useAuth();
+  const { signIn, signInWithGoogle, sendPasswordReset, loading, error } =
+    useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
@@ -197,6 +198,23 @@ export function LoginPage() {
                     ? "Send reset link"
                     : "Sign in"}
               </Button>
+              {!forgotMode && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={loading}
+                  onClick={() => void signInWithGoogle()}
+                  className="mt-3 h-12 w-full rounded-lg text-[12px] font-extrabold"
+                >
+                  <Chrome size={15} /> Continue with Google
+                </Button>
+              )}
+              {!forgotMode && (
+                <p className="mt-3 text-center text-[10px] leading-5 text-subtle">
+                  Use Google only if you have already connected it to this
+                  account.
+                </p>
+              )}
               <button
                 type="button"
                 onClick={forgotMode ? showSignIn : showForgotPassword}

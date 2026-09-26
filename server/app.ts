@@ -50,6 +50,7 @@ api.get("/auth/me", c =>
     user: { id: c.get("user").id, email: c.get("user").email },
     profile: c.get("profile"),
     password_change_required: Boolean(c.get("profile").must_change_password),
+    google_identity: getGoogleIdentity(c.get("user")),
   })
 );
 api.patch("/auth/password", zValidator("json", passwordSchema), async c => {
@@ -72,6 +73,49 @@ api.patch("/auth/password", zValidator("json", passwordSchema), async c => {
         "Password changed, but account setup could not finish. Contact an administrator.",
     });
   return c.json({ success: true, sign_out_required: true });
+});
+api.put("/auth/identity-state", async c => {
+  const googleIdentity = getGoogleIdentity(c.get("user"));
+  const admin = adminClientOrThrow();
+  const userId = c.get("user").id;
+  const existing = await admin
+    .from("auth_provider_states")
+    .select("google_email")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (existing.error)
+    throw new HTTPException(503, {
+      message: "Connected-account status could not be saved. Try again.",
+    });
+
+  const previousEmail = existing.data?.google_email ?? null;
+  const currentEmail = googleIdentity?.email ?? null;
+  if (previousEmail !== currentEmail) {
+    if (currentEmail) {
+      const saved = await admin.from("auth_provider_states").upsert({
+        user_id: userId,
+        google_email: currentEmail,
+        updated_at: new Date().toISOString(),
+      });
+      if (saved.error)
+        throw new HTTPException(503, {
+          message: "Connected-account status could not be saved. Try again.",
+        });
+      await recordAccountEvent(admin, userId, userId, "GOOGLE_LINKED");
+    } else if (previousEmail) {
+      const removed = await admin
+        .from("auth_provider_states")
+        .delete()
+        .eq("user_id", userId);
+      if (removed.error)
+        throw new HTTPException(503, {
+          message: "Connected-account status could not be saved. Try again.",
+        });
+      await recordAccountEvent(admin, userId, userId, "GOOGLE_UNLINKED");
+    }
+  }
+
+  return c.json({ google_identity: googleIdentity });
 });
 api.route("/admin", administration);
 api.post(
@@ -345,6 +389,24 @@ async function recordAccountEvent(
       action,
       error: result.error.message,
     });
+}
+
+function getGoogleIdentity(user: {
+  identities?: Array<{
+    provider?: string;
+    identity_data?: { email?: unknown };
+  }> | null;
+}) {
+  const googleIdentity = user.identities?.find(
+    identity => identity.provider === "google"
+  );
+  const email = googleIdentity?.identity_data?.email;
+  return googleIdentity
+    ? {
+        provider: "google" as const,
+        email: typeof email === "string" ? email : null,
+      }
+    : null;
 }
 
 async function listFaculty(c: any) {
@@ -1063,7 +1125,8 @@ async function facultyPerformanceReport(c: any) {
   const { department, periodId } = c.req.valid("query");
   const admin = adminClientOrThrow();
   const releasedPeriods = await getReleasedPeriodIds(admin);
-  if (!releasedPeriods.length) return c.json({ data: [] });
+  const availability = await getReportAvailability(admin, periodId);
+  if (!releasedPeriods.length) return c.json({ data: [], availability });
   let query = admin
     .from("faculty_performance_summary")
     .select("*")
@@ -1072,7 +1135,41 @@ async function facultyPerformanceReport(c: any) {
     .order("overall_score", { ascending: false });
   if (department) query = query.eq("department", department);
   if (periodId) query = query.eq("period_id", periodId);
-  return c.json({ data: unwrap(await query) });
+  return c.json({ data: unwrap(await query), availability });
+}
+
+async function getReportAvailability(
+  admin: SupabaseClient,
+  periodId?: string
+): Promise<"period_open" | "below_threshold" | "available"> {
+  if (periodId) {
+    const period = unwrap(
+      await admin
+        .from("evaluation_periods")
+        .select("state")
+        .eq("id", periodId)
+        .maybeSingle()
+    ) as { state: string } | null;
+    if (!period || period.state !== "closed") return "period_open";
+    const qualifying = unwrap(
+      await admin
+        .from("faculty_performance_summary")
+        .select("faculty_id")
+        .eq("period_id", periodId)
+        .gte("response_count", 3)
+        .limit(1)
+    ) as Array<{ faculty_id: string }>;
+    return qualifying.length ? "available" : "below_threshold";
+  }
+
+  const qualifying = unwrap(
+    await admin
+      .from("faculty_performance_summary")
+      .select("faculty_id")
+      .gte("response_count", 3)
+      .limit(1)
+  ) as Array<{ faculty_id: string }>;
+  return qualifying.length ? "available" : "below_threshold";
 }
 
 async function getReleasedPeriodIds(admin: SupabaseClient, facultyId?: string) {
@@ -1163,12 +1260,20 @@ async function reportOverview(c: any) {
     semester: string;
   } | null;
   if (!activePeriod) {
+    const pendingPeriod = unwrap(
+      await supabase
+        .from("evaluation_periods")
+        .select("id")
+        .in("state", ["draft", "open", "frozen"])
+        .limit(1)
+    ) as Array<{ id: string }>;
     return c.json({
       data: {
         activePeriod: null,
         faculty: [],
         categoryScores: [],
         responseCount: 0,
+        availability: pendingPeriod.length ? "period_open" : "below_threshold",
       },
     });
   }
@@ -1241,6 +1346,7 @@ async function reportOverview(c: any) {
         (total, row) => total + Number(row.response_count),
         0
       ),
+      availability: faculty.length ? "available" : "below_threshold",
     },
   });
 }

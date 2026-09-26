@@ -14,19 +14,29 @@ export type PerformanceRow = {
   interpretation: string;
   period_id: string;
 };
+const confidentialityNotice =
+  "Confidential aggregate report: identity fields are removed. Do not use this report for employment or disciplinary decisions.";
+
 export function performanceCsv(rows: PerformanceRow[]) {
-  return Papa.unparse(rows, {
-    columns: [
-      "faculty_name",
-      "department",
-      "position",
-      "period_id",
-      "response_count",
-      "overall_score",
-      "interpretation",
-    ],
-    escapeFormulae: true,
-  });
+  return Papa.unparse(
+    rows.map(row => ({
+      ...row,
+      confidentiality_notice: confidentialityNotice,
+    })),
+    {
+      columns: [
+        "faculty_name",
+        "department",
+        "position",
+        "period_id",
+        "response_count",
+        "overall_score",
+        "interpretation",
+        "confidentiality_notice",
+      ],
+      escapeFormulae: true,
+    }
+  );
 }
 export async function performancePdf(rows: PerformanceRow[]) {
   const pdf = await PDFDocument.create();
@@ -99,6 +109,7 @@ export async function performancePdf(rows: PerformanceRow[]) {
     }
   };
   draw("Faculty performance report", 18);
+  draw(confidentialityNotice, 9);
   draw(`${rows.length} faculty-period results`);
   y -= 10;
   if (!rows.length) draw("No scored evaluations match these filters.");

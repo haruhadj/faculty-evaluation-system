@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, LockKeyhole, Moon, Sun, X } from "lucide-react";
+import { Check, Link2, LockKeyhole, Moon, Sun, Unlink, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/PasswordInput";
@@ -16,13 +16,22 @@ export function AccountSettingsDialog({
   open,
   onClose,
 }: AccountSettingsDialogProps) {
-  const { session, profile, refreshProfile, updatePassword } = useAuth();
+  const {
+    session,
+    profile,
+    refreshProfile,
+    updatePassword,
+    googleIdentity,
+    linkGoogleIdentity,
+    unlinkGoogleIdentity,
+  } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [fullName, setFullName] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [passwordConfirmation, setPasswordConfirmation] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [changingGoogleIdentity, setChangingGoogleIdentity] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -89,6 +98,28 @@ export function AccountSettingsDialog({
       );
     } finally {
       setSaving(false);
+    }
+  };
+
+  const changeGoogleIdentity = async () => {
+    setFormError(null);
+    setChangingGoogleIdentity(true);
+    try {
+      if (googleIdentity) {
+        await unlinkGoogleIdentity();
+        toast.success("Google account disconnected");
+      } else {
+        await linkGoogleIdentity();
+      }
+    } catch (cause) {
+      const message =
+        cause instanceof Error
+          ? cause.message
+          : "Google account settings could not be updated";
+      setFormError(message);
+      toast.error(message);
+    } finally {
+      setChangingGoogleIdentity(false);
     }
   };
 
@@ -222,6 +253,47 @@ export function AccountSettingsDialog({
                   Passwords must match and contain at least 8 characters.
                 </p>
               )}
+            </div>
+
+            <div className="border-t border-border pt-5">
+              <p className="text-[11px] font-bold text-muted-foreground">
+                Connected accounts
+              </p>
+              <p className="mt-1 text-[10px] leading-5 text-subtle">
+                Your password sign-in stays available even when Google is
+                connected.
+              </p>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-background px-3.5 py-3">
+                <div className="min-w-0">
+                  <p className="text-[12px] font-bold text-foreground">
+                    Google
+                  </p>
+                  <p className="truncate text-[10px] text-subtle">
+                    {googleIdentity?.email
+                      ? googleIdentity.email
+                      : "Not connected"}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={saving || changingGoogleIdentity}
+                  onClick={() => void changeGoogleIdentity()}
+                  className="h-9 shrink-0 px-3 text-[10px] font-extrabold"
+                >
+                  {changingGoogleIdentity ? (
+                    "Updating…"
+                  ) : googleIdentity ? (
+                    <>
+                      <Unlink size={13} /> Disconnect
+                    </>
+                  ) : (
+                    <>
+                      <Link2 size={13} /> Connect Google
+                    </>
+                  )}
+                </Button>
+              </div>
             </div>
 
             <div className="border-t border-border pt-5">

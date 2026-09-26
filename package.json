@@ -5,6 +5,7 @@
   "license": "MIT",
   "scripts": {
     "dev": "next dev",
+    "dev:staging": "set -a && . ./.env.staging && set +a && next dev",
     "dev:api": "NODE_ENV=development tsx watch server/index.ts",
     "dev:web": "next dev",
     "build": "next build",
@@ -18,12 +19,15 @@
     "verify:db": "tsx scripts/verify-administration.ts",
     "verify:api": "tsx scripts/verify-live-api.ts",
     "verify:concurrency": "tsx scripts/verify-concurrency.ts",
+    "verify:password-reset-sessions": "tsx scripts/verify-password-reset-sessions.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
     "seed:verification-fixtures": "tsx scripts/seed-verification-fixtures.ts",
+    "seed:staging-responses": "tsx scripts/seed-staging-responses.ts",
     "admin:convert": "tsx scripts/convert-test-admin.ts",
-    "admin:remove-test-accounts": "tsx scripts/remove-test-accounts.ts"
+    "admin:remove-test-accounts": "tsx scripts/remove-test-accounts.ts",
+    "purge:pilot-data": "tsx scripts/purge-pilot-data.ts"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

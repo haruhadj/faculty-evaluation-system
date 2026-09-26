@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 
 export type ClientProfile = {
@@ -17,6 +17,8 @@ export type ClientProfile = {
   full_name: string;
   role: Role;
 };
+
+export type GoogleIdentity = { provider: "google"; email: string | null };
 
 export type AuthContextValue = {
   session: Session | null;
@@ -26,7 +28,11 @@ export type AuthContextValue = {
   error: string | null;
   recoveryMode: boolean;
   mustChangePassword: boolean;
+  googleIdentity: GoogleIdentity | null;
   signIn: (email: string, password: string) => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
+  linkGoogleIdentity: () => Promise<void>;
+  unlinkGoogleIdentity: () => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -48,6 +54,20 @@ function isRecoverySession() {
   return recoveryType === "recovery" || recoveryType === "invite";
 }
 
+function getOAuthCallbackError() {
+  if (typeof window === "undefined") return null;
+  const search = new URLSearchParams(window.location.search);
+  const hash = new URLSearchParams(window.location.hash.slice(1));
+  const error = search.get("error") ?? hash.get("error");
+  if (!error) return null;
+
+  // Never show the provider's raw description: it can contain a one-time
+  // authorization code. The message explains the next safe action instead.
+  if (error === "server_error")
+    return "Google could not complete sign-in. Verify the Google client ID, client secret, and Supabase callback URL, then try again.";
+  return "Google sign-in could not be completed. Try again or contact an administrator.";
+}
+
 async function getInitialSession() {
   const timeout = new Promise<null>(resolve => {
     window.setTimeout(() => resolve(null), 2_000);
@@ -59,6 +79,13 @@ async function getInitialSession() {
   return result.data.session;
 }
 
+async function synchronizeGoogleIdentity() {
+  return api<{ google_identity: GoogleIdentity | null }>(
+    "/auth/identity-state",
+    { method: "PUT" }
+  );
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<ClientProfile | null>(null);
@@ -67,6 +94,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [mustChangePassword, setMustChangePassword] = useState(false);
+  const [googleIdentity, setGoogleIdentity] = useState<GoogleIdentity | null>(
+    null
+  );
   const profileRequest = useRef(0);
 
   const loadProfile = useCallback(async (nextSession: Session | null) => {
@@ -76,6 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!nextSession) {
       setProfile(null);
       setMustChangePassword(false);
+      setGoogleIdentity(null);
       setLoading(false);
       return;
     }
@@ -84,14 +115,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const result = await api<{
         profile: ClientProfile;
         password_change_required: boolean;
+        google_identity: GoogleIdentity | null;
       }>("/auth/me");
       if (requestId !== profileRequest.current) return;
 
       setProfile(result.profile);
       setMustChangePassword(result.password_change_required);
+      setGoogleIdentity(result.google_identity);
       setError(null);
+      if (result.google_identity && !result.password_change_required) {
+        void synchronizeGoogleIdentity()
+          .then(state => setGoogleIdentity(state.google_identity))
+          .catch(() => undefined);
+      }
     } catch (cause) {
       if (requestId !== profileRequest.current) return;
+
+      if (cause instanceof ApiError && cause.status === 403) {
+        // OAuth can return an Auth session for a Google account that has no
+        // application profile. It must never remain signed in to the client.
+        profileRequest.current += 1;
+        setSession(null);
+        setProfile(null);
+        setMustChangePassword(false);
+        setGoogleIdentity(null);
+        setError(
+          "This account is not configured for the Faculty Evaluation System. Ask an administrator for access."
+        );
+        setLoading(false);
+        await supabase.auth.signOut({ scope: "local" });
+        return;
+      }
 
       setProfile(null);
       setError(getErrorMessage(cause, "Your profile could not be loaded"));
@@ -103,6 +157,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let isActive = true;
     setRecoveryMode(isRecoverySession());
+    const oauthError = getOAuthCallbackError();
+    if (oauthError) {
+      setError(oauthError);
+      window.history.replaceState({}, "", window.location.pathname);
+    }
 
     const restoreSession = async () => {
       try {
@@ -151,6 +210,62 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     [loadProfile]
   );
+
+  const signInWithGoogle = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    setRecoveryMode(false);
+    const redirectTo = `${window.location.origin}/login`;
+    const { error: signInError } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo },
+    });
+    if (signInError) {
+      setLoading(false);
+      setError(signInError.message);
+      throw signInError;
+    }
+  }, []);
+
+  const syncGoogleIdentity = useCallback(async () => {
+    const result = await synchronizeGoogleIdentity();
+    setGoogleIdentity(result.google_identity);
+  }, []);
+
+  const linkGoogleIdentity = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    const redirectTo = `${window.location.origin}/login`;
+    const { error: linkError } = await supabase.auth.linkIdentity({
+      provider: "google",
+      options: { redirectTo },
+    });
+    if (linkError) {
+      setLoading(false);
+      setError(linkError.message);
+      throw linkError;
+    }
+  }, []);
+
+  const unlinkGoogleIdentity = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const identity = session?.user.identities?.find(
+        candidate => candidate.provider === "google"
+      );
+      if (!identity) throw new Error("No Google account is connected");
+      const { error: unlinkError } =
+        await supabase.auth.unlinkIdentity(identity);
+      if (unlinkError) throw unlinkError;
+      await syncGoogleIdentity();
+    } catch (cause) {
+      setError(getErrorMessage(cause, "Google could not be disconnected"));
+      throw cause;
+    } finally {
+      setLoading(false);
+    }
+  }, [session, syncGoogleIdentity]);
 
   const sendPasswordReset = useCallback(async (email: string) => {
     setLoading(true);
@@ -215,9 +330,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const result = await api<{
       profile: ClientProfile;
       password_change_required: boolean;
+      google_identity: GoogleIdentity | null;
     }>("/auth/me");
     setProfile(result.profile);
     setMustChangePassword(result.password_change_required);
+    setGoogleIdentity(result.google_identity);
   }, [session]);
 
   const value = useMemo(
@@ -229,7 +346,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       error,
       recoveryMode,
       mustChangePassword,
+      googleIdentity,
       signIn,
+      signInWithGoogle,
+      linkGoogleIdentity,
+      unlinkGoogleIdentity,
       sendPasswordReset,
       updatePassword,
       signOut,
@@ -243,7 +364,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       error,
       recoveryMode,
       mustChangePassword,
+      googleIdentity,
       signIn,
+      signInWithGoogle,
+      linkGoogleIdentity,
+      unlinkGoogleIdentity,
       sendPasswordReset,
       updatePassword,
       signOut,

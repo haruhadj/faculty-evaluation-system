@@ -9,8 +9,31 @@ const request = (path: string, headers: Record<string, string>) =>
   remoteUrl
     ? fetch(`${remoteUrl.replace(/\/$/, "")}${path}`, { headers })
     : api!.request(path, { headers });
+const requestWith = (
+  path: string,
+  headers: Record<string, string>,
+  init: RequestInit
+) =>
+  remoteUrl
+    ? fetch(`${remoteUrl.replace(/\/$/, "")}${path}`, { ...init, headers })
+    : api!.request(path, { ...init, headers });
 
 assert.equal((await request("/admin/accounts", {})).status, 401);
+const service = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  { auth: { persistSession: false, autoRefreshToken: false } }
+);
+for (const table of ["evaluation_forms", "evaluation_scores"]) {
+  const seeded = await service
+    .from(table)
+    .select("id", { count: "exact", head: true });
+  assert.ifError(seeded.error);
+  assert(
+    (seeded.count ?? 0) > 0,
+    `Synthetic staging must contain ${table} rows before direct-RLS testing`
+  );
+}
 for (const { role, email, password } of verificationAccounts()) {
   const client = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -70,6 +93,52 @@ for (const { role, email, password } of verificationAccounts()) {
         !activity.data?.length,
         `${role} must not read admin activity directly`
       );
+    }
+    if (role === "Administrator") {
+      for (const [table, columns] of [
+        ["evaluation_forms", "id,overall_comment"],
+        ["evaluation_scores", "id,rating"],
+      ] as const) {
+        const direct = await client.from(table).select(columns);
+        assert.ifError(direct.error);
+        assert.equal(
+          direct.data.length,
+          0,
+          `Administrator must not read identified ${table} rows directly`
+        );
+      }
+      const toggleHeaders = {
+        ...headers,
+        "Content-Type": "application/json",
+      };
+      try {
+        const disabled = await requestWith(
+          "/admin/reporting-control",
+          toggleHeaders,
+          { method: "PATCH", body: JSON.stringify({ reportsEnabled: false }) }
+        );
+        assert.equal(
+          disabled.status,
+          200,
+          "Administrator must disable reports"
+        );
+        assert.equal(
+          (await request("/reports/faculty-performance", headers)).status,
+          503,
+          "Report API must stop while the emergency control is disabled"
+        );
+      } finally {
+        const restored = await requestWith(
+          "/admin/reporting-control",
+          toggleHeaders,
+          { method: "PATCH", body: JSON.stringify({ reportsEnabled: true }) }
+        );
+        assert.equal(
+          restored.status,
+          200,
+          "Administrator must restore reports"
+        );
+      }
     }
     if (role === "Faculty") {
       assert.equal(

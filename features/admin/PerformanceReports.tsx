@@ -23,6 +23,11 @@ export type PerformanceRow = {
   overall_score: number;
   interpretation: string;
 };
+type ReportAvailability = "period_open" | "below_threshold" | "available";
+type PerformanceReportResponse = {
+  data: PerformanceRow[];
+  availability: ReportAvailability;
+};
 
 type Period = {
   id: string;
@@ -67,9 +72,7 @@ export function PerformanceReports() {
   const report = useQuery({
     queryKey: ["reports", filters],
     queryFn: () =>
-      api<{ data: PerformanceRow[] }>(
-        `/reports/faculty-performance?${filters}`
-      ),
+      api<PerformanceReportResponse>(`/reports/faculty-performance?${filters}`),
   });
 
   async function download(format: "csv" | "pdf") {
@@ -103,6 +106,7 @@ export function PerformanceReports() {
   }
 
   const rows = report.data?.data ?? [];
+  const availability = report.data?.availability;
   const responseTotal = rows.reduce(
     (total, row) => total + Number(row.response_count),
     0
@@ -222,7 +226,15 @@ export function PerformanceReports() {
       {report.isLoading ? (
         <LoadingPanel label="Loading faculty reports…" />
       ) : rows.length === 0 ? (
-        <EmptyPanel label="No scored evaluations match these filters." />
+        <EmptyPanel
+          label={
+            availability === "period_open"
+              ? "Reports are unavailable until the selected evaluation period is closed."
+              : availability === "below_threshold"
+                ? "Reports remain confidential until at least three responses are available for a faculty-period."
+                : "No scored evaluations match these filters."
+          }
+        />
       ) : (
         <div className="overflow-hidden border border-border bg-card">
           <div className="flex flex-col justify-between gap-2 border-b border-border p-5 sm:flex-row sm:items-center">
@@ -292,7 +304,9 @@ export function PerformanceReports() {
                         <span className="text-[9px] font-extrabold uppercase tracking-[0.1em] text-subtle">
                           Overall score
                         </span>
-                        <span className={`font-display text-[20px] ${scoreTone(score)}`}>
+                        <span
+                          className={`font-display text-[20px] ${scoreTone(score)}`}
+                        >
                           {score.toFixed(2)}
                         </span>
                       </div>
@@ -305,7 +319,9 @@ export function PerformanceReports() {
                         />
                       </div>
                     </div>
-                    <span className={`shrink-0 text-right text-[10px] font-extrabold ${scoreTone(score)}`}>
+                    <span
+                      className={`shrink-0 text-right text-[10px] font-extrabold ${scoreTone(score)}`}
+                    >
                       {row.interpretation}
                     </span>
                   </div>
@@ -368,7 +384,10 @@ export function PerformanceReports() {
                           >
                             {score.toFixed(2)}
                           </span>
-                          <div className="h-2 flex-1 bg-muted" aria-hidden="true">
+                          <div
+                            className="h-2 flex-1 bg-muted"
+                            aria-hidden="true"
+                          >
                             <div
                               className="h-full bg-primary"
                               style={{

@@ -10,6 +10,7 @@ import {
 import {
   AccountAdministration,
   RecentActivity,
+  ReportingControl,
 } from "@/features/admin/Administration";
 import { EvaluationMonitor } from "@/features/admin/EvaluationMonitor";
 import { PerformanceReports } from "@/features/admin/PerformanceReports";
@@ -242,6 +243,7 @@ function renderWorkspaceContent({
     return (
       <>
         <AdminDashboard onNavigate={navigate} />
+        <ReportingControl />
         <RecentActivity />
         <AccountAdministration />
       </>

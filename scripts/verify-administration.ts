@@ -27,8 +27,8 @@ try {
     const remainingAdmin = activeAdmins.find(row => row.id !== admin.id);
     assert(remainingAdmin, "Another active administrator is required");
     const [period] =
-      await tx`select id from public.evaluation_periods where is_active`;
-    assert(period, "Active testing period required");
+      await tx`select id from public.evaluation_periods where state = 'open'`;
+    assert(period, "Open testing period required");
     const questions =
       await tx`select * from public.period_questions where period_id=${period.id}`;
     assert(questions.length > 0, "Period snapshot populated");
@@ -69,7 +69,7 @@ try {
     );
     await tx`select set_config('request.jwt.claim.sub',${admin.id},true)`;
     await tx`select public.archive_account(${faculty.id}::uuid,false)`;
-    await tx`update public.criteria set weight=weight+1 where id=${questions[0].criteria_id}`;
+    await tx`update public.criteria set weight=case when weight = 1 then 2 else 1 end where id=${questions[0].criteria_id}`;
     const [snapshot] =
       await tx`select weight from public.period_questions where period_id=${period.id} and criteria_id=${questions[0].criteria_id}`;
     assert.equal(
@@ -107,7 +107,7 @@ try {
       "Invalid submissions left no partial forms"
     );
     await tx`select set_config('request.jwt.claim.sub',${admin.id},true)`;
-    await tx`update public.evaluation_periods set is_active=false where id=${period.id}`;
+    await tx`update public.evaluation_periods set state='frozen' where id=${period.id}`;
     await tx`select set_config('request.jwt.claim.sub',${student.id},true)`;
     await tx
       .savepoint(async s => {
@@ -121,7 +121,7 @@ try {
         if (e !== rollback) throw e;
       });
     await tx`select set_config('request.jwt.claim.sub',${admin.id},true)`;
-    await tx`update public.evaluation_periods set is_active=true where id=${period.id}`;
+    await tx`update public.evaluation_periods set state='open' where id=${period.id}`;
     await tx`select set_config('request.jwt.claim.sub',${student.id},true)`;
     const [created] =
       await tx`select public.submit_evaluation(${faculty.id}::uuid,${JSON.stringify(scores)}::text::jsonb,'Verification only') as id`;
@@ -143,6 +143,8 @@ try {
       .catch(e => {
         if (e !== rollback) throw e;
       });
+    await tx`select set_config('request.jwt.claim.sub',${admin.id},true)`;
+    await tx`update public.evaluation_periods set state='closed' where id=${period.id}`;
     await tx`select set_config('request.jwt.claim.sub',${faculty.id},true)`;
     assert.equal(
       (await tx`select * from public.evaluation_forms`).length,
@@ -151,8 +153,7 @@ try {
     );
     const [summary] =
       await tx`select public.faculty_evaluation_summary(${faculty.id}::uuid,${period.id}::uuid) as result`;
-    assert.equal(Number(summary.result.overallScore), 4);
-    assert.equal(summary.result.interpretation, "Strongly Agree");
+    assert.equal(summary.result.availability, "below_threshold");
     await tx`select set_config('request.jwt.claim.sub',${admin.id},true)`;
     await tx
       .savepoint(async s => {
@@ -165,23 +166,34 @@ try {
       .catch(e => {
         if (e !== rollback) throw e;
       });
-    await tx`select public.delete_account(${faculty.id}::uuid)`;
+    await tx
+      .savepoint(async s => {
+        await assert.rejects(
+          s`select public.delete_account(${faculty.id}::uuid)`,
+          /must be archived/
+        );
+        throw rollback;
+      })
+      .catch(e => {
+        if (e !== rollback) throw e;
+      });
+    await tx`reset role`;
     assert.equal(
       (
         await tx`select count(*)::int as count from public.profiles where id=${faculty.id}`
       )[0].count,
-      0,
-      "Account deletion removes the profile"
+      1,
+      "Accounts with evaluation history remain available for archival"
     );
     assert.equal(
       (
         await tx`select count(*)::int as count from public.evaluation_forms where faculty_id=${faculty.id} or student_id=${faculty.id}`
       )[0].count,
-      0,
-      "Account deletion removes evaluation history"
+      1,
+      "Account deletion preserves evaluation history"
     );
     console.log(
-      "PASS: snapshot immutability, archive RLS, account deletion guards, complete submission, duplicate rejection, faculty privacy and weighted summary"
+      "PASS: snapshot immutability, archive RLS, frozen-period submission stop, thresholded reporting, history-preserving deletion, complete submission, duplicate rejection, and faculty privacy"
     );
     throw rollback;
   });

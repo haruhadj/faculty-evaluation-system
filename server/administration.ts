@@ -1,5 +1,6 @@
 import { Hono, type Context } from "hono";
 import { zValidator } from "@hono/zod-validator";
+import { z } from "zod";
 import { HTTPException } from "hono/http-exception";
 import {
   archiveSchema,
@@ -45,6 +46,43 @@ function checked<T>(result: {
 }
 administration.get("/accounts", async c =>
   c.json({ data: await listAccounts(c) })
+);
+administration.get("/reporting-control", async c => {
+  const result = await adminClientOrThrow()
+    .from("security_controls")
+    .select("reports_enabled,updated_at")
+    .eq("id", true)
+    .maybeSingle();
+  const control = checked(result);
+  if (!control)
+    throw new HTTPException(503, {
+      message: "Reporting control is not configured",
+    });
+  return c.json({ data: control });
+});
+administration.patch(
+  "/reporting-control",
+  zValidator("json", z.object({ reportsEnabled: z.boolean() })),
+  async c => {
+    const reportsEnabled = c.req.valid("json").reportsEnabled;
+    const admin = adminClientOrThrow();
+    const result = await admin
+      .from("security_controls")
+      .update({
+        reports_enabled: reportsEnabled,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", true)
+      .select("reports_enabled,updated_at")
+      .single();
+    const control = checked(result);
+    await recordSecurityControlActivity(
+      admin,
+      c.get("user").id,
+      reportsEnabled ? "REPORTS_ENABLED" : "REPORTS_DISABLED"
+    );
+    return c.json({ data: control });
+  }
 );
 administration.patch(
   "/accounts/:id",
@@ -277,10 +315,19 @@ async function listAccounts(c: AdministrationContext) {
       ...profile,
       access_state: accessState,
       email: user?.email ?? null,
+      google_linked_email: getGoogleLinkedEmail(user),
       last_sign_in_at: user?.last_sign_in_at ?? null,
       password_change_required: passwordChangeRequired,
     };
   });
+}
+
+function getGoogleLinkedEmail(user: User | undefined) {
+  const identity = user?.identities?.find(
+    candidate => candidate.provider === "google"
+  );
+  const email = identity?.identity_data?.email;
+  return typeof email === "string" ? email : null;
 }
 
 async function listAuthUsers(admin: SupabaseClient) {
@@ -310,6 +357,23 @@ async function recordCredentialActivity(
   });
   if (result.error)
     console.error("Could not record credential administration activity", {
+      action,
+      error: result.error.message,
+    });
+}
+
+async function recordSecurityControlActivity(
+  admin: SupabaseClient,
+  actorId: string,
+  action: "REPORTS_ENABLED" | "REPORTS_DISABLED"
+) {
+  const result = await admin.from("admin_activity").insert({
+    actor_id: actorId,
+    entity: "security_controls",
+    action,
+  });
+  if (result.error)
+    console.error("Could not record reporting-control activity", {
       action,
       error: result.error.message,
     });

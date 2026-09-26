@@ -120,6 +120,27 @@
       "when": 1789900000006,
       "tag": "0016_confidential_response_policies",
       "breakpoints": false
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1789900000007,
+      "tag": "0017_google_identity_state",
+      "breakpoints": false
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1789900000008,
+      "tag": "0018_harden_security_definer_functions",
+      "breakpoints": false
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1789900000009,
+      "tag": "0019_constrain_audit_events",
+      "breakpoints": false
     }
   ]
 }

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
-import { KeyRound, Mail, MoreHorizontal } from "lucide-react";
+import { KeyRound, Mail, MoreHorizontal, ShieldAlert } from "lucide-react";
 import {
   periodSchema,
   assignmentSchema,
@@ -48,6 +48,7 @@ type Account = {
   role: string;
   archived_at: string | null;
   email: string | null;
+  google_linked_email: string | null;
   last_sign_in_at: string | null;
   password_change_required: boolean;
   access_state:
@@ -92,6 +93,9 @@ export function AdminForm({
   transform = value => value,
   description = "Review the details before saving.",
   trigger,
+  dialogOpen,
+  onDialogOpenChange,
+  renderTrigger = true,
 }: {
   title: string;
   path: string;
@@ -101,8 +105,13 @@ export function AdminForm({
   transform?: (value: Record<string, string>) => unknown;
   description?: string;
   trigger?: React.ReactNode;
+  dialogOpen?: boolean;
+  onDialogOpenChange?: (open: boolean) => void;
+  renderTrigger?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = dialogOpen ?? internalOpen;
+  const setOpen = onDialogOpenChange ?? setInternalOpen;
   const [validation, setValidation] = useState("");
   const cache = useQueryClient();
   const save = useMutation({
@@ -124,13 +133,15 @@ export function AdminForm({
         }
       }}
     >
-      <DialogTrigger asChild>
-        {trigger ?? (
-          <Button size="sm" variant="outline">
-            {title}
-          </Button>
-        )}
-      </DialogTrigger>
+      {renderTrigger && (
+        <DialogTrigger asChild>
+          {trigger ?? (
+            <Button size="sm" variant="outline">
+              {title}
+            </Button>
+          )}
+        </DialogTrigger>
+      )}
       <DialogContent
         className="max-h-[90dvh] overflow-y-auto"
         showCloseButton={!save.isPending}
@@ -282,75 +293,82 @@ export function CredentialActions({
   archived?: boolean;
   compact?: boolean;
 }) {
+  const [resetPasswordOpen, setResetPasswordOpen] = useState(false);
+  const [changeEmailOpen, setChangeEmailOpen] = useState(false);
+
   if (archived) return null;
 
   if (compact) {
     return (
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            aria-label="More account actions"
-            title="More account actions"
-          >
-            <MoreHorizontal className="size-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuLabel>Account actions</DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          <AdminForm
-            title="Reset password"
-            path={`/admin/accounts/${id}/password`}
-            method="PATCH"
-            fields={[
-              {
-                name: "password",
-                label: "New password",
-                type: "password",
-                autoComplete: "new-password",
-              },
-            ]}
-            schema={passwordSchema}
-            description="Set a temporary password. The user must choose a new password when they sign in."
-            trigger={
-              <DropdownMenuItem>
-                <KeyRound className="size-4" />
-                Reset password
-              </DropdownMenuItem>
-            }
-          />
-          <AdminForm
-            title="Change email"
-            path={`/admin/accounts/${id}/email`}
-            method="PATCH"
-            fields={[
-              {
-                name: "email",
-                label: "New email address",
-                type: "email",
-                autoComplete: "email",
-                value: email ?? "",
-              },
-              {
-                name: "confirmEmail",
-                label: "Enter new email again",
-                type: "email",
-                autoComplete: "off",
-              },
-            ]}
-            schema={emailSchema}
-            description={`Changing ${name ?? "this account"}${role ? ` (${role})` : ""}'s email immediately changes their sign-in and recovery destination. This does not verify mailbox ownership.`}
-            trigger={
-              <DropdownMenuItem>
-                <Mail className="size-4" />
-                Change email
-              </DropdownMenuItem>
-            }
-          />
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="outline"
+              size="icon-sm"
+              aria-label="More account actions"
+              title="More account actions"
+            >
+              <MoreHorizontal className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuLabel>Account actions</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => setResetPasswordOpen(true)}>
+              <KeyRound className="size-4" />
+              Reset password
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setChangeEmailOpen(true)}>
+              <Mail className="size-4" />
+              Change email
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <AdminForm
+          title="Reset password"
+          path={`/admin/accounts/${id}/password`}
+          method="PATCH"
+          fields={[
+            {
+              name: "password",
+              label: "New password",
+              type: "password",
+              autoComplete: "new-password",
+            },
+          ]}
+          schema={passwordSchema}
+          description="Set a temporary password. The user must choose a new password when they sign in."
+          dialogOpen={resetPasswordOpen}
+          onDialogOpenChange={setResetPasswordOpen}
+          renderTrigger={false}
+        />
+        <AdminForm
+          title="Change email"
+          path={`/admin/accounts/${id}/email`}
+          method="PATCH"
+          fields={[
+            {
+              name: "email",
+              label: "New email address",
+              type: "email",
+              autoComplete: "email",
+              value: email ?? "",
+            },
+            {
+              name: "confirmEmail",
+              label: "Enter new email again",
+              type: "email",
+              autoComplete: "off",
+            },
+          ]}
+          schema={emailSchema}
+          description={`Changing ${name ?? "this account"}${role ? ` (${role})` : ""}'s email immediately changes their sign-in and recovery destination. This does not verify mailbox ownership.`}
+          dialogOpen={changeEmailOpen}
+          onDialogOpenChange={setChangeEmailOpen}
+          renderTrigger={false}
+        />
+      </>
     );
   }
 
@@ -627,6 +645,96 @@ export function RecentActivity() {
   );
 }
 
+export function ReportingControl() {
+  const queryClient = useQueryClient();
+  const control = useQuery({
+    queryKey: ["admin", "reporting-control"],
+    queryFn: () =>
+      api<{ data: { reports_enabled: boolean; updated_at: string } }>(
+        "/admin/reporting-control"
+      ),
+  });
+  const update = useMutation({
+    mutationFn: (reportsEnabled: boolean) =>
+      api<{ data: { reports_enabled: boolean; updated_at: string } }>(
+        "/admin/reporting-control",
+        { method: "PATCH", body: JSON.stringify({ reportsEnabled }) }
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["admin", "reporting-control"],
+      });
+      queryClient.invalidateQueries({ queryKey: ["admin", "activity"] });
+    },
+  });
+  const enabled = control.data?.data.reports_enabled;
+
+  return (
+    <section
+      className="mt-6 border bg-card p-5"
+      aria-labelledby="reporting-control-title"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2
+            id="reporting-control-title"
+            className="flex items-center gap-2 font-semibold"
+          >
+            <ShieldAlert className="size-4" aria-hidden="true" />
+            Reporting emergency control
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {enabled === false
+              ? "Reports and exports are disabled. Evaluation submissions are unaffected."
+              : "Reports and exports are available."}
+          </p>
+        </div>
+        {control.error ? (
+          <p role="alert" className="text-sm">
+            {control.error.message}
+          </p>
+        ) : enabled === undefined ? (
+          <p className="text-sm text-muted-foreground">Checking status…</p>
+        ) : (
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button
+                variant={enabled ? "destructive" : "default"}
+                disabled={update.isPending}
+              >
+                {enabled
+                  ? "Disable reports and exports"
+                  : "Enable reports and exports"}
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>
+                  {enabled
+                    ? "Disable reports and exports?"
+                    : "Enable reports and exports?"}
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  {enabled
+                    ? "Use this when a confidentiality issue is suspected. It does not stop evaluation submissions; freeze the affected period separately."
+                    : "Only re-enable reporting after the issue has been reviewed and the required checks have passed."}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              {update.error && <p role="alert">{update.error.message}</p>}
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={() => update.mutate(!enabled)}>
+                  Confirm
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export function AccountAdministration() {
   const accounts = useQuery({
     queryKey: ["admin", "accounts"],
@@ -675,6 +783,13 @@ export function AccountAdministration() {
                     }[account.access_state]
                   }
                 </span>
+                {account.google_linked_email &&
+                  account.google_linked_email.toLowerCase() !==
+                    account.email?.toLowerCase() && (
+                    <span className="block text-xs text-muted-foreground">
+                      Google linked — different address
+                    </span>
+                  )}
               </span>
               <div className="flex flex-wrap justify-end gap-2">
                 <CredentialActions
