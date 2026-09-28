@@ -22,6 +22,7 @@ type FacultyOverview = {
     score: number;
   }>;
   activePeriod: { id: string; school_year: string; semester: string } | null;
+  availability: "collecting" | "available" | "not_released";
   responseCount: number;
   assignedResponseCount: number;
   overallScore: number | null;
@@ -74,6 +75,10 @@ export function FacultyDashboard({
     ? `${data.activePeriod.semester} · ${data.activePeriod.school_year}`
     : "No active evaluation period";
   const score = data.overallScore;
+  const isCollecting = data.availability === "collecting";
+  const progress = data.assignedResponseCount
+    ? Math.round((data.responseCount / data.assignedResponseCount) * 100)
+    : 0;
 
   return (
     <>
@@ -85,16 +90,20 @@ export function FacultyDashboard({
       >
         <motion.div variants={itemVariants}>
           <StatCard
-            label="Overall performance"
-            value={score?.toFixed(2) ?? "—"}
-            note={data.interpretation ?? "No scored evaluations yet"}
+            label={isCollecting ? "Evaluation status" : "Overall performance"}
+            value={isCollecting ? "Collecting" : (score?.toFixed(2) ?? "—")}
+            note={
+              isCollecting
+                ? `Live progress · ${periodLabel}`
+                : (data.interpretation ?? "No scored evaluations yet")
+            }
             icon={Star}
             tone="bg-warning-muted"
           />
         </motion.div>
         <motion.div variants={itemVariants}>
           <StatCard
-            label="Live responses"
+            label={isCollecting ? "Submission progress" : "Responses"}
             value={`${data.responseCount} / ${data.assignedResponseCount}`}
             note={`Submitted / assigned · ${periodLabel}`}
             icon={ClipboardCheck}
@@ -103,12 +112,16 @@ export function FacultyDashboard({
         </motion.div>
         <motion.div variants={itemVariants}>
           <StatCard
-            label="Categories scored"
-            value={String(data.categoryScores.length)}
+            label={isCollecting ? "Results access" : "Categories scored"}
+            value={
+              isCollecting ? "Protected" : String(data.categoryScores.length)
+            }
             note={
-              data.categoryScores.length
-                ? "Current-period category averages"
-                : "No category averages yet"
+              isCollecting
+                ? "Scores and feedback release after the evaluation period"
+                : data.categoryScores.length
+                  ? "Current-period category averages"
+                  : "No category averages yet"
             }
             icon={BookOpen}
             tone="bg-destructive-muted"
@@ -121,7 +134,7 @@ export function FacultyDashboard({
           aria-pressed={tab === "summary"}
           className={`px-4 py-2 text-[11px] font-extrabold ${tab === "summary" ? "bg-card text-foreground shadow-sm" : "text-subtle"}`}
         >
-          Score summary
+          {isCollecting ? "Evaluation progress" : "Score summary"}
         </button>
         <button
           onClick={() => setTab("history")}
@@ -133,74 +146,131 @@ export function FacultyDashboard({
       </div>
       {tab === "summary" ? (
         <section className="mt-4 rounded-xl border border-border bg-card p-6 sm:p-8">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+          {isCollecting ? (
             <div>
-              <h2 className="font-display text-[27px] text-foreground">
-                Current-period category averages
-              </h2>
-              <p className="mt-1 text-[11px] leading-relaxed text-subtle">
-                {periodLabel}. Scores update as students submit their
-                evaluations.
-              </p>
-            </div>
-            <div className="bg-info-muted px-4 py-3 text-center">
-              <p className="font-display text-[30px] leading-none text-info">
-                {score?.toFixed(2) ?? "—"}
-              </p>
-              <p className="mt-1 text-[9px] font-extrabold uppercase tracking-wider text-success">
-                {data.interpretation ?? "Awaiting responses"}
-              </p>
-            </div>
-          </div>
-          {!!data.criteria?.length && (
-            <div className="my-6 space-y-3">
-              <h3 className="font-semibold">Question breakdown</h3>
-              {data.criteria.map(question => (
-                <div
-                  key={question.id}
-                  className="flex justify-between gap-4 border-b py-2 text-sm"
-                >
-                  <span>{question.description}</span>
-                  <span className="tabular-nums">
-                    {Number(question.score).toFixed(2)} / 4
+              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                <div>
+                  <h2 className="font-display text-[27px] text-foreground">
+                    Evaluation progress
+                  </h2>
+                  <p className="mt-1 max-w-xl text-[11px] leading-relaxed text-subtle">
+                    {periodLabel}. This updates every 30 seconds while student
+                    submissions are being collected. Individual responses,
+                    scores, and feedback stay confidential until results are
+                    released.
+                  </p>
+                </div>
+                <div className="bg-info-muted px-4 py-3 text-center">
+                  <p className="font-display text-[30px] leading-none text-info">
+                    {progress}%
+                  </p>
+                  <p className="mt-1 text-[9px] font-extrabold uppercase tracking-wider text-success">
+                    Submitted
+                  </p>
+                </div>
+              </div>
+              <div className="mt-8">
+                <div className="mb-2 flex items-baseline justify-between gap-4">
+                  <span className="text-[12px] font-extrabold text-muted-foreground">
+                    Assigned evaluations completed
+                  </span>
+                  <span className="font-display text-[22px] text-foreground">
+                    {data.responseCount} / {data.assignedResponseCount}
                   </span>
                 </div>
-              ))}
+                <div
+                  className="h-3 overflow-hidden bg-muted"
+                  role="progressbar"
+                  aria-label="Assigned evaluations completed"
+                  aria-valuemin={0}
+                  aria-valuemax={data.assignedResponseCount}
+                  aria-valuenow={data.responseCount}
+                >
+                  <motion.div
+                    className="h-full bg-info"
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: Math.min(progress, 100) / 100 }}
+                    transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                    style={{ transformOrigin: "left" }}
+                  />
+                </div>
+              </div>
             </div>
-          )}
-          {data.categoryScores.length === 0 ? (
-            <EmptyPanel label="No scored responses have been recorded for the active period." />
           ) : (
-            <motion.div
-              className="mt-9 space-y-7"
-              variants={staggerVariants}
-              initial="hidden"
-              animate="visible"
-            >
-              {data.categoryScores.map((category, index) => (
-                <motion.div key={category.name} variants={itemVariants}>
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="text-[12px] font-extrabold text-muted-foreground">
-                      {category.name}
-                    </span>
-                    <span className="font-display text-[22px] text-foreground">
-                      {category.score.toFixed(2)}
-                    </span>
-                  </div>
-                  <div className="h-3 overflow-hidden bg-muted">
-                    <motion.div
-                      className={
-                        index % 2 ? "h-full bg-info" : "h-full bg-accent"
-                      }
-                      initial={{ scaleX: 0 }}
-                      animate={{ scaleX: category.score / 4 }}
-                      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-                      style={{ transformOrigin: "left" }}
-                    />
-                  </div>
+            <div>
+              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                <div>
+                  <h2 className="font-display text-[27px] text-foreground">
+                    Current-period category averages
+                  </h2>
+                  <p className="mt-1 text-[11px] leading-relaxed text-subtle">
+                    {periodLabel}. Scores update as students submit their
+                    evaluations.
+                  </p>
+                </div>
+                <div className="bg-info-muted px-4 py-3 text-center">
+                  <p className="font-display text-[30px] leading-none text-info">
+                    {score?.toFixed(2) ?? "—"}
+                  </p>
+                  <p className="mt-1 text-[9px] font-extrabold uppercase tracking-wider text-success">
+                    {data.interpretation ?? "Awaiting responses"}
+                  </p>
+                </div>
+              </div>
+              {!!data.criteria?.length && (
+                <div className="my-6 space-y-3">
+                  <h3 className="font-semibold">Question breakdown</h3>
+                  {data.criteria.map(question => (
+                    <div
+                      key={question.id}
+                      className="flex justify-between gap-4 border-b py-2 text-sm"
+                    >
+                      <span>{question.description}</span>
+                      <span className="tabular-nums">
+                        {Number(question.score).toFixed(2)} / 4
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {data.categoryScores.length === 0 ? (
+                <EmptyPanel label="No scored responses have been recorded for the active period." />
+              ) : (
+                <motion.div
+                  className="mt-9 space-y-7"
+                  variants={staggerVariants}
+                  initial="hidden"
+                  animate="visible"
+                >
+                  {data.categoryScores.map((category, index) => (
+                    <motion.div key={category.name} variants={itemVariants}>
+                      <div className="mb-2 flex items-center justify-between">
+                        <span className="text-[12px] font-extrabold text-muted-foreground">
+                          {category.name}
+                        </span>
+                        <span className="font-display text-[22px] text-foreground">
+                          {category.score.toFixed(2)}
+                        </span>
+                      </div>
+                      <div className="h-3 overflow-hidden bg-muted">
+                        <motion.div
+                          className={
+                            index % 2 ? "h-full bg-info" : "h-full bg-accent"
+                          }
+                          initial={{ scaleX: 0 }}
+                          animate={{ scaleX: category.score / 4 }}
+                          transition={{
+                            duration: 0.35,
+                            ease: [0.16, 1, 0.3, 1],
+                          }}
+                          style={{ transformOrigin: "left" }}
+                        />
+                      </div>
+                    </motion.div>
+                  ))}
                 </motion.div>
-              ))}
-            </motion.div>
+              )}
+            </div>
           )}
         </section>
       ) : (

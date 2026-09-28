@@ -15,7 +15,26 @@ export type AuthProfile = {
   role: Role;
   archived_at?: string | null;
   must_change_password?: boolean;
+  session_version?: number;
 };
+
+export function sessionVersionFromAccessToken(accessToken: string) {
+  const payload = accessToken.split(".")[1];
+  if (!payload) return null;
+
+  try {
+    const claims = JSON.parse(
+      Buffer.from(payload, "base64url").toString("utf8")
+    ) as { app_metadata?: { session_version?: unknown } };
+    const sessionVersion = claims.app_metadata?.session_version;
+    return typeof sessionVersion === "number" &&
+      Number.isInteger(sessionVersion)
+      ? sessionVersion
+      : 0;
+  } catch {
+    return null;
+  }
+}
 
 function assertSupabaseConfig() {
   if (!url || !publishableKey)
@@ -47,7 +66,9 @@ export async function authenticate(
   if (authError || !auth.user) throw new Error("UNAUTHENTICATED");
   let { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("id, full_name, role, archived_at, must_change_password")
+    .select(
+      "id, full_name, role, archived_at, must_change_password, session_version"
+    )
     .eq("id", auth.user.id)
     .single();
   if (profileError || !profile) {
@@ -55,7 +76,9 @@ export async function authenticate(
     if (admin) {
       const result = await admin
         .from("profiles")
-        .select("id, full_name, role, archived_at, must_change_password")
+        .select(
+          "id, full_name, role, archived_at, must_change_password, session_version"
+        )
         .eq("id", auth.user.id)
         .single();
       profile = result.data;
@@ -72,11 +95,22 @@ export async function authenticate(
       .eq("id", auth.user.id)
       .single();
     profile = legacyProfile.data
-      ? { ...legacyProfile.data, must_change_password: false }
+      ? {
+          ...legacyProfile.data,
+          must_change_password: false,
+          session_version: 0,
+        }
       : null;
     profileError = legacyProfile.error;
   }
   if (profileError || !profile) throw new Error("PROFILE_NOT_FOUND");
   if (profile.archived_at) throw new Error("PROFILE_ARCHIVED");
+  const sessionVersion = sessionVersionFromAccessToken(accessToken);
+  if (
+    sessionVersion === null ||
+    sessionVersion !== (profile.session_version ?? 0)
+  ) {
+    throw new Error("SESSION_INVALIDATED");
+  }
   return { user: auth.user, profile: profile as AuthProfile, supabase };
 }

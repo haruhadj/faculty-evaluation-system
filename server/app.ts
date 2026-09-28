@@ -517,7 +517,7 @@ async function invitePerson(
     id,
     full_name: input.fullName,
     role,
-    must_change_password: Boolean(input.password),
+    must_change_password: false,
   });
   if (profile.error) {
     await admin.auth.admin.deleteUser(id);
@@ -1130,8 +1130,13 @@ async function facultyPerformanceReport(c: any) {
   const { department, periodId } = c.req.valid("query");
   const admin = adminClientOrThrow();
   const releasedPeriods = await getReleasedPeriodIds(admin);
-  const availability = await getReportAvailability(admin, periodId);
-  if (!releasedPeriods.length) return c.json({ data: [], availability });
+  const reportAvailability = await getReportAvailability(admin, periodId);
+  if (!releasedPeriods.length)
+    return c.json({
+      data: [],
+      availability: reportAvailability.availability,
+      reportAvailability,
+    });
   let query = admin
     .from("faculty_performance_summary")
     .select("*")
@@ -1140,13 +1145,22 @@ async function facultyPerformanceReport(c: any) {
     .order("overall_score", { ascending: false });
   if (department) query = query.eq("department", department);
   if (periodId) query = query.eq("period_id", periodId);
-  return c.json({ data: unwrap(await query), availability });
+  return c.json({
+    data: unwrap(await query),
+    availability: reportAvailability.availability,
+    reportAvailability,
+  });
 }
+
+type ReportAvailability = {
+  periodState: "draft" | "open" | "frozen" | "closed" | null;
+  availability: "period_open" | "below_threshold" | "available";
+};
 
 async function getReportAvailability(
   admin: SupabaseClient,
   periodId?: string
-): Promise<"period_open" | "below_threshold" | "available"> {
+): Promise<ReportAvailability> {
   if (periodId) {
     const period = unwrap(
       await admin
@@ -1155,7 +1169,10 @@ async function getReportAvailability(
         .eq("id", periodId)
         .maybeSingle()
     ) as { state: string } | null;
-    if (!period || period.state !== "closed") return "period_open";
+    const periodState = isPeriodState(period?.state) ? period.state : null;
+    if (periodState !== "closed") {
+      return { periodState, availability: "period_open" };
+    }
     const qualifying = unwrap(
       await admin
         .from("faculty_performance_summary")
@@ -1164,7 +1181,10 @@ async function getReportAvailability(
         .gte("response_count", 3)
         .limit(1)
     ) as Array<{ faculty_id: string }>;
-    return qualifying.length ? "available" : "below_threshold";
+    return {
+      periodState,
+      availability: qualifying.length ? "available" : "below_threshold",
+    };
   }
 
   const qualifying = unwrap(
@@ -1174,7 +1194,16 @@ async function getReportAvailability(
       .gte("response_count", 3)
       .limit(1)
   ) as Array<{ faculty_id: string }>;
-  return qualifying.length ? "available" : "below_threshold";
+  return {
+    periodState: null,
+    availability: qualifying.length ? "available" : "below_threshold",
+  };
+}
+
+function isPeriodState(
+  state: string | undefined
+): state is NonNullable<ReportAvailability["periodState"]> {
+  return ["draft", "open", "frozen", "closed"].includes(state ?? "");
 }
 
 async function getReleasedPeriodIds(admin: SupabaseClient, facultyId?: string) {
@@ -1280,6 +1309,10 @@ async function reportOverview(c: any) {
         responseCount: 0,
         availability: pendingPeriod.length ? "period_open" : "below_threshold",
       },
+      reportAvailability: {
+        periodState: null,
+        availability: pendingPeriod.length ? "period_open" : "below_threshold",
+      },
     });
   }
 
@@ -1351,6 +1384,10 @@ async function reportOverview(c: any) {
         (total, row) => total + Number(row.response_count),
         0
       ),
+      availability: faculty.length ? "available" : "below_threshold",
+    },
+    reportAvailability: {
+      periodState: "closed",
       availability: faculty.length ? "available" : "below_threshold",
     },
   });
@@ -1653,21 +1690,27 @@ async function safeFacultyDashboardOverview(c: any) {
     interpretation: string;
   }>;
   const currentPeriod = activePeriod ?? periods[0] ?? null;
-  const currentPerformance =
-    livePerformance ??
-    history.find(row => row.period_id === currentPeriod?.id) ??
-    null;
+  const currentPerformance = activePeriod
+    ? null
+    : (history.find(row => row.period_id === currentPeriod?.id) ?? null);
   return c.json({
     data: {
       activePeriod: currentPeriod,
-      availability: currentPerformance ? "available" : "not_released",
-      responseCount: currentPerformance?.response_count ?? 0,
+      availability: activePeriod
+        ? "collecting"
+        : currentPerformance
+          ? "available"
+          : "not_released",
+      responseCount:
+        livePerformance?.response_count ??
+        currentPerformance?.response_count ??
+        0,
       assignedResponseCount: livePerformance?.assigned_response_count ?? 0,
-      criteria: livePerformance?.criteria ?? [],
+      criteria: [],
       comments: [],
       overallScore: currentPerformance?.overall_score ?? null,
       interpretation: currentPerformance?.interpretation ?? null,
-      categoryScores: livePerformance?.category_scores ?? [],
+      categoryScores: [],
       history: history.map(row => ({
         ...row,
         period: periods.find(period => period.id === row.period_id) ?? null,

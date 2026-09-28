@@ -24,9 +24,14 @@ export type PerformanceRow = {
   interpretation: string;
 };
 type ReportAvailability = "period_open" | "below_threshold" | "available";
+type ReportAvailabilityMetadata = {
+  periodState: "draft" | "open" | "frozen" | "closed" | null;
+  availability: ReportAvailability;
+};
 type PerformanceReportResponse = {
   data: PerformanceRow[];
   availability: ReportAvailability;
+  reportAvailability: ReportAvailabilityMetadata;
 };
 
 type Period = {
@@ -106,7 +111,7 @@ export function PerformanceReports() {
   }
 
   const rows = report.data?.data ?? [];
-  const availability = report.data?.availability;
+  const availability = report.data?.reportAvailability.availability;
   const responseTotal = rows.reduce(
     (total, row) => total + Number(row.response_count),
     0

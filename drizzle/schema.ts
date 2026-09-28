@@ -2,6 +2,7 @@ import {
   boolean,
   check,
   index,
+  integer,
   numeric,
   pgEnum,
   pgTable,
@@ -25,6 +26,7 @@ export const profiles = pgTable("profiles", {
   fullName: text("full_name").notNull(),
   role: profileRole("role").notNull(),
   mustChangePassword: boolean("must_change_password").default(false).notNull(),
+  sessionVersion: integer("session_version").default(0).notNull(),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
@@ -53,7 +55,10 @@ export const faculty = pgTable(
     employeeNumber: text("employee_number").notNull(),
     department: text("department").notNull(),
     position: text("position").notNull(),
-    programs: text("programs").array().default(sql`'{}'::text[]`).notNull(),
+    programs: text("programs")
+      .array()
+      .default(sql`'{}'::text[]`)
+      .notNull(),
   },
   table => [
     uniqueIndex("faculty_employee_number_key").on(table.employeeNumber),

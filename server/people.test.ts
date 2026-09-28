@@ -78,7 +78,7 @@ describe("student provisioning", () => {
     expect(inserts.student).toBeUndefined();
   });
 
-  it("creates a student directly with an admin-provided temporary password", async () => {
+  it("creates a student directly with an admin-provided password", async () => {
     const inserts: Record<string, unknown> = {};
     const createUser = vi.fn().mockResolvedValue({
       data: { user: { id: "new-id" } },
@@ -131,7 +131,7 @@ describe("student provisioning", () => {
       id: "new-id",
       full_name: input.fullName,
       role: "student",
-      must_change_password: true,
+      must_change_password: false,
     });
     expect(inviteUserByEmail).not.toHaveBeenCalled();
   });

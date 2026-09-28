@@ -205,7 +205,7 @@ export function PersonEditor({
               ? "Update this person's academic record."
               : createdCredentials
                 ? "The account is ready. Copy these credentials and share them through an approved secure channel."
-                : "A temporary password will be created for this account. Email remains available for sign-in and password recovery."}
+                : "A password will be generated for this account. Email remains available for sign-in and password recovery."}
           </DialogDescription>
         </DialogHeader>
         {createdCredentials ? (
@@ -213,7 +213,7 @@ export function PersonEditor({
             <div className="flex items-start gap-3">
               <KeyRound className="mt-0.5 size-5 shrink-0 text-primary" />
               <div>
-                <h3 className="text-sm font-semibold">Temporary credentials</h3>
+                <h3 className="text-sm font-semibold">Account credentials</h3>
                 <p className="mt-1 text-sm text-muted-foreground">
                   The password will not be shown again after this dialog closes.
                 </p>
@@ -227,7 +227,7 @@ export function PersonEditor({
                 </p>
               </div>
               <div>
-                <span className="font-medium">Temporary password</span>
+                <span className="font-medium">Password</span>
                 <div className="mt-1 flex flex-col gap-2 sm:flex-row">
                   <input
                     readOnly

@@ -84,7 +84,7 @@ describe("credential administration", () => {
     });
   });
 
-  it("marks a reset password as temporary without recording the password", async () => {
+  it("invalidates existing sessions while making an admin-set password immediately usable", async () => {
     const updateUserById = vi.fn().mockResolvedValue({
       data: { user: { id: accountId } },
       error: null,
@@ -105,6 +105,7 @@ describe("credential administration", () => {
               user: {
                 id: accountId,
                 user_metadata: { full_name: "A User" },
+                app_metadata: {},
               },
             },
             error: null,
@@ -122,8 +123,12 @@ describe("credential administration", () => {
     expect(response.status).toBe(200);
     expect(updateUserById).toHaveBeenCalledWith(accountId, {
       password: "Temporary-N0t-logged!",
+      app_metadata: { session_version: 1 },
     });
-    expect(restricted).toHaveBeenCalledWith({ must_change_password: true });
+    expect(restricted).toHaveBeenCalledWith({
+      must_change_password: false,
+      session_version: 1,
+    });
     expect(insertActivity).toHaveBeenCalledWith({
       actor_id: actorId,
       target_id: accountId,

@@ -38,6 +38,7 @@ export const createFacultySchema = z.object({
 export const updateFacultySchema = createFacultySchema
   .omit({ email: true, password: true })
   .partial()
+  .extend({ programs: z.array(z.enum(FACULTY_PROGRAMS)).optional() })
   .refine(
     value => Object.keys(value).length > 0,
     "At least one field is required"

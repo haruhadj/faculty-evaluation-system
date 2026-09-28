@@ -126,9 +126,25 @@ administration.patch(
     const id = c.req.valid("param").id;
     await requireActiveAccount(c, id);
     const admin = adminClientOrThrow();
+    const account = await admin.auth.admin.getUserById(id);
+    if (account.error || !account.data.user)
+      throw new HTTPException(400, {
+        message: "Account credentials could not be found",
+      });
+    const existingSessionVersion =
+      account.data.user.app_metadata.session_version;
+    const nextSessionVersion =
+      typeof existingSessionVersion === "number" &&
+      Number.isInteger(existingSessionVersion) &&
+      existingSessionVersion >= 0
+        ? existingSessionVersion + 1
+        : 1;
     const restricted = await admin
       .from("profiles")
-      .update({ must_change_password: true })
+      .update({
+        must_change_password: false,
+        session_version: nextSessionVersion,
+      })
       .eq("id", id)
       .select("id")
       .single();
@@ -138,6 +154,10 @@ administration.patch(
       });
     const result = await admin.auth.admin.updateUserById(id, {
       password: c.req.valid("json").password,
+      app_metadata: {
+        ...account.data.user.app_metadata,
+        session_version: nextSessionVersion,
+      },
     });
     if (result.error)
       throw new HTTPException(400, { message: result.error.message });

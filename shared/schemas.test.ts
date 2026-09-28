@@ -37,6 +37,7 @@ describe("evaluation input contracts", () => {
 
   it("requires a meaningful faculty update", () => {
     expect(updateFacultySchema.safeParse({}).success).toBe(false);
+    expect(updateFacultySchema.safeParse({ programs: [] }).success).toBe(true);
   });
 
   it("limits college students to Years 1 through 4", () => {
