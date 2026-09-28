@@ -15,9 +15,15 @@ import {
 } from "@/components/motion/MotionPrimitives";
 
 type FacultyOverview = {
-  criteria?: Array<{ id: string; description: string; score: number }>;
+  criteria?: Array<{
+    id: string;
+    description: string;
+    category: string;
+    score: number;
+  }>;
   activePeriod: { id: string; school_year: string; semester: string } | null;
   responseCount: number;
+  assignedResponseCount: number;
   overallScore: number | null;
   interpretation: string | null;
   categoryScores: Array<{ name: string; score: number }>;
@@ -44,6 +50,8 @@ export function FacultyDashboard({
     queryKey: ["dashboard", "faculty-overview"],
     queryFn: () =>
       api<{ data: FacultyOverview }>("/dashboard/faculty-overview"),
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: true,
   });
 
   if (overview.isLoading)
@@ -86,9 +94,9 @@ export function FacultyDashboard({
         </motion.div>
         <motion.div variants={itemVariants}>
           <StatCard
-            label="Responses received"
-            value={String(data.responseCount)}
-            note={periodLabel}
+            label="Live responses"
+            value={`${data.responseCount} / ${data.assignedResponseCount}`}
+            note={`Submitted / assigned · ${periodLabel}`}
             icon={ClipboardCheck}
             tone="bg-info-muted"
           />
@@ -131,8 +139,8 @@ export function FacultyDashboard({
                 Current-period category averages
               </h2>
               <p className="mt-1 text-[11px] leading-relaxed text-subtle">
-                {periodLabel}. Results only appear after student evaluations are
-                submitted.
+                {periodLabel}. Scores update as students submit their
+                evaluations.
               </p>
             </div>
             <div className="bg-info-muted px-4 py-3 text-center">

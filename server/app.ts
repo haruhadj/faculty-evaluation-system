@@ -1597,6 +1597,9 @@ async function safeFacultyDashboardOverview(c: any) {
       }))) as typeof activePeriodResult;
   }
   const activePeriod = unwrap(activePeriodResult);
+  const livePerformance = activePeriod
+    ? await getLiveFacultyPerformance(admin, facultyId, activePeriod.id)
+    : null;
   const releasedPeriods = await getReleasedPeriodIds(admin, facultyId);
   let periodsResult = await admin
     .from("evaluation_periods")
@@ -1650,31 +1653,143 @@ async function safeFacultyDashboardOverview(c: any) {
     interpretation: string;
   }>;
   const currentPeriod = activePeriod ?? periods[0] ?? null;
-  const currentPerformance = history.find(
-    row => row.period_id === currentPeriod?.id
-  );
-  const summary = currentPerformance
-    ? unwrap<any>(
-        await c.get("supabase").rpc("faculty_evaluation_summary", {
-          p_faculty_id: facultyId,
-          p_period_id: currentPeriod.id,
-        })
-      )
-    : null;
+  const currentPerformance =
+    livePerformance ??
+    history.find(row => row.period_id === currentPeriod?.id) ??
+    null;
   return c.json({
     data: {
       activePeriod: currentPeriod,
       availability: currentPerformance ? "available" : "not_released",
       responseCount: currentPerformance?.response_count ?? 0,
-      criteria: summary?.criteria ?? [],
-      comments: summary?.comments ?? [],
+      assignedResponseCount: livePerformance?.assigned_response_count ?? 0,
+      criteria: livePerformance?.criteria ?? [],
+      comments: [],
       overallScore: currentPerformance?.overall_score ?? null,
       interpretation: currentPerformance?.interpretation ?? null,
-      categoryScores: [],
+      categoryScores: livePerformance?.category_scores ?? [],
       history: history.map(row => ({
         ...row,
         period: periods.find(period => period.id === row.period_id) ?? null,
       })),
     },
   });
+}
+
+async function getLiveFacultyPerformance(
+  admin: SupabaseClient,
+  facultyId: string,
+  periodId: string
+) {
+  const [assignmentResult, formResult, questionResult] = await Promise.all([
+    admin
+      .from("faculty_assignments")
+      .select("faculty_id", { count: "exact", head: true })
+      .eq("faculty_id", facultyId)
+      .eq("period_id", periodId),
+    admin
+      .from("evaluation_forms")
+      .select("id,evaluation_scores(criteria_id,rating)")
+      .eq("faculty_id", facultyId)
+      .eq("period_id", periodId),
+    admin
+      .from("period_questions")
+      .select("criteria_id,description,category_name,weight")
+      .eq("period_id", periodId),
+  ]);
+  const assignedResponseCount = assignmentResult.count ?? 0;
+  const forms = unwrap(formResult) as Array<{
+    id: string;
+    evaluation_scores: Array<{ criteria_id: string; rating: number | string }>;
+  }>;
+  const questions = unwrap(questionResult) as Array<{
+    criteria_id: string;
+    description: string;
+    category_name: string;
+    weight: number | string;
+  }>;
+  const questionsByCriterion = new Map(
+    questions.map(question => [question.criteria_id, question])
+  );
+  const criteriaTotals = new Map<string, { total: number; count: number }>();
+  const formScores = forms.map(form => {
+    let weightedTotal = 0;
+    let weightTotal = 0;
+    form.evaluation_scores.forEach(score => {
+      const question = questionsByCriterion.get(score.criteria_id);
+      if (!question) return;
+      const rating = Number(score.rating);
+      const weight = Number(question.weight);
+      weightedTotal += rating * weight;
+      weightTotal += weight;
+      const total = criteriaTotals.get(score.criteria_id) ?? {
+        total: 0,
+        count: 0,
+      };
+      total.total += rating;
+      total.count += 1;
+      criteriaTotals.set(score.criteria_id, total);
+    });
+    return weightTotal ? weightedTotal / weightTotal : null;
+  });
+  const scoredForms = formScores.filter(
+    (score): score is number => score !== null
+  );
+  const criteria = questions.flatMap(question => {
+    const total = criteriaTotals.get(question.criteria_id);
+    return total
+      ? [
+          {
+            id: question.criteria_id,
+            description: question.description,
+            category: question.category_name,
+            score: Number((total.total / total.count).toFixed(2)),
+          },
+        ]
+      : [];
+  });
+  const categories = new Map<
+    string,
+    { weightedTotal: number; weight: number }
+  >();
+  criteria.forEach(criterion => {
+    const question = questionsByCriterion.get(criterion.id);
+    if (!question) return;
+    const category = categories.get(criterion.category) ?? {
+      weightedTotal: 0,
+      weight: 0,
+    };
+    const weight = Number(question.weight);
+    category.weightedTotal += criterion.score * weight;
+    category.weight += weight;
+    categories.set(criterion.category, category);
+  });
+  const overallScore = scoredForms.length
+    ? Number(
+        (
+          scoredForms.reduce((total, score) => total + score, 0) /
+          scoredForms.length
+        ).toFixed(2)
+      )
+    : null;
+  return {
+    response_count: forms.length,
+    assigned_response_count: assignedResponseCount,
+    overall_score: overallScore,
+    interpretation: overallScore === null ? null : interpretScore(overallScore),
+    criteria,
+    category_scores: Array.from(categories.entries())
+      .map(([name, category]) => ({
+        name,
+        score: Number((category.weightedTotal / category.weight).toFixed(2)),
+      }))
+      .sort((left, right) => left.name.localeCompare(right.name)),
+  };
+}
+
+function interpretScore(score: number) {
+  if (score >= 3.25) return "Strongly Agree";
+  if (score >= 2.5) return "Agree";
+  if (score >= 1.75) return "Disagree";
+  return "Strongly Disagree";
 }
