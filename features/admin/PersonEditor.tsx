@@ -49,9 +49,8 @@ export function PersonEditor({
   initialValues = {},
 }: PersonEditorProps) {
   const [open, setOpen] = useState(false);
-  const [values, setValues] = useState<Record<string, string | string[]>>(
-    initialValues
-  );
+  const [values, setValues] =
+    useState<Record<string, string | string[]>>(initialValues);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [generatedPassword, setGeneratedPassword] = useState("");
   const [createdCredentials, setCreatedCredentials] =
@@ -70,6 +69,8 @@ export function PersonEditor({
     courses.data?.data,
     typeof values.course === "string" ? values.course : undefined
   );
+  const getTextValue = (name: string) =>
+    typeof values[name] === "string" ? values[name] : "";
   const fields = [
     { name: "fullName", label: "Full name" },
     ...(isFaculty
@@ -155,7 +156,7 @@ export function PersonEditor({
           ? Array.isArray(values.programs)
             ? values.programs
             : []
-          : values[field.name] ?? "",
+          : (values[field.name] ?? ""),
       ])
     );
     if (!id) formValues.password = generatedPassword;
@@ -320,11 +321,7 @@ export function PersonEditor({
                   {field.label}
                   {field.name === "course" ? (
                     <Select
-                      value={
-                        typeof values[field.name] === "string"
-                          ? values[field.name]
-                          : ""
-                      }
+                      value={getTextValue(field.name)}
                       onValueChange={value =>
                         setValues(previous => ({
                           ...previous,
@@ -354,11 +351,7 @@ export function PersonEditor({
                     </Select>
                   ) : field.name === "yearLevel" ? (
                     <Select
-                      value={
-                        typeof values[field.name] === "string"
-                          ? values[field.name]
-                          : ""
-                      }
+                      value={getTextValue(field.name)}
                       onValueChange={value =>
                         setValues(previous => ({
                           ...previous,
@@ -393,7 +386,9 @@ export function PersonEditor({
                       </p>
                       <div className="grid grid-cols-2 gap-2">
                         {FACULTY_PROGRAMS.map(program => {
-                          const selectedPrograms = Array.isArray(values.programs)
+                          const selectedPrograms = Array.isArray(
+                            values.programs
+                          )
                             ? values.programs
                             : [];
                           return (
@@ -434,11 +429,7 @@ export function PersonEditor({
                     <input
                       name={field.name}
                       type={"inputType" in field ? field.inputType : "text"}
-                      value={
-                        typeof values[field.name] === "string"
-                          ? values[field.name]
-                          : ""
-                      }
+                      value={getTextValue(field.name)}
                       aria-label={field.label}
                       onChange={event =>
                         setValues(previous => ({
