@@ -26,16 +26,16 @@ export function AppProviders({ children }: AppProvidersProps) {
   return (
     <MotionConfig reducedMotion="user">
       <ErrorBoundary>
-        <AuthProvider>
-          <QueryClientProvider client={queryClient}>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
             <ThemeProvider defaultTheme="light" switchable>
               <TooltipProvider>
                 <Toaster />
                 {children}
               </TooltipProvider>
             </ThemeProvider>
-          </QueryClientProvider>
-        </AuthProvider>
+          </AuthProvider>
+        </QueryClientProvider>
       </ErrorBoundary>
     </MotionConfig>
   );

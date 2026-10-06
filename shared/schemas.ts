@@ -123,6 +123,7 @@ export const updateCriterionSchema = criterionSchema
 export const submitEvaluationSchema = z
   .object({
     facultyId: z.uuid(),
+    periodId: z.uuid(),
     scores: z
       .array(
         z.object({

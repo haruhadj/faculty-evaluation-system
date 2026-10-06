@@ -37,6 +37,7 @@ import {
   type WorkspaceRouteKey,
 } from "@/features/app-shell/navigation";
 import type { Role } from "@shared/schemas";
+import { Button } from "@/components/ui/button";
 
 type RouteKey = WorkspaceRouteKey;
 
@@ -85,6 +86,9 @@ function WorkspaceRouteContent({
     loading,
     recoveryMode,
     mustChangePassword,
+    error,
+    refreshProfile,
+    signOut,
   } = useAuth();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const firstName = profile?.full_name.trim().split(/\s+/)[0] ?? "there";
@@ -129,7 +133,31 @@ function WorkspaceRouteContent({
   ]);
 
   if (recoveryMode || mustChangePassword) return <ResetPasswordPage />;
-  if (session && !profile) return <WorkspaceFrameLoading />;
+  if (session && !profile) {
+    if (initializing || loading) return <WorkspaceFrameLoading />;
+    return (
+      <main className="flex min-h-screen items-center justify-center p-6">
+        <section className="max-w-md space-y-4" role="alert">
+          <h1 className="font-display text-2xl">
+            Your workspace could not be loaded
+          </h1>
+          <p className="text-muted-foreground">
+            {error ?? "Check your connection and try again."}
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <Button
+              onClick={() => void refreshProfile().catch(() => undefined)}
+            >
+              Try again
+            </Button>
+            <Button variant="outline" onClick={() => void signOut()}>
+              Sign out
+            </Button>
+          </div>
+        </section>
+      </main>
+    );
+  }
 
   const isRedirectingToLogin =
     !initializing && !session && !isAuthenticationPage;

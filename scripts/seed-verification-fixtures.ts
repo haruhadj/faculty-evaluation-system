@@ -2,6 +2,12 @@ import "dotenv/config";
 import assert from "node:assert/strict";
 import { createClient } from "@supabase/supabase-js";
 
+assert.equal(
+  process.env.VERIFY_STAGING_CONFIRM,
+  "synthetic-only",
+  "Fixture seeding requires VERIFY_STAGING_CONFIRM=synthetic-only"
+);
+
 const requiredEnvironment = (name: string) => {
   const value = process.env[name]?.trim();
   assert(value, `${name} is required`);
@@ -85,6 +91,8 @@ async function findOrCreateUser(account: FixtureAccount) {
   return created.data.user;
 }
 
+const studentIds: string[] = [];
+let facultyId = "";
 for (const account of accounts) {
   const user = await findOrCreateUser(account);
   const profile = await supabase
@@ -92,6 +100,7 @@ for (const account of accounts) {
     .upsert({ id: user.id, full_name: account.fullName, role: account.role });
   if (profile.error) throw profile.error;
   if (account.role === "student") {
+    studentIds.push(user.id);
     const record = await supabase.from("students").upsert({
       id: user.id,
       student_number: account.studentNumber!,
@@ -101,6 +110,7 @@ for (const account of accounts) {
     if (record.error) throw record.error;
   }
   if (account.role === "faculty") {
+    facultyId = user.id;
     const record = await supabase.from("faculty").upsert({
       id: user.id,
       employee_number: account.employeeNumber!,
@@ -111,25 +121,46 @@ for (const account of accounts) {
   }
 }
 
-const [students, faculty, period] = await Promise.all([
-  supabase.from("profiles").select("id").eq("role", "student"),
-  supabase
-    .from("profiles")
-    .select("id")
-    .eq("full_name", requiredEnvironment("VERIFY_FACULTY_NAME"))
-    .single(),
-  supabase.from("evaluation_periods").select("id").eq("state", "open").single(),
-]);
-if (students.error) throw students.error;
-if (faculty.error) throw faculty.error;
+let period = await supabase
+  .from("evaluation_periods")
+  .select("id,state")
+  .in("state", ["open", "frozen"])
+  .maybeSingle();
 if (period.error) throw period.error;
-for (const student of students.data) {
-  const assignment = await supabase.from("faculty_assignments").upsert({
-    student_id: student.id,
-    faculty_id: faculty.data.id,
-    period_id: period.data.id,
-    course_code: requiredEnvironment("VERIFY_ASSIGNMENT_COURSE_CODE"),
-  });
+assert(
+  period.data?.state !== "frozen",
+  "Resume or close the frozen staging period before seeding"
+);
+if (!period.data) {
+  const draft = await supabase
+    .from("evaluation_periods")
+    .insert({
+      school_year: "Synthetic staging",
+      semester: "Verification",
+      state: "draft",
+    })
+    .select("id")
+    .single();
+  if (draft.error) throw draft.error;
+  period = await supabase
+    .from("evaluation_periods")
+    .update({ state: "open" })
+    .eq("id", draft.data.id)
+    .select("id,state")
+    .single();
+  if (period.error) throw period.error;
+}
+assert(period.data, "An open verification period is required");
+for (const studentId of studentIds) {
+  const assignment = await supabase.from("faculty_assignments").upsert(
+    {
+      student_id: studentId,
+      faculty_id: facultyId,
+      period_id: period.data.id,
+      course_code: requiredEnvironment("VERIFY_ASSIGNMENT_COURSE_CODE"),
+    },
+    { onConflict: "faculty_id,student_id,period_id", ignoreDuplicates: true }
+  );
   if (assignment.error) throw assignment.error;
 }
 console.log("Synthetic staging verification fixtures are ready.");

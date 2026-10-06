@@ -54,19 +54,38 @@ describe("live password-change gate", () => {
 
   it("keeps the account restricted if clearing its database flag fails", async () => {
     const updateUserById = vi.fn().mockResolvedValue({ error: null });
-    const updateProfile = vi.fn().mockReturnValue({
-      eq: () => ({
-        select: () => ({
-          single: async () => ({
-            data: null,
-            error: { message: "database unavailable" },
-          }),
-        }),
+    const selected = {
+      eq: () => selected,
+      single: async () => ({ data: { session_version: 0 }, error: null }),
+    };
+    const reserved = {
+      eq: () => reserved,
+      select: () => reserved,
+      single: async () => ({ data: { id: userId }, error: null }),
+    };
+    const failed = {
+      eq: () => failed,
+      select: () => failed,
+      single: async () => ({
+        data: null,
+        error: { message: "database unavailable" },
       }),
-    });
+    };
+    const updateProfile = vi
+      .fn()
+      .mockReturnValueOnce(reserved)
+      .mockReturnValueOnce(failed);
     mocks.createAdminClient.mockReturnValue({
-      auth: { admin: { updateUserById } },
-      from: () => ({ update: updateProfile }),
+      auth: {
+        admin: {
+          updateUserById,
+          getUserById: async () => ({
+            data: { user: { id: userId, app_metadata: {} } },
+            error: null,
+          }),
+        },
+      },
+      from: () => ({ update: updateProfile, select: () => selected }),
     });
 
     const response = await request("/auth/password", "PATCH", {
@@ -75,6 +94,7 @@ describe("live password-change gate", () => {
     expect(response.status).toBe(503);
     expect(updateUserById).toHaveBeenCalledWith(userId, {
       password: "A sufficiently long password!",
+      app_metadata: { session_version: 1 },
     });
     expect(updateProfile).toHaveBeenCalledWith({ must_change_password: false });
   });

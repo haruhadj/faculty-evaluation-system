@@ -90,13 +90,16 @@ describe("credential administration", () => {
       error: null,
     });
     const insertActivity = vi.fn().mockResolvedValue({ error: null });
-    const restricted = vi.fn().mockReturnValue({
-      eq: () => ({
-        select: () => ({
-          single: async () => ({ data: { id: accountId }, error: null }),
-        }),
-      }),
-    });
+    const updated = {
+      eq: () => updated,
+      select: () => updated,
+      single: async () => ({ data: { id: accountId }, error: null }),
+    };
+    const restricted = vi.fn().mockReturnValue(updated);
+    const selected = {
+      eq: () => selected,
+      single: async () => ({ data: { session_version: 0 }, error: null }),
+    };
     mocks.createAdminClient.mockReturnValue({
       auth: {
         admin: {
@@ -113,7 +116,11 @@ describe("credential administration", () => {
           updateUserById,
         },
       },
-      from: () => ({ insert: insertActivity, update: restricted }),
+      from: () => ({
+        insert: insertActivity,
+        update: restricted,
+        select: () => selected,
+      }),
     });
 
     const response = await request(`/admin/accounts/${accountId}/password`, {
@@ -126,7 +133,7 @@ describe("credential administration", () => {
       app_metadata: { session_version: 1 },
     });
     expect(restricted).toHaveBeenCalledWith({
-      must_change_password: false,
+      must_change_password: true,
       session_version: 1,
     });
     expect(insertActivity).toHaveBeenCalledWith({
@@ -143,15 +150,28 @@ describe("assignment rules", () => {
   const facultyId = "00000000-0000-4000-8000-000000000011";
 
   function createQuery(result: unknown) {
+    let start = 0;
+    let end = Number.POSITIVE_INFINITY;
     const query: any = {
       select: vi.fn(() => query),
       eq: vi.fn(() => query),
       is: vi.fn(() => query),
+      order: vi.fn(() => query),
+      range: vi.fn((from: number, to: number) => {
+        start = from;
+        end = to + 1;
+        return query;
+      }),
       maybeSingle: vi.fn(async () => ({ data: result, error: null })),
       single: vi.fn(async () => ({ data: { id: "rule-id" }, error: null })),
     };
     query.then = (resolve: (value: unknown) => unknown) =>
-      Promise.resolve(resolve({ data: result, error: null }));
+      Promise.resolve(
+        resolve({
+          data: Array.isArray(result) ? result.slice(start, end) : result,
+          error: null,
+        })
+      );
     return query;
   }
 

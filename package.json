@@ -27,7 +27,9 @@
     "seed:staging-responses": "tsx scripts/seed-staging-responses.ts",
     "admin:convert": "tsx scripts/convert-test-admin.ts",
     "admin:remove-test-accounts": "tsx scripts/remove-test-accounts.ts",
-    "purge:pilot-data": "tsx scripts/purge-pilot-data.ts"
+    "purge:pilot-data": "tsx scripts/purge-pilot-data.ts",
+    "verify:reports": "tsx scripts/verify-report-thresholds.ts",
+    "verify:submission": "tsx scripts/verify-submission-api.ts"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
@@ -70,14 +72,14 @@
     "cmdk": "^1.1.1",
     "date-fns": "^4.1.0",
     "dotenv": "^17.2.2",
-    "drizzle-orm": "^0.44.5",
+    "drizzle-orm": "^0.45.3",
     "embla-carousel-react": "^8.6.0",
     "framer-motion": "^12.23.22",
     "gsap": "^3.15.0",
     "hono": "^4.9.12",
     "input-otp": "^1.4.2",
     "lucide-react": "^0.453.0",
-    "next": "^16.3.4",
+    "next": "^16.3.8",
     "next-themes": "^0.4.6",
     "nprogress": "0.2.0",
     "papaparse": "^5.7.0",
@@ -96,6 +98,7 @@
     "zod": "^4.1.12"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.8",
     "@playwright/test": "^1.63.0",
     "@tailwindcss/typography": "^0.5.15",
     "@types/google.maps": "^3.58.1",
@@ -109,7 +112,7 @@
     "drizzle-kit": "^0.31.4",
     "esbuild": "^0.25.0",
     "eslint": "^9.39.5",
-    "eslint-config-next": "^16.3.5",
+    "eslint-config-next": "^16.3.8",
     "postcss": "^8.4.47",
     "prettier": "^3.6.2",
     "tailwindcss": "^4.1.14",
@@ -118,7 +121,7 @@
     "typescript": "5.9.3",
     "vitest": "^2.1.4"
   },
-  "packageManager": "pnpm@10.4.1+sha512.c753b6c3ad7afa13af388fa6d808035a008e30ea9993f58c6663e2bc5ff21679aa834db094987129aa4d488b86df57f7b634981b2f827cdcacc698cc0cfb88af",
+  "packageManager": "pnpm@12.8.0+sha512.3916e9559cdfbddf7dc921e8999076584425161de773f6cabf7f47467f0d9452bfa89a689ec245753ad3d55abcb3cf706e667ac12062dbc9c625fbd72bca20dc",
   "overrides": {
     "tailwindcss>nanoid": "3.3.7"
   }

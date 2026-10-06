@@ -9,7 +9,7 @@ import {
   ClipboardCheck,
   LifeBuoy,
 } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { LoadingPanel } from "@/features/workspace/WorkspacePrimitives";
@@ -175,7 +175,12 @@ function EvaluationCategorySection({
           className={`mt-1 shrink-0 text-subtle transition-transform duration-200 ${expanded ? "rotate-180" : ""}`}
         />
       </button>
-      <div ref={contentRef} className="overflow-hidden">
+      <div
+        ref={contentRef}
+        className="overflow-hidden"
+        inert={!expanded}
+        aria-hidden={!expanded}
+      >
         <div className="mt-6 space-y-5">
           {category.criteria.map((criterion, index) => (
             <fieldset
@@ -553,6 +558,7 @@ export function EvaluationConnected({
   const [step, setStep] = useState<"form" | "review" | "done">("form");
   const [ratings, setRatings] = useState<Ratings>({});
   const [comment, setComment] = useState("");
+  const [startedPeriodId, setStartedPeriodId] = useState<string | null>(null);
   const progressBarRef = useRef<HTMLDivElement>(null);
   const pending = useQuery({
     queryKey: ["evaluations", "pending"],
@@ -568,6 +574,7 @@ export function EvaluationConnected({
         method: "POST",
         body: JSON.stringify({
           facultyId,
+          periodId: startedPeriodId ?? assignment?.period.id,
           scores: Object.entries(ratings).map(([criteriaId, rating]) => ({
             criteriaId,
             rating,
@@ -584,6 +591,10 @@ export function EvaluationConnected({
   const assignment = pending.data?.data.find(
     item => item.faculty_id === facultyId
   );
+  useEffect(() => {
+    if (assignment && !startedPeriodId)
+      setStartedPeriodId(assignment.period.id);
+  }, [assignment, startedPeriodId]);
   const categories = useMemo(
     () =>
       (questionnaire.data?.data ?? [])
@@ -638,6 +649,23 @@ export function EvaluationConnected({
     return (
       <LoadingPanel label="This evaluation is not pending for your account." />
     );
+  if (
+    assignment &&
+    startedPeriodId &&
+    assignment.period.id !== startedPeriodId
+  ) {
+    return (
+      <section role="alert" className="space-y-4 p-6">
+        <p>
+          The evaluation period changed. Return to your overview and start a new
+          evaluation.
+        </p>
+        <Button onClick={() => onNavigate("/student/dashboard")}>
+          Return to overview
+        </Button>
+      </section>
+    );
+  }
   const name = assignment
     ? personName(assignment.faculty.profile)
     : "Faculty member";

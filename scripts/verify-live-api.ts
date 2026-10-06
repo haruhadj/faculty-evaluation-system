@@ -2,6 +2,11 @@ import "dotenv/config";
 import assert from "node:assert/strict";
 import { createClient } from "@supabase/supabase-js";
 import { verificationAccounts } from "./verification-env";
+assert.equal(
+  process.env.VERIFY_STAGING_CONFIRM,
+  "synthetic-only",
+  "API verification changes reporting settings and requires synthetic staging"
+);
 // Set VERIFY_API_URL to exercise the deployed Next.js/Hono boundary.
 const remoteUrl = process.env.VERIFY_API_URL;
 const api = remoteUrl ? null : (await import("../server/app")).api;
@@ -111,6 +116,14 @@ for (const { role, email, password } of verificationAccounts()) {
         ...headers,
         "Content-Type": "application/json",
       };
+      const originalControl = await request(
+        "/admin/reporting-control",
+        headers
+      );
+      assert.equal(originalControl.status, 200);
+      const originallyEnabled = (await originalControl.json()).data
+        .reports_enabled;
+      assert.equal(typeof originallyEnabled, "boolean");
       try {
         const disabled = await requestWith(
           "/admin/reporting-control",
@@ -131,7 +144,10 @@ for (const { role, email, password } of verificationAccounts()) {
         const restored = await requestWith(
           "/admin/reporting-control",
           toggleHeaders,
-          { method: "PATCH", body: JSON.stringify({ reportsEnabled: true }) }
+          {
+            method: "PATCH",
+            body: JSON.stringify({ reportsEnabled: originallyEnabled }),
+          }
         );
         assert.equal(
           restored.status,
@@ -173,4 +189,6 @@ for (const { role, email, password } of verificationAccounts()) {
     await client.auth.signOut({ scope: "local" });
   }
 }
-console.log("No records or invitations created.");
+console.log(
+  "Role checks complete; reporting state restored. No accounts or invitations created."
+);

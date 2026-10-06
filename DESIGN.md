@@ -25,6 +25,8 @@ without generic SaaS color treatments or decorative gradients.
   emphasis, such as the login message and protected-access detail.
 - Canvas: `#F7F9FF` light / `#061943` dark.
 - Working surfaces: `#FFFFFF` light / `#0A2562` dark.
+- Secondary text: `#58698F` light; retain at least 4.5:1 contrast on light
+  working surfaces, including the information background.
 - Rules and fields: pale blue `#D5DFF8` light and translucent pale-blue values
   dark, keeping structure visible without turning it into decoration.
 

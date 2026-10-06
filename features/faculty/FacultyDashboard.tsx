@@ -9,12 +9,14 @@ import {
   RecordTable,
 } from "@/features/workspace/WorkspacePrimitives";
 import { api } from "@/lib/api";
+import { FeedbackComments } from "@/features/workspace/FeedbackComments";
 import {
   itemVariants,
   staggerVariants,
 } from "@/components/motion/MotionPrimitives";
 
 type FacultyOverview = {
+  comments?: string[];
   criteria?: Array<{
     id: string;
     description: string;
@@ -56,9 +58,7 @@ export function FacultyDashboard({
   });
 
   if (overview.isLoading)
-    return (
-      <LoadingPanel label="Loading your evaluation results from Supabase…" />
-    );
+    return <LoadingPanel label="Loading your evaluation results…" />;
   if (overview.error || !overview.data)
     return (
       <div
@@ -104,8 +104,16 @@ export function FacultyDashboard({
         <motion.div variants={itemVariants}>
           <StatCard
             label={isCollecting ? "Submission progress" : "Responses"}
-            value={`${data.responseCount} / ${data.assignedResponseCount}`}
-            note={`Submitted / assigned · ${periodLabel}`}
+            value={
+              isCollecting
+                ? `${data.responseCount} / ${data.assignedResponseCount}`
+                : String(data.responseCount)
+            }
+            note={
+              isCollecting
+                ? `Submitted / assigned · ${periodLabel}`
+                : periodLabel
+            }
             icon={ClipboardCheck}
             tone="bg-info-muted"
           />
@@ -204,8 +212,8 @@ export function FacultyDashboard({
                     Current-period category averages
                   </h2>
                   <p className="mt-1 text-[11px] leading-relaxed text-subtle">
-                    {periodLabel}. Scores update as students submit their
-                    evaluations.
+                    {periodLabel}. These results use the questionnaire and
+                    weights saved when this evaluation period opened.
                   </p>
                 </div>
                 <div className="bg-info-muted px-4 py-3 text-center">
@@ -234,7 +242,7 @@ export function FacultyDashboard({
                 </div>
               )}
               {data.categoryScores.length === 0 ? (
-                <EmptyPanel label="No scored responses have been recorded for the active period." />
+                <EmptyPanel label="Results require a closed period and at least three responses." />
               ) : (
                 <motion.div
                   className="mt-9 space-y-7"
@@ -291,6 +299,9 @@ export function FacultyDashboard({
             emptyLabel="No scored evaluation periods are available yet."
           />
         </section>
+      )}
+      {tab === "summary" && !isCollecting && (
+        <FeedbackComments comments={data.comments ?? []} />
       )}
     </>
   );

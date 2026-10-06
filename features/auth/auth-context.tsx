@@ -1,4 +1,5 @@
 import type { Session } from "@supabase/supabase-js";
+import { useQueryClient } from "@tanstack/react-query";
 import type { Role } from "@shared/schemas";
 import {
   createContext,
@@ -87,6 +88,8 @@ async function synchronizeGoogleIdentity() {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
+  const cacheOwner = useRef<string | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<ClientProfile | null>(null);
   const [initializing, setInitializing] = useState(true);
@@ -99,60 +102,79 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
   const profileRequest = useRef(0);
 
-  const loadProfile = useCallback(async (nextSession: Session | null) => {
-    const requestId = ++profileRequest.current;
-    setSession(nextSession);
-
-    if (!nextSession) {
-      setProfile(null);
-      setMustChangePassword(false);
-      setGoogleIdentity(null);
-      setLoading(false);
-      return;
-    }
-
-    try {
-      const result = await api<{
-        profile: ClientProfile;
-        password_change_required: boolean;
-        google_identity: GoogleIdentity | null;
-      }>("/auth/me");
-      if (requestId !== profileRequest.current) return;
-
-      setProfile(result.profile);
-      setMustChangePassword(result.password_change_required);
-      setGoogleIdentity(result.google_identity);
-      setError(null);
-      if (result.google_identity && !result.password_change_required) {
-        void synchronizeGoogleIdentity()
-          .then(state => setGoogleIdentity(state.google_identity))
-          .catch(() => undefined);
-      }
-    } catch (cause) {
-      if (requestId !== profileRequest.current) return;
-
-      if (cause instanceof ApiError && cause.status === 403) {
-        // OAuth can return an Auth session for a Google account that has no
-        // application profile. It must never remain signed in to the client.
-        profileRequest.current += 1;
-        setSession(null);
+  const loadProfile = useCallback(
+    async (nextSession: Session | null) => {
+      const requestId = ++profileRequest.current;
+      const nextOwner = nextSession?.user.id ?? null;
+      if (cacheOwner.current !== nextOwner) {
+        queryClient.clear();
+        cacheOwner.current = nextOwner;
         setProfile(null);
         setMustChangePassword(false);
         setGoogleIdentity(null);
-        setError(
-          "This account is not configured for the Faculty Evaluation System. Ask an administrator for access."
-        );
+      }
+      setSession(nextSession);
+
+      if (!nextSession) {
+        setProfile(null);
+        setMustChangePassword(false);
+        setGoogleIdentity(null);
         setLoading(false);
-        await supabase.auth.signOut({ scope: "local" });
         return;
       }
 
-      setProfile(null);
-      setError(getErrorMessage(cause, "Your profile could not be loaded"));
-    } finally {
-      if (requestId === profileRequest.current) setLoading(false);
-    }
-  }, []);
+      try {
+        const result = await api<{
+          profile: ClientProfile;
+          password_change_required: boolean;
+          google_identity: GoogleIdentity | null;
+        }>("/auth/me");
+        if (requestId !== profileRequest.current) return;
+
+        setProfile(result.profile);
+        setMustChangePassword(result.password_change_required);
+        setGoogleIdentity(result.google_identity);
+        setError(null);
+        if (result.google_identity && !result.password_change_required) {
+          void synchronizeGoogleIdentity()
+            .then(state => {
+              if (requestId === profileRequest.current) {
+                setGoogleIdentity(state.google_identity);
+              }
+            })
+            .catch(() => undefined);
+        }
+      } catch (cause) {
+        if (requestId !== profileRequest.current) return;
+
+        if (cause instanceof ApiError && [401, 403].includes(cause.status)) {
+          // OAuth can return an Auth session for a Google account that has no
+          // application profile. It must never remain signed in to the client.
+          profileRequest.current += 1;
+          setSession(null);
+          setProfile(null);
+          setMustChangePassword(false);
+          setGoogleIdentity(null);
+          queryClient.clear();
+          cacheOwner.current = null;
+          setError(
+            cause.status === 401
+              ? "Your session has expired. Sign in again to continue."
+              : "This account is not configured for the Faculty Evaluation System. Ask an administrator for access."
+          );
+          setLoading(false);
+          await supabase.auth.signOut({ scope: "local" });
+          return;
+        }
+
+        setProfile(null);
+        setError(getErrorMessage(cause, "Your profile could not be loaded"));
+      } finally {
+        if (requestId === profileRequest.current) setLoading(false);
+      }
+    },
+    [queryClient]
+  );
 
   useEffect(() => {
     let isActive = true;

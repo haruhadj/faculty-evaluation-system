@@ -17,6 +17,7 @@ const publicPaths = new Set(["/health"]);
 
 export function registerAuthentication(api: Hono<ApiEnvironment>) {
   api.use("*", async (context, next) => {
+    context.header("Cache-Control", "private, no-store");
     if (publicPaths.has(context.req.path)) {
       await next();
       return;

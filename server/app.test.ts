@@ -14,6 +14,7 @@ describe("Hono API", () => {
   it("protects application endpoints", async () => {
     const response = await api.request("/auth/me");
     expect(response.status).toBe(401);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
     await expect(response.json()).resolves.toEqual({
       message: "Sign in to continue",
     });

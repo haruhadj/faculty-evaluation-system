@@ -126,3 +126,8 @@ AGENTS.md
 CLAUDE.md
 .vercel
 .env*
+# Playwright CLI output (may contain credentials)
+.playwright-cli/
+.playwright/
+playwright-report/
+!.env.example

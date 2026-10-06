@@ -1,71 +1,97 @@
 # Faculty Evaluation System
 
-A role-aware faculty evaluation platform for Our Lady of Assumption College Inc. The active stack is Next.js App Router, React, Hono, Supabase Auth/Postgres, Zod, Tailwind CSS, and Drizzle ORM.
+A production-hosted academic demonstration for Our Lady of Assumption College Inc. Student evaluations, faculty results, and administrator management use Next.js App Router, React, Hono, Supabase Auth/Postgres, Zod, Tailwind CSS, and Drizzle ORM. Results are not official institutional evaluations.
+
+See [production readiness and verification](docs/production-readiness.md) for the current release evidence and deployment procedure.
 
 ## Local workflow
 
-```bash
-pnpm install
-bun run dev
-```
-
-The web app runs at `http://localhost:3000`, with Hono mounted under `/api`. Install Node.js as well as Bun: package scripts use Node for Next.js, TypeScript, and Vitest.
-
-Useful checks:
+Use Node.js 24 and the pnpm version pinned in `package.json`.
 
 ```bash
-bun run check
-bun run test
-bun run build
-bun run start
+pnpm install --frozen-lockfile
+cp .env.example .env
+# Fill in the project's environment values before starting.
+pnpm dev
 ```
 
-To verify the deployed API with three private, runtime-only accounts:
+The app runs at `http://localhost:3000`, with Hono mounted under `/api`.
 
 ```bash
-DOTENV_CONFIG_PATH=.env.local VERIFY_API_URL=https://faculty-evaluation-system-zeta.vercel.app/api bun run verify:api
+pnpm check
+pnpm lint
+pnpm test
+pnpm exec playwright install chromium
+pnpm test:e2e
+pnpm audit --prod --audit-level=high
+pnpm build
+pnpm start
 ```
 
-Set `VERIFY_ADMIN_EMAIL`, `VERIFY_ADMIN_PASSWORD`, `VERIFY_STUDENT_EMAIL`, `VERIFY_STUDENT_PASSWORD`, `VERIFY_FACULTY_EMAIL`, and `VERIFY_FACULTY_PASSWORD` in the ignored environment file first. Vercel may redact sensitive production variables when pulling the environment. Such placeholders cannot run the local database verification scripts. The API check uses caller authentication and performs no record writes or invitations.
-
-PDF reports embed licensed fonts for extended Latin, Greek, Cyrillic and Chinese text. Characters outside the bundled fonts return an export error recommending CSV, which preserves the original text.
+Browser tests use a mock Supabase hostname and synthetic sessions. The unit suite also runs all database migrations and authorization cases inside ephemeral PostgreSQL via PGlite. Hosted Supabase verification remains separate.
 
 ## Supabase setup
 
-The checked-in `.env.example` describes the supported environment variables. The existing public Supabase URL and publishable key are enough for authentication and caller-scoped API access. Keep the service-role key server-only; it is needed only when an administrator invites a new student or faculty Auth account through the API.
+`.env.example` describes the supported variables:
 
-Apply the checked-in Drizzle migrations in order before deploying dependent application changes. Later migrations add administration, period snapshots, and immutable submissions; the initial migration alone is insufficient. Do not reset or reseed an existing shared database.
+- `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: browser and server authentication. Set these before building.
+- `SUPABASE_SERVICE_ROLE_KEY`: **server only**, required for account/password management, monitoring, and filtered reporting.
+- `DATABASE_URL`: **server only**, required at runtime for transactional submissions, resets, and person updates, as well as migrations. Use the project's Supabase pooler connection.
 
-To use Drizzle CLI directly, add the Supabase pooler connection string as `DATABASE_URL`, then run:
+Apply all checked-in migrations, currently `0000` through `0022`, before deploying the corresponding application. Do not reset or reseed an existing shared database.
 
 ```bash
-bun run db:generate
-bun run db:migrate
+pnpm db:migrate
 ```
+
+`pnpm db:generate` is for creating migrations during development; production rollout uses reviewed, checked-in migrations.
 
 ## First administrator
 
-Create the first user in Supabase Auth, then insert its profile using the Auth user's UUID:
+Create the first user in Supabase Auth, then insert its profile with the Auth user's UUID:
 
 ```sql
 insert into public.profiles (id, full_name, role)
 values ('AUTH_USER_UUID', 'Administrator name', 'admin');
 ```
 
-After that, the Hono middleware derives every workspace from `profiles.role`; changing the URL cannot grant another role.
+Hono derives every workspace from the authenticated profile. Changing the URL cannot grant another role. Administrators can then provision accounts, manage questionnaires and periods, assign students, monitor completion, and release results by closing a period.
 
-For disposable verification fixtures, add the server-only `SUPABASE_SERVICE_ROLE_KEY` and the `VERIFY_*` values from `.env.example` to an ignored environment file, then run `bun run seed:verification-fixtures`. It creates only the configured student and faculty records plus their assignment, and never prints passwords.
+## Synthetic staging verification
 
-The one-time client handoff uses `bun run admin:convert` to convert the legacy administrator into `admin@faculty-evaluation.edu.ph`. It requires `LEGACY_ADMIN_EMAIL`, `ADMIN_DISPLAY_NAME`, and `ADMIN_INITIAL_PASSWORD` only in the ignored environment file.
+Use a separate Supabase project and an ignored `.env.staging`. Configure all runtime variables, the six `VERIFY_*_EMAIL` / `VERIFY_*_PASSWORD` account values, and `VERIFY_STAGING_CONFIRM=synthetic-only`. Never copy staging verification credentials into production.
+
+```bash
+DOTENV_CONFIG_PATH=.env.staging pnpm db:migrate
+DOTENV_CONFIG_PATH=.env.staging pnpm seed:verification-fixtures
+DOTENV_CONFIG_PATH=.env.staging pnpm verify:db
+DOTENV_CONFIG_PATH=.env.staging pnpm verify:concurrency
+DOTENV_CONFIG_PATH=.env.staging pnpm verify:reports
+DOTENV_CONFIG_PATH=.env.staging pnpm verify:password-reset-sessions
+DOTENV_CONFIG_PATH=.env.staging pnpm verify:submission
+DOTENV_CONFIG_PATH=.env.staging pnpm verify:api
+```
+
+The fixture seed creates the configured accounts and an open verification period if needed. API verification expects existing synthetic response rows for meaningful direct-RLS checks. On a fresh disposable staging project, `pnpm seed:staging-responses` (with the same environment prefix) supplies them and changes the test period; run the fixture seed again afterward to ensure an open submission assignment.
+
+These commands write synthetic data/settings: password verification changes and restores the fixture password while advancing its session version; submission verification creates and resets a test form; API verification toggles reporting and records audit events. Database, concurrency, and threshold transaction fixtures roll back. They must not be run against a real-user production project.
+
+Set `VERIFY_API_URL=https://your-staging-host/api` for `verify:api` and `verify:submission` to exercise the hosted Next.js boundary. Without it, they exercise Hono locally against hosted staging services. A locally built production server can also be checked this way.
+
+## Reporting and confidentiality
+
+Scores and comments release only for closed periods with at least three responses, while reporting is enabled. Faculty may see live aggregate completion counts. Historical calculations use the questionnaire snapshot saved when the period opened. Comments omit student names and submission times; their wording may still identify an author.
+
+PDF reports embed licensed fonts for extended Latin, Greek, Cyrillic, and Chinese text. Unsupported characters return an export error recommending CSV, which preserves the original text.
 
 ## Architecture
 
-- `server/app.ts` — Hono API routes, validation, and role gates.
-- `server/supabase.ts` — JWT verification and caller-scoped Supabase clients.
-- `shared/schemas.ts` — Zod request contracts shared across boundaries.
-- `drizzle/schema.ts` — typed PostgreSQL schema.
-- `drizzle/0000_clean_azazel.sql` — database constraints, RLS, reports, and atomic evaluation submission.
-- `features/auth/auth-context.tsx` — Supabase login/session-to-profile bridge.
-- `PRODUCT.md` and `DESIGN.md` — durable product and interface decisions extracted from the XML briefs.
-
-The old Manus scaffold files under `server/_core` and unused demo components are not part of the active build. They can be removed once no generated references are needed for comparison.
+- `server/app.ts` — Hono routes, validation, role gates, and report aggregation.
+- `server/administration.ts` — administrator workflows.
+- `server/supabase.ts`, `server/db.ts`, `server/passwords.ts` — authentication, transaction identity, and session invalidation.
+- `shared/schemas.ts` — shared Zod request contracts.
+- `drizzle/schema.ts`, `drizzle/*.sql` — schema, migrations, RLS, and atomic submission routines.
+- `features/auth/auth-context.tsx` — authenticated session/profile and private cache lifecycle.
+- `features/student`, `features/faculty`, `features/admin` — role workspaces.
+- `PRODUCT.md`, `DESIGN.md` — product and interface decisions.
+- `.github/workflows/verify.yml` — automated release checks without production secrets.

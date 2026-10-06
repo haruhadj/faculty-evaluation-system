@@ -13,6 +13,7 @@ describe("evaluation input contracts", () => {
   it("accepts one rating per criterion", () => {
     const result = submitEvaluationSchema.safeParse({
       facultyId,
+      periodId: facultyId,
       scores: [{ criteriaId: criterionId, rating: 4 }],
       overallComment: "Clear explanations and helpful feedback.",
     });
@@ -23,6 +24,7 @@ describe("evaluation input contracts", () => {
   it("rejects duplicate ratings for the same criterion", () => {
     const result = submitEvaluationSchema.safeParse({
       facultyId,
+      periodId: facultyId,
       scores: [
         { criteriaId: criterionId, rating: 3 },
         { criteriaId: criterionId, rating: 4 },

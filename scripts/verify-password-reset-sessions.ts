@@ -118,8 +118,55 @@ try {
     [200, 401, 403].includes(postResetToken.status),
     `Unexpected old-token status after reset: ${postResetToken.status}`
   );
+  const staleApi = await api.request("/evaluations/pending", {
+    headers: { Authorization: `Bearer ${second.session.access_token}` },
+  });
+  assert.equal(
+    staleApi.status,
+    401,
+    "Pre-reset sessions must lose API access immediately"
+  );
+  const staleRows = await directClient.from("criteria").select("id");
+  assert.ifError(staleRows.error);
+  assert.equal(
+    staleRows.data.length,
+    0,
+    "Pre-reset sessions must lose direct database access"
+  );
+  const freshClient = userClient();
+  const fresh = await signIn(freshClient, studentEmail, temporaryPassword);
+  const freshApi = await api.request("/evaluations/pending", {
+    headers: { Authorization: `Bearer ${fresh.session.access_token}` },
+  });
+  assert.equal(
+    freshApi.status,
+    200,
+    "The new password must establish an authorized session"
+  );
+  const selfChange = await api.request("/auth/password", {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${fresh.session.access_token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ password: originalPassword }),
+  });
+  assert.equal(
+    selfChange.status,
+    200,
+    "Self-service password changes must succeed"
+  );
+  const oldSelfSession = await api.request("/auth/me", {
+    headers: { Authorization: `Bearer ${fresh.session.access_token}` },
+  });
+  assert.equal(
+    oldSelfSession.status,
+    401,
+    "Self-service password changes must also invalidate old access tokens"
+  );
+  await freshClient.auth.signOut({ scope: "local" });
   console.log(
-    `PASS: a still-valid token loses database and application authorization when restricted; administrator reset returned old-token status ${postResetToken.status}.`
+    `PASS: forced-password gate, administrator reset, fresh-session access, and self-service reset invalidate stale API/REST authorization; Auth old-token status ${postResetToken.status}.`
   );
 } finally {
   const restored = await service.auth.admin.updateUserById(first.user.id, {

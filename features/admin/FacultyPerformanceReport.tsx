@@ -35,6 +35,7 @@ import {
   LoadingPanel,
 } from "@/features/workspace/WorkspacePrimitives";
 import { api } from "@/lib/api";
+import { FeedbackComments } from "@/features/workspace/FeedbackComments";
 import type { PerformanceRow } from "@/features/admin/PerformanceReports";
 
 type Period = {
@@ -58,6 +59,7 @@ type CriterionChartDatum = CriterionScore & {
 };
 
 type FacultySummary = {
+  comments?: string[];
   overallScore: number | null;
   interpretation: string | null;
   criteria: CriterionScore[];
@@ -1038,6 +1040,7 @@ export function FacultyPerformanceReport({
               tone="warning"
             />
           </section>
+          <FeedbackComments comments={summary.data?.data.comments ?? []} />
         </>
       )}
     </section>

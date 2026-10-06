@@ -16,6 +16,7 @@ export default defineConfig([
   },
   globalIgnores([
     ".agents/**",
+    ".impeccable/**",
     ".next/**",
     ".next-e2e/**",
     ".codebase-memory/**",

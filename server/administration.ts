@@ -15,6 +15,8 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import type { AuthProfile } from "./supabase";
 import { adminClientOrThrow } from "./http";
 import { deleteAccount } from "./account-deletion";
+import { changePassword } from "./passwords";
+import { readAllRows } from "./pagination";
 import { isLegacySchemaError } from "./schema-compat";
 
 export const administration = new Hono<{
@@ -126,41 +128,7 @@ administration.patch(
     const id = c.req.valid("param").id;
     await requireActiveAccount(c, id);
     const admin = adminClientOrThrow();
-    const account = await admin.auth.admin.getUserById(id);
-    if (account.error || !account.data.user)
-      throw new HTTPException(400, {
-        message: "Account credentials could not be found",
-      });
-    const existingSessionVersion =
-      account.data.user.app_metadata.session_version;
-    const nextSessionVersion =
-      typeof existingSessionVersion === "number" &&
-      Number.isInteger(existingSessionVersion) &&
-      existingSessionVersion >= 0
-        ? existingSessionVersion + 1
-        : 1;
-    const restricted = await admin
-      .from("profiles")
-      .update({
-        must_change_password: false,
-        session_version: nextSessionVersion,
-      })
-      .eq("id", id)
-      .select("id")
-      .single();
-    if (restricted.error || !restricted.data)
-      throw new HTTPException(503, {
-        message: "Could not restrict account before resetting its password",
-      });
-    const result = await admin.auth.admin.updateUserById(id, {
-      password: c.req.valid("json").password,
-      app_metadata: {
-        ...account.data.user.app_metadata,
-        session_version: nextSessionVersion,
-      },
-    });
-    if (result.error)
-      throw new HTTPException(400, { message: result.error.message });
+    await changePassword(admin, id, c.req.valid("json").password);
     await recordCredentialActivity(
       admin,
       c.get("user").id,
@@ -516,7 +484,10 @@ administration.post(
       studentsQuery = studentsQuery.eq("course", rule.studentCourse);
     if (rule.yearLevel)
       studentsQuery = studentsQuery.eq("year_level", rule.yearLevel);
-    const students = checked(await studentsQuery);
+    studentsQuery = studentsQuery.order("id");
+    const students = checked(
+      await readAllRows((from, to) => studentsQuery.range(from, to))
+    );
     const assignments = (students ?? []).map(student => ({
       faculty_id: rule.facultyId,
       student_id: student.id,

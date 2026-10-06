@@ -1,5 +1,7 @@
 # Authentication, Confidentiality, and Real-User Testing Hardening (v4)
 
+> Current release evidence: [2026-10-07 production readiness](docs/production-readiness.md). The history below describes earlier work and deployments; it does not establish that the latest source is deployed.
+
 ## Revision history
 
 V1 established the original recommendations. V2 added threat modeling, adversarial tests, backup analysis, staging, and rollout sequencing. V3 corrected session-revocation claims, threat boundaries, reset-note handling, email correction, Google identity matching, and comment de-identification. V4 adds live database enforcement for forced password changes, a distinct frozen evaluation state, and synthetic-only staging. This saved version also resolves the remaining implementation details for those changes.
