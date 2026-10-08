@@ -398,7 +398,7 @@ async function listFaculty(c: any) {
     .get("supabase")
     .from("faculty")
     .select(
-      "id, employee_number, department, position, programs, profile:profiles!inner(full_name,archived_at)",
+      "id, employee_number, department, position, programs, profile:profiles!inner(full_name,archived_at),name_match:profiles()",
       { count: "exact" }
     )
     .order("department")
@@ -407,10 +407,14 @@ async function listFaculty(c: any) {
   if (status === "active") query = query.is("profile.archived_at", null);
   if (status === "archived")
     query = query.not("profile.archived_at", "is", null);
-  if (search)
-    query = query.or(
-      `employee_number.ilike.%${search}%,department.ilike.%${search}%,profile.full_name.ilike.%${search}%`
-    );
+  if (search) {
+    const pattern = `%${search}%`;
+    query = query
+      .ilike("name_match.full_name", pattern)
+      .or(
+        `employee_number.ilike.${JSON.stringify(pattern)},department.ilike.${JSON.stringify(pattern)},name_match.not.is.null`
+      );
+  }
   const from = (page - 1) * pageSize;
   const result = await query.range(from, from + pageSize - 1);
   const data = unwrap(result) ?? [];
@@ -585,13 +589,17 @@ async function listStudents(c: any) {
     .get("supabase")
     .from("students")
     .select(
-      "id, student_number, course, year_level, profile:profiles!inner(full_name,archived_at)",
+      "id, student_number, course, year_level, profile:profiles!inner(full_name,archived_at),name_match:profiles()",
       { count: "exact" }
     );
-  if (search)
-    query = query.or(
-      `student_number.ilike.%${search}%,course.ilike.%${search}%,profile.full_name.ilike.%${search}%`
-    );
+  if (search) {
+    const pattern = `%${search}%`;
+    query = query
+      .ilike("name_match.full_name", pattern)
+      .or(
+        `student_number.ilike.${JSON.stringify(pattern)},course.ilike.${JSON.stringify(pattern)},name_match.not.is.null`
+      );
+  }
   if (course) query = query.eq("course", course);
   if (yearLevel) query = query.eq("year_level", yearLevel);
   if (status === "active") query = query.is("profile.archived_at", null);

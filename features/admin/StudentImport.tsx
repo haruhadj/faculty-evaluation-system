@@ -21,6 +21,7 @@ type ImportRow = {
 export function StudentImport() {
   const [open, setOpen] = useState(false),
     [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState(false);
   const [rows, setRows] = useState<ImportRow[]>([]),
     [error, setError] = useState("");
   const cache = useQueryClient();
@@ -32,42 +33,49 @@ export function StudentImport() {
       setError("Choose a CSV under 1 MB.");
       return;
     }
-    const parsed = Papa.parse<Record<string, string>>(await file.text(), {
-      header: true,
-      skipEmptyLines: "greedy",
-    });
-    if (parsed.errors.length) {
-      setError(parsed.errors.map(e => e.message).join("; "));
-      return;
+    setReading(true);
+    try {
+      const parsed = Papa.parse<Record<string, string>>(await file.text(), {
+        header: true,
+        skipEmptyLines: "greedy",
+      });
+      if (parsed.errors.length) {
+        setError(parsed.errors.map(e => e.message).join("; "));
+        return;
+      }
+      if (parsed.data.length > 100) {
+        setError("Import at most 100 students at a time.");
+        return;
+      }
+      const emails = new Set<string>(),
+        numbers = new Set<string>();
+      setRows(
+        parsed.data.map(input => {
+          const result = createStudentSchema.safeParse(input);
+          const email = input.email?.trim().toLowerCase(),
+            number = input.studentNumber?.trim();
+          const duplicate = emails.has(email) || numbers.has(number);
+          emails.add(email);
+          numbers.add(number);
+          return {
+            input,
+            error: !result.success
+              ? result.error.issues
+                  .map(i => `${String(i.path[0])}: ${i.message}`)
+                  .join("; ")
+              : duplicate
+                ? "Duplicate email or student number in this file"
+                : "",
+            valid: result.success && !duplicate,
+            sent: false,
+          };
+        })
+      );
+    } catch {
+      setError("The CSV could not be read. Choose the file again.");
+    } finally {
+      setReading(false);
     }
-    if (parsed.data.length > 100) {
-      setError("Import at most 100 students at a time.");
-      return;
-    }
-    const emails = new Set<string>(),
-      numbers = new Set<string>();
-    setRows(
-      parsed.data.map(input => {
-        const result = createStudentSchema.safeParse(input);
-        const email = input.email?.trim().toLowerCase(),
-          number = input.studentNumber?.trim();
-        const duplicate = emails.has(email) || numbers.has(number);
-        emails.add(email);
-        numbers.add(number);
-        return {
-          input,
-          error: !result.success
-            ? result.error.issues
-                .map(i => `${String(i.path[0])}: ${i.message}`)
-                .join("; ")
-            : duplicate
-              ? "Duplicate email or student number in this file"
-              : "",
-          valid: result.success && !duplicate,
-          sent: false,
-        };
-      })
-    );
   }
   async function send() {
     setBusy(true);
@@ -88,14 +96,17 @@ export function StudentImport() {
       }
       setRows([...next]);
     }
-    await cache.invalidateQueries();
-    setBusy(false);
+    try {
+      await cache.invalidateQueries();
+    } finally {
+      setBusy(false);
+    }
   }
   return (
     <Dialog
       open={open}
       onOpenChange={value => {
-        if (!busy) setOpen(value);
+        if (!busy && !reading) setOpen(value);
       }}
     >
       <DialogTrigger asChild>
@@ -103,7 +114,7 @@ export function StudentImport() {
       </DialogTrigger>
       <DialogContent
         className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl"
-        showCloseButton={!busy}
+        showCloseButton={!busy && !reading}
       >
         <DialogHeader>
           <DialogTitle>Import students</DialogTitle>
@@ -124,7 +135,7 @@ export function StudentImport() {
         <input
           type="file"
           accept=".csv,text/csv"
-          disabled={busy}
+          disabled={busy || reading}
           onChange={e => void load(e.target.files?.[0])}
           aria-label="Student CSV file"
         />
@@ -138,10 +149,17 @@ export function StudentImport() {
           ))}
         </ul>
         <Button
-          disabled={busy || !rows.some(row => !row.sent && row.valid)}
+          className="h-auto min-h-11 whitespace-normal"
+          disabled={
+            busy || reading || !rows.some(row => !row.sent && row.valid)
+          }
           onClick={() => void send()}
         >
-          {busy ? "Importing…" : "Confirm import / retry and send invitations"}
+          {reading
+            ? "Reading CSV…"
+            : busy
+              ? "Importing…"
+              : "Confirm import / retry and send invitations"}
         </Button>
       </DialogContent>
     </Dialog>

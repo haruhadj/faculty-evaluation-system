@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export function SearchInput({
@@ -38,9 +39,16 @@ export function RecordTable({
   rows: ReactNode[][];
   emptyLabel: string;
 }) {
+  if (rows.length === 0) return <EmptyPanel label={emptyLabel} />;
+
   return (
     <div className="overflow-hidden border border-border bg-card">
-      <div className="overflow-x-auto">
+      <div
+        className="overflow-x-auto"
+        tabIndex={0}
+        role="region"
+        aria-label="Evaluation records"
+      >
         <table className="w-full min-w-[650px] text-left">
           <thead>
             <tr className="border-b border-border/70 bg-background text-[10px] font-extrabold uppercase tracking-[0.14em] text-subtle">
@@ -67,16 +75,6 @@ export function RecordTable({
                 ))}
               </tr>
             ))}
-            {rows.length === 0 && (
-              <tr>
-                <td
-                  colSpan={headers.length}
-                  className="px-5 py-12 text-center text-[12px] font-semibold text-subtle"
-                >
-                  {emptyLabel}
-                </td>
-              </tr>
-            )}
           </tbody>
         </table>
       </div>
@@ -106,5 +104,27 @@ export function EmptyPanel({ label }: { label: string }) {
     <div className="border border-dashed border-border bg-card p-8 text-center text-[12px] font-semibold text-muted-foreground">
       {label}
     </div>
+  );
+}
+
+export function ErrorPanel({
+  message,
+  onRetry,
+  retrying = false,
+}: {
+  message: string;
+  onRetry: () => void;
+  retrying?: boolean;
+}) {
+  return (
+    <section
+      role="alert"
+      className="space-y-3 rounded-xl border border-destructive/40 bg-destructive-muted p-6"
+    >
+      <p className="text-sm font-semibold text-destructive">{message}</p>
+      <Button variant="outline" onClick={onRetry} disabled={retrying}>
+        {retrying ? "Trying again…" : "Try again"}
+      </Button>
+    </section>
   );
 }

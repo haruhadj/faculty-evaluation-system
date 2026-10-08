@@ -320,7 +320,11 @@ export function ArchiveAccount({
     >
       <AlertDialogTrigger asChild>
         <Button size="sm" variant="outline" aria-label={`${action} ${name}`}>
-          {archived ? <RotateCcw className="size-4" /> : <Archive className="size-4" />}
+          {archived ? (
+            <RotateCcw className="size-4" />
+          ) : (
+            <Archive className="size-4" />
+          )}
           {action}
         </Button>
       </AlertDialogTrigger>
@@ -728,6 +732,7 @@ export function RecentActivity() {
 
 export function ReportingControl() {
   const queryClient = useQueryClient();
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const control = useQuery({
     queryKey: ["admin", "reporting-control"],
     queryFn: () =>
@@ -742,6 +747,7 @@ export function ReportingControl() {
         { method: "PATCH", body: JSON.stringify({ reportsEnabled }) }
       ),
     onSuccess: () => {
+      setConfirmOpen(false);
       queryClient.invalidateQueries({
         queryKey: ["admin", "reporting-control"],
       });
@@ -767,7 +773,9 @@ export function ReportingControl() {
           <p className="mt-1 text-sm text-muted-foreground">
             {enabled === false
               ? "Reports and exports are disabled. Evaluation submissions are unaffected."
-              : "Reports and exports are available."}
+              : enabled === true
+                ? "Reports and exports are available."
+                : "Reporting availability has not been confirmed."}
           </p>
         </div>
         {control.error ? (
@@ -777,7 +785,15 @@ export function ReportingControl() {
         ) : enabled === undefined ? (
           <p className="text-sm text-muted-foreground">Checking status…</p>
         ) : (
-          <AlertDialog>
+          <AlertDialog
+            open={confirmOpen}
+            onOpenChange={value => {
+              if (!update.isPending) {
+                setConfirmOpen(value);
+                if (value) update.reset();
+              }
+            }}
+          >
             <AlertDialogTrigger asChild>
               <Button
                 variant={enabled ? "destructive" : "default"}
@@ -803,9 +819,17 @@ export function ReportingControl() {
               </AlertDialogHeader>
               {update.error && <p role="alert">{update.error.message}</p>}
               <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={() => update.mutate(!enabled)}>
-                  Confirm
+                <AlertDialogCancel disabled={update.isPending}>
+                  Cancel
+                </AlertDialogCancel>
+                <AlertDialogAction
+                  disabled={update.isPending}
+                  onClick={event => {
+                    event.preventDefault();
+                    update.mutate(!enabled);
+                  }}
+                >
+                  {update.isPending ? "Saving…" : "Confirm"}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

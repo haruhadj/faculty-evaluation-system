@@ -6,6 +6,7 @@ import { StudentDirectory } from "@/features/admin/StudentDirectory";
 import { QuestionnaireEditor } from "@/features/admin/QuestionnaireEditor";
 import {
   EmptyPanel,
+  ErrorPanel,
   LoadingPanel,
   SearchInput,
 } from "@/features/workspace/WorkspacePrimitives";
@@ -43,15 +44,14 @@ function CriteriaPage() {
   });
 
   if (criteria.isLoading)
-    return <LoadingPanel label="Loading records from Supabase…" />;
+    return <LoadingPanel label="Loading questionnaire…" />;
   if (criteria.error)
     return (
-      <div
-        role="alert"
-        className="border border-destructive/40 bg-destructive-muted p-6 text-[12px] font-semibold text-destructive"
-      >
-        {criteria.error.message}
-      </div>
+      <ErrorPanel
+        message={criteria.error?.message ?? ""}
+        onRetry={() => void criteria.refetch()}
+        retrying={criteria.isFetching}
+      />
     );
 
   const groups = criteria.data?.data ?? [];
@@ -88,14 +88,14 @@ function CriteriaGroupCard({ group }: { group: CriteriaGroup }) {
   const activeCriteria = group.criteria.filter(
     criterion => criterion.is_active
   );
-  const weight = group.criteria.reduce(
+  const weight = activeCriteria.reduce(
     (total, criterion) => total + Number(criterion.weight),
     0
   );
 
   return (
     <article className="rounded-xl border border-border bg-card p-5 sm:p-6">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center bg-info-muted text-info">
             <BookOpen size={18} />

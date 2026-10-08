@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { BookOpen, ClipboardCheck, Star } from "lucide-react";
-import { useEffect, useState } from "react";
+import Link from "next/link";
 import { StatCard } from "@/features/app-shell/WorkspaceShell";
 import {
   EmptyPanel,
+  ErrorPanel,
   LoadingPanel,
   RecordTable,
 } from "@/features/workspace/WorkspacePrimitives";
@@ -44,30 +45,27 @@ export function FacultyDashboard({
 }: {
   initialTab?: "summary" | "history";
 }) {
-  const [tab, setTab] = useState<"summary" | "history">(initialTab);
-
-  useEffect(() => {
-    setTab(initialTab);
-  }, [initialTab]);
+  const tab = initialTab;
   const overview = useQuery({
     queryKey: ["dashboard", "faculty-overview"],
     queryFn: () =>
       api<{ data: FacultyOverview }>("/dashboard/faculty-overview"),
     refetchInterval: 30_000,
-    refetchIntervalInBackground: true,
+    refetchIntervalInBackground: false,
   });
 
   if (overview.isLoading)
     return <LoadingPanel label="Loading your evaluation results…" />;
   if (overview.error || !overview.data)
     return (
-      <div
-        role="alert"
-        className="border border-destructive/40 bg-destructive-muted p-6 text-[12px] font-semibold text-destructive"
-      >
-        {overview.error?.message ??
-          "Faculty dashboard data could not be loaded."}
-      </div>
+      <ErrorPanel
+        message={
+          overview.error?.message ??
+          "Faculty dashboard data could not be loaded."
+        }
+        onRetry={() => void overview.refetch()}
+        retrying={overview.isFetching}
+      />
     );
 
   const data = overview.data.data;
@@ -137,20 +135,20 @@ export function FacultyDashboard({
         </motion.div>
       </motion.div>
       <div className="mt-6 flex w-fit gap-1 bg-muted p-1">
-        <button
-          onClick={() => setTab("summary")}
-          aria-pressed={tab === "summary"}
+        <Link
+          href="/faculty/dashboard"
+          aria-current={tab === "summary" ? "page" : undefined}
           className={`px-4 py-2 text-[11px] font-extrabold ${tab === "summary" ? "bg-card text-foreground shadow-sm" : "text-subtle"}`}
         >
           {isCollecting ? "Evaluation progress" : "Score summary"}
-        </button>
-        <button
-          onClick={() => setTab("history")}
-          aria-pressed={tab === "history"}
+        </Link>
+        <Link
+          href="/faculty/dashboard?tab=history"
+          aria-current={tab === "history" ? "page" : undefined}
           className={`px-4 py-2 text-[11px] font-extrabold ${tab === "history" ? "bg-card text-foreground shadow-sm" : "text-subtle"}`}
         >
           History
-        </button>
+        </Link>
       </div>
       {tab === "summary" ? (
         <section className="mt-4 rounded-xl border border-border bg-card p-6 sm:p-8">

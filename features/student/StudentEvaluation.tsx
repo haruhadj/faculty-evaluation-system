@@ -12,7 +12,11 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { LoadingPanel } from "@/features/workspace/WorkspacePrimitives";
+import {
+  ErrorPanel,
+  EmptyPanel,
+  LoadingPanel,
+} from "@/features/workspace/WorkspacePrimitives";
 import {
   ContentTransition,
   itemVariants,
@@ -238,14 +242,16 @@ export function StudentDashboardConnected({
     queryFn: () => api<{ data: HistoryItem[] }>("/evaluations/mine"),
   });
 
-  if (pending.error)
+  if (pending.error || history.error)
     return (
-      <ContentTransition
-        isLoading={false}
-        loading={<LoadingPanel label="Loading your evaluation assignments…" />}
-      >
-        <LoadingPanel label={pending.error.message} />
-      </ContentTransition>
+      <ErrorPanel
+        message={(pending.error ?? history.error)!.message}
+        onRetry={() => {
+          void pending.refetch();
+          void history.refetch();
+        }}
+        retrying={pending.isFetching || history.isFetching}
+      />
     );
 
   const assignments = pending.data?.data ?? [];
@@ -290,7 +296,7 @@ export function StudentDashboardConnected({
             variants={itemVariants}
             className="rounded-xl bg-primary p-6 text-primary-foreground sm:p-8"
           >
-            <p className="text-[11px] font-bold text-accent">
+            <p className="text-[11px] font-bold text-accent dark:text-primary-foreground">
               Semester progress
             </p>
             <div className="mt-5 flex items-end justify-between">
@@ -300,7 +306,7 @@ export function StudentDashboardConnected({
                   of {total}
                 </span>
               </p>
-              <span className="text-[10px] font-bold text-accent">
+              <span className="text-[10px] font-bold text-accent dark:text-primary-foreground">
                 submitted
               </span>
             </div>
@@ -444,12 +450,11 @@ export function StudentHistoryConnected() {
   });
   if (history.error)
     return (
-      <ContentTransition
-        isLoading={false}
-        loading={<LoadingPanel label="Loading your submission history…" />}
-      >
-        <LoadingPanel label={history.error.message} />
-      </ContentTransition>
+      <ErrorPanel
+        message={history.error.message}
+        onRetry={() => void history.refetch()}
+        retrying={history.isFetching}
+      />
     );
   const items = history.data?.data ?? [];
   return (
@@ -638,16 +643,23 @@ export function EvaluationConnected({
     return <LoadingPanel label="Preparing the evaluation form…" />;
   if (pending.error || questionnaire.error)
     return (
-      <LoadingPanel
-        label={
-          (pending.error ?? questionnaire.error)?.message ??
-          "The form could not be loaded"
-        }
+      <ErrorPanel
+        message={(pending.error ?? questionnaire.error)!.message}
+        onRetry={() => {
+          void pending.refetch();
+          void questionnaire.refetch();
+        }}
+        retrying={pending.isFetching || questionnaire.isFetching}
       />
     );
   if (!assignment && step !== "done")
     return (
-      <LoadingPanel label="This evaluation is not pending for your account." />
+      <section className="space-y-4">
+        <EmptyPanel label="This evaluation is not pending for your account." />
+        <Button onClick={() => onNavigate("/student/dashboard")}>
+          Return to overview
+        </Button>
+      </section>
     );
   if (
     assignment &&
@@ -703,7 +715,7 @@ export function EvaluationConnected({
       <header className="mb-5 rounded-xl bg-primary p-6 text-primary-foreground shadow-[0_14px_30px_rgba(9,35,54,0.16)] sm:p-8">
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-start">
           <div>
-            <p className="text-[12px] font-bold text-accent">
+            <p className="text-[12px] font-bold text-accent dark:text-primary-foreground">
               Faculty evaluation
             </p>
             <h1 className="mt-3 font-display text-[32px] leading-tight sm:text-[36px]">
@@ -713,7 +725,7 @@ export function EvaluationConnected({
               {assignment?.faculty.position} · {assignment?.faculty.department}
             </p>
             <div className="mt-5 border-t border-primary-foreground/20 pt-4">
-              <p className="text-[10px] font-bold text-accent">
+              <p className="text-[10px] font-bold text-accent dark:text-primary-foreground">
                 Submission window
               </p>
               <p className="mt-1 text-[12px] text-primary-foreground">
@@ -733,7 +745,7 @@ export function EvaluationConnected({
             <p className="text-[12px] font-bold text-primary-foreground">
               Progress
             </p>
-            <p className="mt-1 font-display text-[28px] text-accent">
+            <p className="mt-1 font-display text-[28px] text-accent dark:text-primary-foreground">
               {answered}{" "}
               <span className="font-sans text-[15px] text-primary-foreground">
                 / {criteriaCount}

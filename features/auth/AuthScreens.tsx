@@ -1,6 +1,7 @@
-import { BookOpen, Chrome } from "lucide-react";
+import { BookOpen } from "lucide-react";
 import { motion } from "framer-motion";
 import { useState } from "react";
+import { GoogleIcon } from "@/components/GoogleIcon";
 import { PasswordInput } from "@/components/PasswordInput";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -73,7 +74,7 @@ export function LoginPage() {
           </div>
         </div>
 
-        <div className="mx-auto grid min-h-screen max-w-[1600px] grid-flow-dense pt-[76px] lg:grid-cols-[1.1fr_0.9fr] lg:pt-0">
+        <div className="grid min-h-screen w-full grid-flow-dense pt-[76px] lg:grid-cols-[1.1fr_0.9fr] lg:pt-0">
           <section className="login-hero relative order-2 flex min-h-0 flex-col justify-start overflow-hidden px-5 py-14 sm:px-8 sm:py-16 lg:order-none lg:min-h-screen lg:justify-center lg:px-12 lg:py-16">
             <div
               className="absolute inset-x-5 top-0 h-px bg-white/15 sm:inset-x-8 lg:top-24 lg:inset-x-12"
@@ -188,7 +189,7 @@ export function LoginPage() {
               <Button
                 type="submit"
                 disabled={loading || resetSent}
-                className="mt-7 h-12 w-full rounded-lg bg-primary text-[12px] font-extrabold text-primary-foreground hover:bg-primary/90 disabled:opacity-60 sm:mt-8"
+                className="mt-7 h-12 w-full rounded-lg bg-[#1747cb] text-[14px] font-semibold text-white transition-colors hover:bg-[#1239a3] active:bg-[#102f86] focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-60 sm:mt-8"
               >
                 {loading
                   ? forgotMode
@@ -204,9 +205,9 @@ export function LoginPage() {
                   variant="outline"
                   disabled={loading}
                   onClick={() => void signInWithGoogle()}
-                  className="mt-3 h-12 w-full rounded-lg text-[12px] font-extrabold"
+                  className="mt-3 h-12 w-full gap-3 rounded-lg border-[#747775] bg-white text-[14px] font-medium text-[#1f1f1f] shadow-none transition-colors hover:border-[#747775] hover:bg-[#f2f2f2] hover:text-[#1f1f1f] active:bg-[#e8e8e8] focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card dark:border-[#747775] dark:bg-white dark:hover:bg-[#f2f2f2] dark:hover:text-[#1f1f1f]"
                 >
-                  <Chrome size={15} /> Continue with Google
+                  <GoogleIcon /> Continue with Google
                 </Button>
               )}
               {!forgotMode && (

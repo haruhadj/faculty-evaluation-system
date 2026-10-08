@@ -8,6 +8,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   EmptyPanel,
+  ErrorPanel,
   LoadingPanel,
 } from "@/features/workspace/WorkspacePrimitives";
 import { api } from "@/lib/api";
@@ -120,7 +121,9 @@ export function PerformanceReports() {
     ? rows.reduce((total, row) => total + Number(row.overall_score), 0) /
       rows.length
     : null;
-  const activePeriod = periods.data?.data.find(period => period.is_active);
+  const selectedPeriod = periods.data?.data.find(
+    period => period.id === periodId
+  );
 
   return (
     <section className="space-y-7">
@@ -141,7 +144,12 @@ export function PerformanceReports() {
           <Button
             variant="outline"
             size="sm"
-            disabled={exporting}
+            disabled={
+              exporting ||
+              report.isFetching ||
+              Boolean(report.error) ||
+              !report.data?.data.length
+            }
             onClick={() => download("csv")}
           >
             <Download size={14} /> Export CSV
@@ -149,7 +157,12 @@ export function PerformanceReports() {
           <Button
             variant="outline"
             size="sm"
-            disabled={exporting}
+            disabled={
+              exporting ||
+              report.isFetching ||
+              Boolean(report.error) ||
+              !report.data?.data.length
+            }
             onClick={() => download("pdf")}
           >
             <FileBarChart2 size={14} /> Export PDF
@@ -162,9 +175,9 @@ export function PerformanceReports() {
           label="Faculty-period results"
           value={report.isLoading ? "—" : String(rows.length)}
           note={
-            activePeriod
-              ? `Across ${formatPeriod(activePeriod, "the active period")}`
-              : "Across selected periods"
+            periodId
+              ? `Across ${formatPeriod(selectedPeriod, "the selected period")}`
+              : "Across all released periods"
           }
           icon={Users}
         />
@@ -219,17 +232,23 @@ export function PerformanceReports() {
         </p>
       </div>
 
-      {(error || report.error) && (
+      {error && (
         <div
           role="alert"
           className="border border-destructive/40 bg-destructive-muted p-4 text-[12px] font-semibold text-destructive"
         >
-          {error || report.error?.message}
+          {error}
         </div>
       )}
 
       {report.isLoading ? (
         <LoadingPanel label="Loading faculty reports…" />
+      ) : report.error ? (
+        <ErrorPanel
+          message={report.error.message}
+          onRetry={() => void report.refetch()}
+          retrying={report.isFetching}
+        />
       ) : rows.length === 0 ? (
         <EmptyPanel
           label={

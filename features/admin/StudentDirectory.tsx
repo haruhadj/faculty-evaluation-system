@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ChevronLeft,
@@ -8,6 +8,7 @@ import {
   Search,
   X,
 } from "lucide-react";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useState } from "react";
 import { COLLEGE_COURSES, COLLEGE_YEAR_LEVELS } from "@shared/const";
 import {
@@ -18,11 +19,11 @@ import { PersonEditor } from "@/features/admin/PersonEditor";
 import { StudentImport } from "@/features/admin/StudentImport";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
+import { rowVariants } from "@/components/motion/MotionPrimitives";
 import {
-  ContentTransition,
-  rowVariants,
-} from "@/components/motion/MotionPrimitives";
-import { LoadingPanel } from "@/features/workspace/WorkspacePrimitives";
+  ErrorPanel,
+  LoadingPanel,
+} from "@/features/workspace/WorkspacePrimitives";
 import {
   Select,
   SelectContent,
@@ -65,6 +66,7 @@ const statusOptions: Array<{ value: StudentStatus; label: string }> = [
 
 export function StudentDirectory() {
   const [search, setSearch] = useState("");
+  const settledSearch = useDebouncedValue(search);
   const [course, setCourse] = useState("");
   const [yearLevel, setYearLevel] = useState("");
   const [status, setStatus] = useState<StudentStatus>("all");
@@ -75,10 +77,20 @@ export function StudentDirectory() {
     queryFn: () => api<{ data: string[] }>("/students/courses"),
   });
   const students = useQuery<StudentDirectoryResponse>({
-    queryKey: ["admin", "students", search, course, yearLevel, status, page],
-    queryFn: () =>
+    placeholderData: keepPreviousData,
+    queryKey: [
+      "admin",
+      "students",
+      settledSearch,
+      course,
+      yearLevel,
+      status,
+      page,
+    ],
+    queryFn: ({ signal }) =>
       api<StudentDirectoryResponse>(
-        `/students?${buildStudentQuery({ search, course, yearLevel, status, page })}`
+        `/students?${buildStudentQuery({ search: settledSearch, course, yearLevel, status, page })}`,
+        { signal }
       ),
   });
 
@@ -122,21 +134,8 @@ export function StudentDirectory() {
     setPage(1);
   }
 
-  if (students.error)
-    return (
-      <div
-        role="alert"
-        className="border border-destructive/40 bg-destructive-muted p-6 text-[12px] font-semibold text-destructive"
-      >
-        {students.error.message}
-      </div>
-    );
-
   return (
-    <ContentTransition
-      isLoading={students.isLoading}
-      loading={<LoadingPanel label="Loading students from Supabase…" />}
-    >
+    <>
       <section className="space-y-5">
         <div className="rounded-xl border border-border bg-card p-5 sm:p-6">
           <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
@@ -197,7 +196,7 @@ export function StudentDirectory() {
               </button>
             )}
           </div>
-          <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(210px,0.9fr)_150px_170px]">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(210px,0.9fr)_150px_170px]">
             <label className="block">
               <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.1em] text-subtle">
                 Search
@@ -296,8 +295,32 @@ export function StudentDirectory() {
           </div>
         </div>
 
-        <div className="overflow-hidden border border-border bg-card">
-          <div className="overflow-x-auto">
+        {students.error && (
+          <ErrorPanel
+            message={students.error.message}
+            onRetry={() => void students.refetch()}
+            retrying={students.isFetching}
+          />
+        )}
+        {students.isLoading && <LoadingPanel label="Loading students…" />}
+        <div
+          aria-busy={students.isFetching}
+          inert={
+            students.isPlaceholderData ||
+            search !== settledSearch ||
+            Boolean(students.error)
+          }
+          className="overflow-hidden border border-border bg-card"
+        >
+          <p className="border-b border-border px-4 py-2 text-xs text-subtle lg:hidden">
+            Scroll horizontally to see all columns and actions.
+          </p>
+          <div
+            className="overflow-x-auto"
+            tabIndex={0}
+            role="region"
+            aria-label="Student records"
+          >
             <table className="w-full min-w-[1040px] text-left">
               <thead>
                 <tr className="border-b border-border/70 bg-background text-[10px] font-extrabold uppercase tracking-[0.14em] text-subtle">
@@ -377,25 +400,27 @@ export function StudentDirectory() {
                     </motion.tr>
                   ))}
                 </AnimatePresence>
-                {!students.data?.data.length && (
-                  <tr>
-                    <td
-                      colSpan={6}
-                      className="px-5 py-12 text-center text-[12px] font-semibold text-subtle"
-                    >
-                      <p>No students match the current filters.</p>
-                      {hasActiveFilters && (
-                        <button
-                          type="button"
-                          onClick={clearFilters}
-                          className="mt-2 font-bold text-info hover:text-primary"
-                        >
-                          Clear filters and show all students
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                )}
+                {!students.isLoading &&
+                  !students.error &&
+                  !students.data?.data.length && (
+                    <tr>
+                      <td
+                        colSpan={6}
+                        className="px-5 py-12 text-center text-[12px] font-semibold text-subtle"
+                      >
+                        <p>No students match the current filters.</p>
+                        {hasActiveFilters && (
+                          <button
+                            type="button"
+                            onClick={clearFilters}
+                            className="mt-2 font-bold text-info hover:text-primary"
+                          >
+                            Clear filters and show all students
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  )}
               </tbody>
             </table>
           </div>
@@ -429,7 +454,7 @@ export function StudentDirectory() {
           </div>
         )}
       </section>
-    </ContentTransition>
+    </>
   );
 }
 

@@ -192,7 +192,6 @@ function WorkspaceRouteContent({
         currentKey={currentKey}
         title={pageByRole.title}
         eyebrow={pageByRole.eyebrow}
-        onNavigate={navigate}
         onSettings={() => setSettingsOpen(true)}
       >
         {content}
@@ -251,7 +250,11 @@ function renderWorkspaceContent({
 }) {
   if (currentKey === "evaluate") {
     return (
-      <EvaluationConnected facultyId={facultyId ?? ""} onNavigate={navigate} />
+      <EvaluationConnected
+        key={facultyId}
+        facultyId={facultyId ?? ""}
+        onNavigate={navigate}
+      />
     );
   }
   if (activeRole === "student" && currentKey === "history") {
@@ -279,7 +282,11 @@ function renderWorkspaceContent({
   }
   if (currentKey === "reports") {
     return facultyId ? (
-      <FacultyPerformanceReport facultyId={facultyId} onNavigate={navigate} />
+      <FacultyPerformanceReport
+        key={facultyId}
+        facultyId={facultyId}
+        onNavigate={navigate}
+      />
     ) : (
       <PerformanceReports />
     );

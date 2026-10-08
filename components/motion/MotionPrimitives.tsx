@@ -7,7 +7,7 @@ const easeOut = [0.16, 1, 0.3, 1] as const;
 const easeIn = [0.7, 0, 0.84, 0] as const;
 
 export const routeVariants: Variants = {
-  initial: { opacity: 0, y: 6 },
+  initial: { opacity: 1, y: 6 },
   enter: {
     opacity: 1,
     y: 0,
@@ -31,7 +31,7 @@ export const staggerVariants: Variants = {
 };
 
 export const itemVariants: Variants = {
-  hidden: { opacity: 0, y: 7 },
+  hidden: { opacity: 1, y: 7 },
   visible: {
     opacity: 1,
     y: 0,
@@ -40,7 +40,7 @@ export const itemVariants: Variants = {
 };
 
 export const rowVariants: Variants = {
-  initial: { opacity: 0, y: 4 },
+  initial: { opacity: 1, y: 4 },
   animate: {
     opacity: 1,
     y: 0,

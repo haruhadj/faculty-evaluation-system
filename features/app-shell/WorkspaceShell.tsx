@@ -26,7 +26,9 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState, type RefObject } from "react";
+import Link from "next/link";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { AnimatePresence, motion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -122,13 +124,13 @@ export function Logo({
 
   if (!href) return logo;
   return (
-    <a
+    <Link
       href={href}
       aria-label="Go to the default workspace"
       className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
     >
       {logo}
-    </a>
+    </Link>
   );
 }
 
@@ -193,7 +195,7 @@ function Sidebar({
   currentKey: RouteKey;
   collapsed: boolean;
   onCollapse: () => void;
-  onNavigate: (href: string) => void;
+  onNavigate?: () => void;
   mobile?: boolean;
 }) {
   const adminNav: NavItem[] = [
@@ -267,16 +269,16 @@ function Sidebar({
 
   return (
     <motion.aside
-      className={`${mobile ? "flex" : "hidden lg:flex"} sticky top-0 h-screen shrink-0 flex-col border-r border-sidebar-border bg-sidebar px-3 py-5 text-sidebar-foreground transition-all duration-200 ${collapsed ? "w-[76px]" : "w-[232px]"}`}
+      className={`${mobile ? "flex h-full w-full" : `hidden lg:flex sticky top-0 h-dvh ${collapsed ? "w-[76px]" : "w-[232px]"}`} shrink-0 overflow-y-auto flex-col border-r border-sidebar-border bg-sidebar px-3 py-5 text-sidebar-foreground`}
       initial={false}
-      animate={{ width: collapsed ? 76 : 232 }}
+      animate={mobile ? undefined : { width: collapsed ? 76 : 232 }}
       transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
     >
       <div
         className={`flex items-center ${collapsed ? "justify-center" : "justify-between px-2"}`}
       >
         <Logo compact={collapsed} href={defaultWorkspacePath[role]} />
-        {!collapsed && (
+        {!collapsed && !mobile && (
           <button
             onClick={onCollapse}
             className="rounded-lg p-2 text-subtle transition hover:bg-muted hover:text-foreground"
@@ -288,7 +290,7 @@ function Sidebar({
         {collapsed && (
           <button
             onClick={onCollapse}
-            className="absolute left-[63px] top-7 rounded-lg bg-card p-1.5 text-subtle shadow-sm"
+            className="absolute right-2 top-16 flex size-9 items-center justify-center rounded-lg bg-card text-subtle shadow-sm"
             aria-label="Expand navigation"
           >
             <PanelLeftOpen size={14} />
@@ -301,20 +303,23 @@ function Sidebar({
         >
           {collapsed ? "·" : role === "admin" ? "Workspace" : "Portal"}
         </p>
-        <nav className="space-y-1">
+        <nav aria-label="Workspace" className="space-y-1">
           {items.map(item => {
             const active = item.key === currentKey;
             const Icon = item.icon;
             return (
-              <button
+              <Link
                 key={item.label}
-                onClick={() => onNavigate(item.href)}
+                href={item.href}
+                onNavigate={onNavigate}
+                aria-label={item.label}
+                aria-current={active ? "page" : undefined}
                 className={`group flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-[12px] font-bold transition ${active ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-[0_8px_20px_rgba(9,35,54,0.18)]" : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"} ${collapsed ? "justify-center px-0" : ""}`}
                 title={collapsed ? item.label : undefined}
               >
                 <Icon size={17} strokeWidth={active ? 2.2 : 1.8} />
                 {!collapsed && <span>{item.label}</span>}
-              </button>
+              </Link>
             );
           })}
         </nav>
@@ -342,10 +347,12 @@ function Sidebar({
 function Topbar({
   role,
   onMobileMenu,
+  menuButtonRef,
   onSettings,
 }: {
   role: Role;
   onMobileMenu: () => void;
+  menuButtonRef: RefObject<HTMLButtonElement | null>;
   onSettings: () => void;
 }) {
   const { profile, signOut } = useAuth();
@@ -366,7 +373,9 @@ function Topbar({
     ? `${activePeriod.semester} ${activePeriod.school_year}`
     : periods.isLoading
       ? "Loading active period…"
-      : "No active evaluation period";
+      : periods.error
+        ? "Evaluation period unavailable"
+        : "No active evaluation period";
   const info = profile
     ? {
         ...roleInfo[role],
@@ -379,6 +388,7 @@ function Topbar({
     <header className="sticky top-0 z-30 flex h-[68px] items-center justify-between border-b border-border bg-card/95 px-5 backdrop-blur-xl sm:px-8">
       <div className="flex items-center gap-3">
         <button
+          ref={menuButtonRef}
           onClick={onMobileMenu}
           aria-label="Open navigation"
           className="rounded-[8px] p-2 text-muted-foreground hover:bg-muted lg:hidden"
@@ -407,6 +417,7 @@ function Topbar({
           <DropdownMenuTrigger asChild>
             <button
               className="flex items-center gap-2.5 rounded-lg p-1.5 text-left transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              id="account-menu-trigger"
               aria-label="Open account menu"
             >
               <div
@@ -414,8 +425,8 @@ function Topbar({
               >
                 {info.initials}
               </div>
-              <span className="hidden sm:block">
-                <span className="block text-[11px] font-extrabold text-foreground">
+              <span className="hidden min-w-0 max-w-48 sm:block">
+                <span className="block truncate text-[11px] font-extrabold text-foreground">
                   {info.name}
                 </span>
                 <span className="block text-[10px] text-subtle">
@@ -463,7 +474,6 @@ export function Shell({
   children,
   title,
   eyebrow,
-  onNavigate,
   onSettings,
 }: {
   role: Role;
@@ -471,61 +481,60 @@ export function Shell({
   children: React.ReactNode;
   title: string;
   eyebrow: string;
-  onNavigate: (href: string) => void;
   onSettings: () => void;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
+      <a
+        href="#workspace-main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:bg-card focus:p-3 focus:text-foreground focus:ring-2 focus:ring-ring"
+      >
+        Skip to main content
+      </a>
       <div className="flex min-h-screen">
         <Sidebar
           role={role}
           currentKey={currentKey}
           collapsed={collapsed}
           onCollapse={() => setCollapsed(!collapsed)}
-          onNavigate={onNavigate}
         />
-        <AnimatePresence>
-          {mobileOpen && (
-            <motion.div
-              className="fixed inset-0 z-40 bg-primary/25 lg:hidden"
-              onClick={() => setMobileOpen(false)}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0, transition: { duration: 0.15 } }}
-            >
-              <motion.div
-                className="h-full w-[270px] bg-background"
-                onClick={event => event.stopPropagation()}
-                initial={{ x: -20 }}
-                animate={{ x: 0 }}
-                exit={{ x: -20, transition: { duration: 0.15 } }}
-                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              >
-                <Sidebar
-                  mobile
-                  role={role}
-                  currentKey={currentKey}
-                  collapsed={false}
-                  onCollapse={() => setMobileOpen(false)}
-                  onNavigate={href => {
-                    setMobileOpen(false);
-                    onNavigate(href);
-                  }}
-                />
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+          <SheetContent
+            side="left"
+            className="w-[min(20rem,85vw)] gap-0 p-0"
+            aria-describedby={undefined}
+            onCloseAutoFocus={event => {
+              event.preventDefault();
+              menuButtonRef.current?.focus();
+            }}
+          >
+            <SheetTitle className="sr-only">Workspace navigation</SheetTitle>
+            <Sidebar
+              mobile
+              role={role}
+              currentKey={currentKey}
+              collapsed={false}
+              onCollapse={() => setMobileOpen(false)}
+              onNavigate={() => setMobileOpen(false)}
+            />
+          </SheetContent>
+        </Sheet>
         <div className="min-w-0 flex-1">
           <Topbar
             role={role}
             onMobileMenu={() => setMobileOpen(true)}
+            menuButtonRef={menuButtonRef}
             onSettings={onSettings}
           />
-          <main className="mx-auto max-w-[1480px] px-5 pb-12 pt-7 sm:px-8 lg:px-12">
+          <main
+            id="workspace-main"
+            tabIndex={-1}
+            className="mx-auto max-w-[1480px] px-5 pb-12 pt-7 sm:px-8 lg:px-12"
+          >
             <AnimatePresence initial={false} mode="wait">
               <motion.div
                 key={`${role}-${currentKey}`}

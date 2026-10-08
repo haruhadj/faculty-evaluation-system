@@ -8,6 +8,7 @@ import {
   Users,
   ChevronRight,
 } from "lucide-react";
+import { ErrorPanel } from "@/features/workspace/WorkspacePrimitives";
 import { api } from "@/lib/api";
 import {
   itemVariants,
@@ -64,16 +65,16 @@ export function AdminDashboard({
       </div>
     );
   }
-  if (overview.error || !overview.data) {
+  if (overview.error || !overview.data)
     return (
-      <div
-        role="alert"
-        className="border border-destructive/40 bg-destructive-muted p-6 text-[12px] font-semibold text-destructive"
-      >
-        {overview.error?.message ?? "Dashboard data could not be loaded."}
-      </div>
+      <ErrorPanel
+        message={
+          overview.error?.message ?? "Dashboard data could not be loaded."
+        }
+        onRetry={() => void overview.refetch()}
+        retrying={overview.isFetching}
+      />
     );
-  }
 
   const data = overview.data.data;
   const activePeriodLabel = data.activePeriod
@@ -242,7 +243,11 @@ export function AdminDashboard({
                   <div className="mt-3 flex items-center gap-4">
                     <div
                       className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-muted"
-                      aria-label={`${faculty.name} completion: ${faculty.completionRate}%`}
+                      role="progressbar"
+                      aria-label={`${faculty.name} completion`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={faculty.completionRate}
                     >
                       <motion.div
                         className="h-full rounded-full bg-info"
@@ -261,7 +266,8 @@ export function AdminDashboard({
                       aria-label={`Open report for ${faculty.name}`}
                       className="inline-flex shrink-0 items-center gap-1.5 rounded-md text-[10px] font-extrabold text-info hover:text-primary focus-visible:outline-none"
                     >
-                      Open faculty report <ArrowUpRight size={13} aria-hidden="true" />
+                      Open faculty report{" "}
+                      <ArrowUpRight size={13} aria-hidden="true" />
                     </button>
                   </div>
                 </motion.div>

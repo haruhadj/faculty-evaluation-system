@@ -33,11 +33,16 @@ class ErrorBoundary extends Component<Props, State> {
 
             <h2 className="text-xl mb-4">An unexpected error occurred.</h2>
 
-            <div className="p-4 w-full rounded bg-muted overflow-auto mb-6">
-              <pre className="text-sm text-muted-foreground whitespace-break-spaces">
+            <p role="alert" className="mb-6 text-center text-muted-foreground">
+              This page could not be displayed. Reload it to try again. If you
+              were submitting an evaluation, check your history before trying to
+              submit again.
+            </p>
+            {process.env.NODE_ENV === "development" && (
+              <pre className="mb-6 w-full overflow-auto whitespace-pre-wrap text-sm">
                 {this.state.error?.stack}
               </pre>
-            </div>
+            )}
 
             <button
               onClick={() => window.location.reload()}

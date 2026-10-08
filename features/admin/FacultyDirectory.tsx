@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ChevronLeft,
@@ -8,6 +8,7 @@ import {
   Search,
   X,
 } from "lucide-react";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useState } from "react";
 import {
   CredentialActions,
@@ -17,11 +18,11 @@ import { PersonEditor } from "@/features/admin/PersonEditor";
 import { FACULTY_PROGRAMS } from "@shared/const";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
+import { rowVariants } from "@/components/motion/MotionPrimitives";
 import {
-  ContentTransition,
-  rowVariants,
-} from "@/components/motion/MotionPrimitives";
-import { LoadingPanel } from "@/features/workspace/WorkspacePrimitives";
+  ErrorPanel,
+  LoadingPanel,
+} from "@/features/workspace/WorkspacePrimitives";
 import {
   Select,
   SelectContent,
@@ -67,6 +68,7 @@ const statusOptions: Array<{ value: FacultyStatus; label: string }> = [
 
 export function FacultyDirectory() {
   const [search, setSearch] = useState("");
+  const settledSearch = useDebouncedValue(search);
   const [department, setDepartment] = useState("");
   const [status, setStatus] = useState<FacultyStatus>("all");
   const [page, setPage] = useState(1);
@@ -76,10 +78,12 @@ export function FacultyDirectory() {
     queryFn: () => api<{ data: string[] }>("/faculty/departments"),
   });
   const faculty = useQuery<FacultyDirectoryResponse>({
-    queryKey: ["admin", "faculty", search, department, status, page],
-    queryFn: () =>
+    placeholderData: keepPreviousData,
+    queryKey: ["admin", "faculty", settledSearch, department, status, page],
+    queryFn: ({ signal }) =>
       api<FacultyDirectoryResponse>(
-        `/faculty?${buildFacultyQuery({ search, department, status, page })}`
+        `/faculty?${buildFacultyQuery({ search: settledSearch, department, status, page })}`,
+        { signal }
       ),
   });
 
@@ -113,21 +117,8 @@ export function FacultyDirectory() {
     setPage(1);
   }
 
-  if (faculty.error)
-    return (
-      <div
-        role="alert"
-        className="border border-destructive/40 bg-destructive-muted p-6 text-[12px] font-semibold text-destructive"
-      >
-        {faculty.error.message}
-      </div>
-    );
-
   return (
-    <ContentTransition
-      isLoading={faculty.isLoading}
-      loading={<LoadingPanel label="Loading faculty from Supabase…" />}
-    >
+    <>
       <section className="space-y-5">
         <div className="rounded-xl border border-border bg-card p-5 sm:p-6">
           <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
@@ -262,8 +253,32 @@ export function FacultyDirectory() {
           </div>
         </div>
 
-        <div className="overflow-hidden border border-border bg-card">
-          <div className="overflow-x-auto">
+        {faculty.error && (
+          <ErrorPanel
+            message={faculty.error.message}
+            onRetry={() => void faculty.refetch()}
+            retrying={faculty.isFetching}
+          />
+        )}
+        {faculty.isLoading && <LoadingPanel label="Loading faculty…" />}
+        <div
+          aria-busy={faculty.isFetching}
+          inert={
+            faculty.isPlaceholderData ||
+            search !== settledSearch ||
+            Boolean(faculty.error)
+          }
+          className="overflow-hidden border border-border bg-card"
+        >
+          <p className="border-b border-border px-4 py-2 text-xs text-subtle lg:hidden">
+            Scroll horizontally to see all columns and actions.
+          </p>
+          <div
+            className="overflow-x-auto"
+            tabIndex={0}
+            role="region"
+            aria-label="Faculty records"
+          >
             <table className="w-full min-w-[1200px] text-left">
               <thead>
                 <tr className="border-b border-border/70 bg-background text-[10px] font-extrabold uppercase tracking-[0.14em] text-subtle">
@@ -356,25 +371,27 @@ export function FacultyDirectory() {
                     );
                   })}
                 </AnimatePresence>
-                {!faculty.data?.data.length && (
-                  <tr>
-                    <td
-                      colSpan={7}
-                      className="px-5 py-12 text-center text-[12px] font-semibold text-subtle"
-                    >
-                      <p>No faculty members match the current filters.</p>
-                      {(search || department || status !== "all") && (
-                        <button
-                          type="button"
-                          onClick={clearFilters}
-                          className="mt-2 font-bold text-info hover:text-primary"
-                        >
-                          Clear filters and show all faculty
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                )}
+                {!faculty.isLoading &&
+                  !faculty.error &&
+                  !faculty.data?.data.length && (
+                    <tr>
+                      <td
+                        colSpan={7}
+                        className="px-5 py-12 text-center text-[12px] font-semibold text-subtle"
+                      >
+                        <p>No faculty members match the current filters.</p>
+                        {(search || department || status !== "all") && (
+                          <button
+                            type="button"
+                            onClick={clearFilters}
+                            className="mt-2 font-bold text-info hover:text-primary"
+                          >
+                            Clear filters and show all faculty
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  )}
               </tbody>
             </table>
           </div>
@@ -408,7 +425,7 @@ export function FacultyDirectory() {
           </div>
         )}
       </section>
-    </ContentTransition>
+    </>
   );
 }
 

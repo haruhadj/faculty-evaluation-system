@@ -32,6 +32,7 @@ import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
   EmptyPanel,
+  ErrorPanel,
   LoadingPanel,
 } from "@/features/workspace/WorkspacePrimitives";
 import { api } from "@/lib/api";
@@ -93,10 +94,14 @@ const dimensionViewOptions: Array<{ id: DimensionView; label: string }> = [
 ];
 
 const dimensionViewDescriptions: Record<DimensionView, string> = {
-  overview: "See how the three evaluation dimensions balance against the four-point scale.",
-  compare: "Compare dimension averages directly to spot the strongest and weakest areas.",
-  trends: "Track overall score and response volume across completed evaluation periods.",
-  responses: "See how submitted ratings are distributed across the four-point scale.",
+  overview:
+    "See how the three evaluation dimensions balance against the four-point scale.",
+  compare:
+    "Compare dimension averages directly to spot the strongest and weakest areas.",
+  trends:
+    "Track overall score and response volume across completed evaluation periods.",
+  responses:
+    "See how submitted ratings are distributed across the four-point scale.",
 };
 
 const criterionViewOptions: Array<{ id: CriterionView; label: string }> = [
@@ -107,17 +112,16 @@ const criterionViewOptions: Array<{ id: CriterionView; label: string }> = [
 ];
 
 const criterionViewDescriptions: Record<CriterionView, string> = {
-  ranked: "Ranked averages surface where the clearest strengths and attention areas sit.",
-  categories: "Group criterion averages by evaluation dimension to compare related signals.",
-  distribution: "See the aggregate spread of submitted ratings for every criterion.",
+  ranked:
+    "Ranked averages surface where the clearest strengths and attention areas sit.",
+  categories:
+    "Group criterion averages by evaluation dimension to compare related signals.",
+  distribution:
+    "See the aggregate spread of submitted ratings for every criterion.",
   history: "Follow one criterion across completed evaluation periods.",
 };
 
-const categoryChartColors = [
-  "var(--primary)",
-  "var(--info)",
-  "var(--success)",
-];
+const categoryChartColors = ["var(--primary)", "var(--info)", "var(--success)"];
 
 const chartTooltipStyle = {
   backgroundColor: "var(--popover)",
@@ -149,11 +153,12 @@ function periodOrder(period: Period | undefined) {
   if (!period) return 0;
   const year = Number(period.school_year.slice(0, 4)) || 0;
   const semester = period.semester.toLowerCase();
-  const term = semester.includes("2") || semester.includes("second")
-    ? 2
-    : semester.includes("summer")
-      ? 3
-      : 1;
+  const term =
+    semester.includes("2") || semester.includes("second")
+      ? 2
+      : semester.includes("summer")
+        ? 3
+        : 1;
   return year * 10 + term;
 }
 
@@ -202,8 +207,8 @@ export function FacultyPerformanceReport({
   const defaultPeriodId =
     requestedPeriodId ||
     periodId ||
-    activePeriod?.id ||
     facultyRows[0]?.period_id ||
+    activePeriod?.id ||
     "";
   const selectedPeriodId = periodId || defaultPeriodId;
   const summary = useQuery({
@@ -215,9 +220,9 @@ export function FacultyPerformanceReport({
     enabled: Boolean(selectedPeriodId),
   });
 
-  const selectedRow =
-    facultyRows.find(row => row.period_id === selectedPeriodId) ??
-    facultyRows[0];
+  const selectedRow = facultyRows.find(
+    row => row.period_id === selectedPeriodId
+  );
   const selectedPeriod = periods.data?.data.find(
     period => period.id === selectedPeriodId
   );
@@ -237,7 +242,9 @@ export function FacultyPerformanceReport({
       category,
       chartLabel: dimensionChartLabel(category),
       score: Number(
-        (scores.reduce((total, value) => total + value, 0) / scores.length).toFixed(2)
+        (
+          scores.reduce((total, value) => total + value, 0) / scores.length
+        ).toFixed(2)
       ),
     }));
   }, [criteria]);
@@ -269,7 +276,8 @@ export function FacultyPerformanceReport({
     return [...criterionData]
       .sort(
         (left, right) =>
-          left.category.localeCompare(right.category) || right.score - left.score
+          left.category.localeCompare(right.category) ||
+          right.score - left.score
       )
       .map(criterion => ({
         ...criterion,
@@ -451,16 +459,26 @@ export function FacultyPerformanceReport({
   if (isLoading) return <LoadingPanel label="Loading faculty report…" />;
   if (error) {
     return (
-      <div
-        role="alert"
-        className="border border-destructive/40 bg-destructive-muted p-6 text-[12px] font-semibold text-destructive"
-      >
-        {error.message}
-      </div>
+      <ErrorPanel
+        message={error.message}
+        onRetry={() => {
+          void report.refetch();
+          void periods.refetch();
+          if (selectedPeriodId) void summary.refetch();
+        }}
+        retrying={report.isFetching || periods.isFetching || summary.isFetching}
+      />
     );
   }
   if (!selectedRow) {
-    return <EmptyPanel label="No scored evaluations are available for this faculty member." />;
+    return (
+      <section className="space-y-4">
+        <EmptyPanel label="No released results are available for this faculty member in the selected period. Results require a closed period and at least three responses." />
+        <Button variant="outline" onClick={() => onNavigate("/admin/reports")}>
+          Back to report register
+        </Button>
+      </section>
+    );
   }
 
   return (
@@ -522,7 +540,9 @@ export function FacultyPerformanceReport({
               </p>
               <p className="mt-5 font-display text-[64px] leading-none tracking-[-0.04em]">
                 {score?.toFixed(2) ?? "—"}
-                <span className="ml-2 text-[18px] tracking-normal text-brand-foreground/60">/ 4.00</span>
+                <span className="ml-2 text-[18px] tracking-normal text-brand-foreground/60">
+                  / 4.00
+                </span>
               </p>
               <p className="mt-4 text-[12px] font-bold text-brand-foreground/80">
                 {selectedPeriod
@@ -549,8 +569,12 @@ export function FacultyPerformanceReport({
         <section className="border border-border bg-card p-6 sm:p-8">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h3 className="font-display text-[23px] text-foreground">Response coverage</h3>
-              <p className="mt-1 text-[11px] text-subtle">Evaluations included in this period</p>
+              <h3 className="font-display text-[23px] text-foreground">
+                Response coverage
+              </h3>
+              <p className="mt-1 text-[11px] text-subtle">
+                Evaluations included in this period
+              </p>
             </div>
             <ClipboardList size={19} className="text-info" aria-hidden="true" />
           </div>
@@ -558,10 +582,15 @@ export function FacultyPerformanceReport({
             {selectedRow.response_count}
           </p>
           <p className="mt-3 text-[12px] font-semibold text-muted-foreground">
-            completed student response{Number(selectedRow.response_count) === 1 ? "" : "s"}
+            completed student response
+            {Number(selectedRow.response_count) === 1 ? "" : "s"}
           </p>
           <div className="mt-7 flex items-start gap-3 border-t border-border pt-5">
-            <ShieldCheck size={17} className="mt-0.5 shrink-0 text-success" aria-hidden="true" />
+            <ShieldCheck
+              size={17}
+              className="mt-0.5 shrink-0 text-success"
+              aria-hidden="true"
+            />
             <p className="text-[11px] leading-relaxed text-subtle">
               Results are shown only in aggregate to protect respondent
               confidentiality.
@@ -647,7 +676,10 @@ export function FacultyPerformanceReport({
                       layout="vertical"
                       margin={{ top: 8, right: 18, bottom: 8, left: -6 }}
                     >
-                      <CartesianGrid horizontal={false} stroke="var(--border)" />
+                      <CartesianGrid
+                        horizontal={false}
+                        stroke="var(--border)"
+                      />
                       <XAxis
                         type="number"
                         domain={[1, 4]}
@@ -665,8 +697,16 @@ export function FacultyPerformanceReport({
                         axisLine={false}
                         tickLine={false}
                       />
-                      <ReferenceLine x={2.5} stroke="var(--accent)" strokeDasharray="4 4" />
-                      <Bar dataKey="score" name="Dimension score" radius={[0, 3, 3, 0]}>
+                      <ReferenceLine
+                        x={2.5}
+                        stroke="var(--accent)"
+                        strokeDasharray="4 4"
+                      />
+                      <Bar
+                        dataKey="score"
+                        name="Dimension score"
+                        radius={[0, 3, 3, 0]}
+                      >
                         {categoryData.map(category => (
                           <Cell key={category.category} fill="var(--primary)" />
                         ))}
@@ -746,7 +786,12 @@ export function FacultyPerformanceReport({
                         axisLine={false}
                         tickLine={false}
                       />
-                      <Bar dataKey="count" name="Submitted ratings" fill="var(--primary)" radius={[3, 3, 0, 0]}>
+                      <Bar
+                        dataKey="count"
+                        name="Submitted ratings"
+                        fill="var(--primary)"
+                        radius={[3, 3, 0, 0]}
+                      >
                         {distributionData.map(item => (
                           <Cell key={item.rating} fill="var(--primary)" />
                         ))}
@@ -759,22 +804,32 @@ export function FacultyPerformanceReport({
               {dimensionView === "trends" && (
                 <div className="flex flex-wrap gap-x-5 gap-y-2 border-t border-border pt-3 text-[10px] font-bold text-subtle">
                   <span className="inline-flex items-center gap-2">
-                    <span className="h-2 w-2 rounded-full bg-primary" /> Overall score
+                    <span className="h-2 w-2 rounded-full bg-primary" /> Overall
+                    score
                   </span>
                   <span className="inline-flex items-center gap-2">
-                    <span className="h-2 w-2 rounded-full bg-success" /> Responses
+                    <span className="h-2 w-2 rounded-full bg-success" />{" "}
+                    Responses
                   </span>
                   <span className="inline-flex items-center gap-2">
-                    <span className="h-2 w-2 rounded-full bg-accent" /> Agree threshold
+                    <span className="h-2 w-2 rounded-full bg-accent" /> Agree
+                    threshold
                   </span>
                 </div>
               )}
               {dimensionView === "responses" && (
                 <div className="grid gap-2 border-t border-border pt-3 sm:grid-cols-4">
                   {distributionData.map(item => (
-                    <div key={item.rating} className="text-[10px] font-semibold text-subtle">
-                      <p className="font-extrabold text-foreground">Rating {item.rating}</p>
-                      <p className="mt-1 tabular-nums">{item.count} ratings · {item.percentage}%</p>
+                    <div
+                      key={item.rating}
+                      className="text-[10px] font-semibold text-subtle"
+                    >
+                      <p className="font-extrabold text-foreground">
+                        Rating {item.rating}
+                      </p>
+                      <p className="mt-1 tabular-nums">
+                        {item.count} ratings · {item.percentage}%
+                      </p>
                     </div>
                   ))}
                 </div>
@@ -787,7 +842,9 @@ export function FacultyPerformanceReport({
                   [4, "Strongly Agree"],
                 ].map(([score, label]) => (
                   <span key={score} className="leading-tight">
-                    <span className="mr-1 font-extrabold tabular-nums text-foreground">{score}</span>
+                    <span className="mr-1 font-extrabold tabular-nums text-foreground">
+                      {score}
+                    </span>
                     {label}
                   </span>
                 ))}
@@ -795,8 +852,12 @@ export function FacultyPerformanceReport({
               <div className="mt-4 grid gap-2 border-t border-border pt-4 sm:grid-cols-3">
                 {categoryData.map(category => (
                   <div key={category.category}>
-                    <p className="text-[10px] font-bold text-subtle">{category.category}</p>
-                    <p className={`mt-1 font-display text-[20px] ${scoreTone(category.score)}`}>
+                    <p className="text-[10px] font-bold text-subtle">
+                      {category.category}
+                    </p>
+                    <p
+                      className={`mt-1 font-display text-[20px] ${scoreTone(category.score)}`}
+                    >
                       {category.score.toFixed(2)}
                     </p>
                   </div>
@@ -837,7 +898,9 @@ export function FacultyPerformanceReport({
                   Criterion
                   <select
                     value={activeHistoryCriterionId}
-                    onChange={event => setHistoryCriterionId(event.target.value)}
+                    onChange={event =>
+                      setHistoryCriterionId(event.target.value)
+                    }
                     className="h-10 rounded-md border border-input bg-background px-3 text-[12px] font-semibold normal-case tracking-normal text-foreground"
                   >
                     {historyCriterionOptions.map(criterion => (
@@ -854,7 +917,8 @@ export function FacultyPerformanceReport({
                 aria-label={`${criterionView} chart of criterion evaluation data`}
               >
                 <ResponsiveContainer width="100%" height="100%">
-                  {criterionView === "ranked" || criterionView === "categories" ? (
+                  {criterionView === "ranked" ||
+                  criterionView === "categories" ? (
                     <BarChart
                       data={
                         criterionView === "ranked"
@@ -864,7 +928,10 @@ export function FacultyPerformanceReport({
                       layout="vertical"
                       margin={{ top: 4, right: 18, bottom: 4, left: -6 }}
                     >
-                      <CartesianGrid horizontal={false} stroke="var(--border)" />
+                      <CartesianGrid
+                        horizontal={false}
+                        stroke="var(--border)"
+                      />
                       <XAxis
                         type="number"
                         domain={[1, 4]}
@@ -882,7 +949,11 @@ export function FacultyPerformanceReport({
                         axisLine={false}
                         tickLine={false}
                       />
-                      <ReferenceLine x={2.5} stroke="var(--accent)" strokeDasharray="4 4" />
+                      <ReferenceLine
+                        x={2.5}
+                        stroke="var(--accent)"
+                        strokeDasharray="4 4"
+                      />
                       <Bar dataKey="score" radius={[0, 3, 3, 0]}>
                         {(criterionView === "ranked"
                           ? criterionData
@@ -897,7 +968,7 @@ export function FacultyPerformanceReport({
                                   : criterion.score >= 2.5
                                     ? "var(--primary)"
                                     : "var(--warning)"
-                                : criterion.color ?? "var(--primary)"
+                                : (criterion.color ?? "var(--primary)")
                             }
                           />
                         ))}
@@ -910,7 +981,10 @@ export function FacultyPerformanceReport({
                       layout="vertical"
                       margin={{ top: 4, right: 18, bottom: 4, left: -6 }}
                     >
-                      <CartesianGrid horizontal={false} stroke="var(--border)" />
+                      <CartesianGrid
+                        horizontal={false}
+                        stroke="var(--border)"
+                      />
                       <XAxis
                         type="number"
                         domain={[0, 100]}
@@ -929,10 +1003,30 @@ export function FacultyPerformanceReport({
                         axisLine={false}
                         tickLine={false}
                       />
-                      <Bar dataKey="rating1" stackId="ratings" name="1 · Strongly Disagree" fill="var(--destructive)" />
-                      <Bar dataKey="rating2" stackId="ratings" name="2 · Disagree" fill="var(--warning)" />
-                      <Bar dataKey="rating3" stackId="ratings" name="3 · Agree" fill="var(--info)" />
-                      <Bar dataKey="rating4" stackId="ratings" name="4 · Strongly Agree" fill="var(--success)" />
+                      <Bar
+                        dataKey="rating1"
+                        stackId="ratings"
+                        name="1 · Strongly Disagree"
+                        fill="var(--destructive)"
+                      />
+                      <Bar
+                        dataKey="rating2"
+                        stackId="ratings"
+                        name="2 · Disagree"
+                        fill="var(--warning)"
+                      />
+                      <Bar
+                        dataKey="rating3"
+                        stackId="ratings"
+                        name="3 · Agree"
+                        fill="var(--info)"
+                      />
+                      <Bar
+                        dataKey="rating4"
+                        stackId="ratings"
+                        name="4 · Strongly Agree"
+                        fill="var(--success)"
+                      />
                       <Tooltip contentStyle={chartTooltipStyle} />
                     </BarChart>
                   ) : (
@@ -954,7 +1048,11 @@ export function FacultyPerformanceReport({
                         axisLine={false}
                         tickLine={false}
                       />
-                      <ReferenceLine y={2.5} stroke="var(--accent)" strokeDasharray="4 4" />
+                      <ReferenceLine
+                        y={2.5}
+                        stroke="var(--accent)"
+                        strokeDasharray="4 4"
+                      />
                       <Line
                         type="monotone"
                         dataKey="score"
@@ -984,8 +1082,14 @@ export function FacultyPerformanceReport({
                       ])
                     ).entries()
                   ).map(([category, color]) => (
-                    <span key={category} className="inline-flex items-center gap-2">
-                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
+                    <span
+                      key={category}
+                      className="inline-flex items-center gap-2"
+                    >
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: color }}
+                      />
                       {category}
                     </span>
                   ))}
@@ -993,15 +1097,27 @@ export function FacultyPerformanceReport({
               )}
               {criterionView === "distribution" && (
                 <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-border pt-4 text-[10px] font-bold text-subtle">
-                  <span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-destructive" /> 1 · Strongly Disagree</span>
-                  <span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-warning" /> 2 · Disagree</span>
-                  <span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-info" /> 3 · Agree</span>
-                  <span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-success" /> 4 · Strongly Agree</span>
+                  <span className="inline-flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-destructive" /> 1 ·
+                    Strongly Disagree
+                  </span>
+                  <span className="inline-flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-warning" /> 2 ·
+                    Disagree
+                  </span>
+                  <span className="inline-flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-info" /> 3 · Agree
+                  </span>
+                  <span className="inline-flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-success" /> 4 ·
+                    Strongly Agree
+                  </span>
                 </div>
               )}
               {criterionView !== "distribution" && (
                 <p className="border-t border-border pt-4 text-[10px] leading-relaxed text-subtle">
-                  The gold reference line marks the lower edge of the “Agree” interpretation band at 2.50.
+                  The gold reference line marks the lower edge of the “Agree”
+                  interpretation band at 2.50.
                 </p>
               )}
             </ChartSection>
@@ -1009,19 +1125,36 @@ export function FacultyPerformanceReport({
 
           <section className="border border-border bg-card">
             <div className="border-b border-border p-5 sm:p-6">
-              <h3 className="font-display text-[23px] text-foreground">Criterion detail</h3>
-              <p className="mt-1 text-[11px] text-subtle">Every criterion average included in the selected period.</p>
+              <h3 className="font-display text-[23px] text-foreground">
+                Criterion detail
+              </h3>
+              <p className="mt-1 text-[11px] text-subtle">
+                Every criterion average included in the selected period.
+              </p>
             </div>
             <div className="grid gap-0 lg:grid-cols-2">
               {criterionData.map(criterion => (
-                <div key={criterion.id} className="flex items-center justify-between gap-5 border-b border-border/70 px-5 py-4 last:border-0 lg:even:border-l sm:px-6">
+                <div
+                  key={criterion.id}
+                  className="flex items-center justify-between gap-5 border-b border-border/70 px-5 py-4 last:border-0 lg:even:border-l sm:px-6"
+                >
                   <div className="min-w-0">
-                    <p className="text-[11px] font-bold leading-relaxed text-foreground">{criterion.description}</p>
-                    <p className="mt-1 text-[10px] font-semibold text-subtle">{criterion.category}</p>
+                    <p className="text-[11px] font-bold leading-relaxed text-foreground">
+                      {criterion.description}
+                    </p>
+                    <p className="mt-1 text-[10px] font-semibold text-subtle">
+                      {criterion.category}
+                    </p>
                   </div>
                   <div className="shrink-0 text-right">
-                    <p className={`font-display text-[19px] ${scoreTone(criterion.score)}`}>{criterion.score.toFixed(2)}</p>
-                    <p className="mt-1 text-[9px] font-extrabold uppercase tracking-[0.1em] text-subtle">{scoreBand(criterion.score)}</p>
+                    <p
+                      className={`font-display text-[19px] ${scoreTone(criterion.score)}`}
+                    >
+                      {criterion.score.toFixed(2)}
+                    </p>
+                    <p className="mt-1 text-[9px] font-extrabold uppercase tracking-[0.1em] text-subtle">
+                      {scoreBand(criterion.score)}
+                    </p>
                   </div>
                 </div>
               ))}
@@ -1065,7 +1198,9 @@ function ChartSection({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h3 className="font-display text-[23px] text-foreground">{title}</h3>
-          <p className="mt-1 max-w-xl text-[11px] leading-relaxed text-subtle">{description}</p>
+          <p className="mt-1 max-w-xl text-[11px] leading-relaxed text-subtle">
+            {description}
+          </p>
         </div>
         <div className="flex shrink-0 items-start gap-3">
           {actions}
@@ -1088,17 +1223,29 @@ function InsightBlock({
 }) {
   return (
     <div className="border border-border bg-card p-5 sm:p-6">
-      <p className="text-[10px] font-extrabold uppercase tracking-[0.13em] text-subtle">{label}</p>
+      <p className="text-[10px] font-extrabold uppercase tracking-[0.13em] text-subtle">
+        {label}
+      </p>
       {criterion ? (
         <div className="mt-4 flex items-start justify-between gap-4">
           <div>
-            <p className="text-[12px] font-extrabold leading-relaxed text-foreground">{criterion.description}</p>
-            <p className="mt-2 text-[10px] font-semibold text-subtle">{criterion.category}</p>
+            <p className="text-[12px] font-extrabold leading-relaxed text-foreground">
+              {criterion.description}
+            </p>
+            <p className="mt-2 text-[10px] font-semibold text-subtle">
+              {criterion.category}
+            </p>
           </div>
-          <p className={`font-display text-[25px] ${tone === "success" ? "text-success" : "text-warning"}`}>{criterion.score.toFixed(2)}</p>
+          <p
+            className={`font-display text-[25px] ${tone === "success" ? "text-success" : "text-warning"}`}
+          >
+            {criterion.score.toFixed(2)}
+          </p>
         </div>
       ) : (
-        <p className="mt-4 text-[12px] font-semibold text-subtle">No criterion signal is available.</p>
+        <p className="mt-4 text-[12px] font-semibold text-subtle">
+          No criterion signal is available.
+        </p>
       )}
     </div>
   );

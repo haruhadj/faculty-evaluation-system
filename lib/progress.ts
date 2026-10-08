@@ -20,6 +20,9 @@ function configureProgress() {
     speed: 220,
     trickleSpeed: 180,
     showSpinner: false,
+    barSelector: "[data-progress-bar]",
+    template:
+      '<div class="bar" data-progress-bar aria-hidden="true"><div class="peg"></div></div>',
   });
   isConfigured = true;
 }
