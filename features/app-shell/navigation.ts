@@ -4,6 +4,7 @@ export type WorkspaceRouteKey =
   | "dashboard"
   | "faculty"
   | "students"
+  | "accounts"
   | "criteria"
   | "forms"
   | "reports"

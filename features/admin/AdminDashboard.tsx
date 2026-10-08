@@ -346,6 +346,13 @@ export function AdminDashboard({
               Manage students <ChevronRight size={16} aria-hidden="true" />
             </button>
             <button
+              onClick={() => onNavigate("/admin/accounts")}
+              className="flex w-full items-center justify-between px-3 py-2.5 text-left text-[12px] font-medium text-foreground hover:bg-card"
+            >
+              Manage administrator accounts{" "}
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>
+            <button
               onClick={() => onNavigate("/admin/reports")}
               className="flex w-full items-center justify-between px-3 py-2.5 text-left text-[12px] font-medium text-foreground hover:bg-card"
             >

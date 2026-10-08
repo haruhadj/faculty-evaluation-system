@@ -8,7 +8,7 @@ import {
   type AdminDataPageType,
 } from "@/features/admin/AdminDataPage";
 import {
-  AccountAdministration,
+  AdministratorAccountsPage,
   RecentActivity,
   ReportingControl,
 } from "@/features/admin/Administration";
@@ -46,6 +46,7 @@ export type WorkspacePage =
   | "evaluate"
   | "faculty"
   | "students"
+  | "accounts"
   | "criteria"
   | "forms"
   | "reports"
@@ -226,6 +227,10 @@ function getPageContext(role: Role, currentKey: RouteKey, firstName: string) {
   > = {
     faculty: { title: "Faculty directory", eyebrow: "People & records" },
     students: { title: "Student directory", eyebrow: "People & records" },
+    accounts: {
+      title: "Administrator accounts",
+      eyebrow: "Access management",
+    },
     criteria: { title: "Questionnaires", eyebrow: "Evaluation design" },
     forms: { title: "Evaluation monitor", eyebrow: "People & records" },
     reports: { title: "Performance reports", eyebrow: "Insights & reporting" },
@@ -276,10 +281,10 @@ function renderWorkspaceContent({
         <AdminDashboard onNavigate={navigate} />
         <ReportingControl />
         <RecentActivity />
-        <AccountAdministration />
       </>
     );
   }
+  if (currentKey === "accounts") return <AdministratorAccountsPage />;
   if (currentKey === "reports") {
     return facultyId ? (
       <FacultyPerformanceReport

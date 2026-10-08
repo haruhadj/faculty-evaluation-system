@@ -2,11 +2,16 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import {
+  ChevronLeft,
+  ChevronRight,
   Archive,
   KeyRound,
   Mail,
   MoreHorizontal,
+  Plus,
   RotateCcw,
+  Search,
+  ShieldCheck,
   ShieldAlert,
 } from "lucide-react";
 import {
@@ -20,6 +25,11 @@ import {
 import { COLLEGE_COURSES, COLLEGE_YEAR_LEVELS } from "@shared/const";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
+import {
+  EmptyPanel,
+  ErrorPanel,
+  LoadingPanel,
+} from "@/features/workspace/WorkspacePrimitives";
 import { PasswordInput } from "@/components/PasswordInput";
 import {
   Dialog,
@@ -840,17 +850,81 @@ export function ReportingControl() {
   );
 }
 
-export function AccountAdministration() {
+const accountsPerPage = 10;
+
+const accountAccessStates: Record<Account["access_state"], string> = {
+  active: "Active",
+  archived: "Archived",
+  invitation_pending: "Invitation pending",
+  password_change_required: "Password change required",
+  admin_provisioned_never_signed_in: "Never signed in",
+};
+
+function accessStateStyle(state: Account["access_state"]) {
+  if (state === "active") return "bg-success-muted text-success";
+  if (state === "archived") return "bg-muted text-muted-foreground";
+  if (state === "password_change_required") return "bg-info-muted text-info";
+  return "bg-warning-muted text-warning-foreground";
+}
+
+export function AdministratorAccountsPage() {
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("all");
+  const [page, setPage] = useState(1);
   const accounts = useQuery({
     queryKey: ["admin", "accounts"],
     queryFn: () => api<{ data: Account[] }>("/admin/accounts"),
   });
+  if (accounts.isLoading)
+    return <LoadingPanel label="Loading administrator accounts…" />;
+  if (accounts.error)
+    return (
+      <ErrorPanel
+        message={accounts.error.message}
+        onRetry={() => void accounts.refetch()}
+        retrying={accounts.isFetching}
+      />
+    );
+
+  const administrators = (accounts.data?.data ?? []).filter(
+    account => account.role === "admin"
+  );
+  const normalizedSearch = search.trim().toLocaleLowerCase();
+  const filteredAccounts = administrators.filter(account => {
+    const matchesSearch = [account.full_name, account.email ?? ""]
+      .join(" ")
+      .toLocaleLowerCase()
+      .includes(normalizedSearch);
+    const matchesStatus = status === "all" || account.access_state === status;
+    return matchesSearch && matchesStatus;
+  });
+  const pageCount = Math.max(
+    1,
+    Math.ceil(filteredAccounts.length / accountsPerPage)
+  );
+  const currentPage = Math.min(page, pageCount);
+  const visibleAccounts = filteredAccounts.slice(
+    (currentPage - 1) * accountsPerPage,
+    currentPage * accountsPerPage
+  );
+  const activeCount = administrators.filter(
+    account => account.access_state === "active"
+  ).length;
+  const attentionCount = administrators.filter(account =>
+    [
+      "invitation_pending",
+      "password_change_required",
+      "admin_provisioned_never_signed_in",
+    ].includes(account.access_state)
+  ).length;
+
   return (
-    <details className="mt-6 border bg-card p-5">
-      <summary className="cursor-pointer font-semibold">
-        User account administration
-      </summary>
-      <div className="mt-4 space-y-3">
+    <section className="space-y-6">
+      <div className="flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-center sm:justify-between">
+        <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
+          Invite and manage administrator access. Student and faculty accounts
+          are managed from their respective directories.
+        </p>
         <AdminForm
           title="Add administrator"
           path="/admin/create-administrator"
@@ -859,45 +933,134 @@ export function AccountAdministration() {
             { name: "fullName", label: "Full name" },
             { name: "email", label: "Email for invitation", type: "email" },
           ]}
+          trigger={
+            <Button className="gap-2 sm:shrink-0">
+              <Plus size={16} aria-hidden="true" /> Add administrator
+            </Button>
+          }
         />
-        <p className="text-sm text-muted-foreground">
-          Creating an administrator sends an invitation. Archive blocks access
-          while preserving history; Delete permanently removes the account and
-          its related records.
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {[
+          { label: "Administrator accounts", value: administrators.length },
+          { label: "Active", value: activeCount },
+          { label: "Needs attention", value: attentionCount },
+        ].map(item => (
+          <article
+            key={item.label}
+            className="rounded-xl border border-border bg-card px-4 py-3 sm:px-5"
+          >
+            <p className="text-[11px] font-semibold text-muted-foreground">
+              {item.label}
+            </p>
+            <p className="mt-1 font-display text-2xl tabular-nums text-foreground">
+              {item.value}
+            </p>
+          </article>
+        ))}
+      </div>
+      <div className="grid gap-4 rounded-xl border border-border bg-card p-4 md:grid-cols-[minmax(0,1fr)_240px] md:items-end">
+        <label className="block space-y-2 text-xs font-semibold text-foreground">
+          Search accounts
+          <span className="relative block">
+            <Search
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+              size={16}
+              aria-hidden="true"
+            />
+            <input
+              value={search}
+              onChange={event => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+              placeholder="Name or email"
+              className="h-11 w-full rounded-lg border border-input bg-background pl-10 pr-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </span>
+        </label>
+        <label className="block space-y-2 text-xs font-semibold text-foreground">
+          Account status
+          <select
+            value={status}
+            onChange={event => {
+              setStatus(event.target.value);
+              setPage(1);
+            }}
+            className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <option value="all">All statuses</option>
+            <option value="active">Active</option>
+            <option value="invitation_pending">Invitation pending</option>
+            <option value="admin_provisioned_never_signed_in">
+              Never signed in
+            </option>
+            <option value="password_change_required">
+              Password change required
+            </option>
+            <option value="archived">Archived</option>
+          </select>
+        </label>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <p aria-live="polite">
+          {filteredAccounts.length === 0 ? (
+            "No accounts to show"
+          ) : (
+            <>
+              Showing {(currentPage - 1) * accountsPerPage + 1}–
+              {Math.min(currentPage * accountsPerPage, filteredAccounts.length)}{" "}
+              of {filteredAccounts.length} administrator accounts
+            </>
+          )}
         </p>
-        {accounts.error && <p role="alert">{accounts.error.message}</p>}
-        <ul className="divide-y">
-          {accounts.data?.data.map(account => (
+        {pageCount > 1 && (
+          <p>
+            Page {currentPage} of {pageCount}
+          </p>
+        )}
+      </div>
+      {visibleAccounts.length === 0 ? (
+        <EmptyPanel
+          label={
+            administrators.length === 0
+              ? "No administrator accounts yet. Invite an administrator to get started."
+              : "No administrator accounts match these filters."
+          }
+        />
+      ) : (
+        <ul className="space-y-3">
+          {visibleAccounts.map(account => (
             <li
               key={account.id}
-              className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
+              className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
             >
-              <span>
-                <span className="font-semibold">{account.full_name}</span>{" "}
-                <span className="text-muted-foreground">
-                  · {account.role} · {account.email ?? "No email"}
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-info-muted text-info">
+                  <ShieldCheck size={18} aria-hidden="true" />
                 </span>
-                <span className="block text-xs text-muted-foreground">
-                  {
-                    {
-                      archived: "Archived",
-                      password_change_required: "Password change required",
-                      active: "Active",
-                      invitation_pending: "Invitation pending",
-                      admin_provisioned_never_signed_in:
-                        "Admin-provisioned — never signed in",
-                    }[account.access_state]
-                  }
-                </span>
-                {account.google_linked_email &&
-                  account.google_linked_email.toLowerCase() !==
-                    account.email?.toLowerCase() && (
-                    <span className="block text-xs text-muted-foreground">
-                      Google linked — different address
-                    </span>
-                  )}
-              </span>
-              <div className="flex flex-wrap justify-end gap-2">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-foreground">
+                    {account.full_name}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {account.email ?? "No email"}
+                  </p>
+                  {account.google_linked_email &&
+                    account.google_linked_email.toLowerCase() !==
+                      account.email?.toLowerCase() && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Google linked — different address
+                      </p>
+                    )}
+                  <span
+                    className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold ${accessStateStyle(account.access_state)}`}
+                  >
+                    {accountAccessStates[account.access_state]}
+                  </span>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end">
                 <CredentialActions
                   id={account.id}
                   email={account.email}
@@ -923,7 +1086,25 @@ export function AccountAdministration() {
             </li>
           ))}
         </ul>
-      </div>
-    </details>
+      )}
+      {pageCount > 1 && (
+        <div className="flex justify-end gap-2">
+          <Button
+            variant="outline"
+            disabled={currentPage <= 1}
+            onClick={() => setPage(currentPage - 1)}
+          >
+            <ChevronLeft size={16} aria-hidden="true" /> Previous
+          </Button>
+          <Button
+            variant="outline"
+            disabled={currentPage >= pageCount}
+            onClick={() => setPage(currentPage + 1)}
+          >
+            Next <ChevronRight size={16} aria-hidden="true" />
+          </Button>
+        </div>
+      )}
+    </section>
   );
 }

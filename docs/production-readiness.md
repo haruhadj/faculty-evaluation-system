@@ -1,5 +1,13 @@
 # Production readiness — 2026-10-07
 
+> 2026-10-09 security update: migration `0023_limit_assignment_visibility` is
+> applied to staging and the main database. Staging verification used real
+> administrator, faculty, and student Supabase sessions. The main database was
+> checked with transaction-local authenticated role claims because production
+> test-account credentials are not configured here. Its policy denies faculty
+> assignment reads while preserving student and administrator access. The
+> 2026-10-07 release evidence below remains a historical snapshot.
+
 ## Release scope and status
 
 This release is a **production-hosted academic demonstration**, as confirmed by the project owner. It covers administrator account/questionnaire/period/assignment management, student evaluations, faculty results, monitoring, and exports. Existing academic-project and privacy notices remain applicable; results are not official institutional evaluations.
@@ -59,7 +67,7 @@ The browser suite uses mocked synthetic authentication to reproduce account-swit
 
 1. Use Node.js 24 and the pinned pnpm version. Install with `pnpm install --frozen-lockfile`; run the CI checks.
 2. Set the target's public Supabase URL/key **before building**. Next.js embeds these public values in the build; changing only the runtime environment cannot retarget an existing build. Supply server-only service-role and database credentials to the runtime.
-3. Check the target migration journal and apply any missing checked-in migrations through `0022` using that target's `DATABASE_URL`. Do not run seeds, fixture commands, `db:push`, or purge scripts against the live project.
+3. Check the target migration journal and apply any missing checked-in migrations through `0023` using that target's `DATABASE_URL`. Do not run seeds, fixture commands, `db:push`, or purge scripts against the live project.
 4. Publish the matching application build. Verify the login, first administrator session, and expected workspace on the actual hostname. Keep Google callback/redirect and recovery URLs aligned with that hostname.
 5. Confirm the target's existing Google and SMTP configuration with its intended operator accounts. These external provider flows were not reverified in this audit; historical manual evidence is recorded separately in the hardening plan.
 6. Keep synthetic verification scripts confined to staging. The API script toggles reporting and the password/submission scripts change fixture state; they are not read-only production smoke tests.

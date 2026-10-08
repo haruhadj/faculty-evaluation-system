@@ -464,3 +464,84 @@ test("admin: released report charts, period selection and print work", async ({
   ).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test("admin: administrator accounts have separate search, status filters and pagination", async ({
+  page,
+}, testInfo) => {
+  const administratorAccounts = Array.from({ length: 12 }, (_, index) => ({
+    id: `admin-${index}`,
+    full_name: `Administrator ${String(index + 1).padStart(2, "0")}`,
+    role: "admin",
+    archived_at: index === 10 ? "2026-01-01T00:00:00Z" : null,
+    email: `admin${index + 1}@example.test`,
+    google_linked_email: null,
+    last_sign_in_at: "2026-01-01T00:00:00Z",
+    password_change_required: false,
+    access_state: index === 10 ? "archived" : "active",
+  }));
+  await openWorkspace(page, "admin", async (route, path) => {
+    if (path === "/api/admin/accounts") {
+      await route.fulfill({
+        json: {
+          data: [
+            ...administratorAccounts,
+            {
+              ...administratorAccounts[0],
+              id: "student-1",
+              full_name: "Student account",
+              role: "student",
+            },
+          ],
+        },
+      });
+      return true;
+    }
+    return false;
+  });
+  await page.goto("/admin/accounts");
+  await expect(
+    page.getByRole("heading", { name: "Administrator accounts" })
+  ).toBeVisible();
+  await expect(
+    page.getByText("Administrator 01", { exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByText("Student account", { exact: true })
+  ).not.toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath("administrator-accounts-light.png"),
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "Switch to dark mode" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.screenshot({
+    path: testInfo.outputPath("administrator-accounts-dark.png"),
+    fullPage: true,
+  });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth
+    )
+  ).toBe(true);
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(
+    page.getByText("Administrator 11", { exact: true })
+  ).toBeVisible();
+  await page.getByLabel("Search accounts").fill("admin12@");
+  await expect(
+    page.getByText("Administrator 12", { exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Showing 1–1 of 1 administrator accounts/)
+  ).toBeVisible();
+  await page
+    .getByRole("combobox", { name: "Account status" })
+    .selectOption("archived");
+  await expect(
+    page.getByText("No administrator accounts match these filters.")
+  ).toBeVisible();
+  await page.getByLabel("Search accounts").fill("");
+  await expect(
+    page.getByText("Administrator 11", { exact: true })
+  ).toBeVisible();
+});

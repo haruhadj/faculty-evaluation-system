@@ -38,7 +38,7 @@ Browser tests use a mock Supabase hostname and synthetic sessions. The unit suit
 - `SUPABASE_SERVICE_ROLE_KEY`: **server only**, required for account/password management, monitoring, and filtered reporting.
 - `DATABASE_URL`: **server only**, required at runtime for transactional submissions, resets, and person updates, as well as migrations. Use the project's Supabase pooler connection.
 
-Apply all checked-in migrations, currently `0000` through `0022`, before deploying the corresponding application. Do not reset or reseed an existing shared database.
+Apply all checked-in migrations, currently `0000` through `0023`, before deploying the corresponding application. Do not reset or reseed an existing shared database.
 
 ```bash
 pnpm db:migrate

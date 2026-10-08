@@ -23,6 +23,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings2,
+  ShieldCheck,
   Sparkles,
   Users,
 } from "lucide-react";
@@ -216,6 +217,12 @@ function Sidebar({
       icon: Users,
       href: "/admin/students",
       key: "students",
+    },
+    {
+      label: "Accounts",
+      icon: ShieldCheck,
+      href: "/admin/accounts",
+      key: "accounts",
     },
     {
       label: "Evaluation forms",

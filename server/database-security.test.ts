@@ -256,6 +256,27 @@ describe("migrated database security", () => {
     }
   });
 
+  it("hides student assignments from faculty while preserving student and admin access", async () => {
+    await asUser(facultyId);
+    expect(
+      (await db.query("select student_id from public.faculty_assignments")).rows
+    ).toEqual([]);
+
+    await asUser(studentIds[0]);
+    expect(
+      (
+        await db.query<{ student_id: string }>(
+          "select student_id from public.faculty_assignments"
+        )
+      ).rows.map(row => row.student_id)
+    ).toEqual([studentIds[0]]);
+
+    await asUser(adminId);
+    expect(
+      (await db.query("select student_id from public.faculty_assignments")).rows
+    ).toHaveLength(studentIds.length);
+  });
+
   it("withholds aggregates until closing and reaching three responses", async () => {
     await submit(studentIds[0]);
     await submit(studentIds[1]);
