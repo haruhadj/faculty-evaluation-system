@@ -50,6 +50,8 @@ export function AccountSettingsDialog({
 
   if (!open || !profile) return null;
 
+  const isRosterAccount =
+    session?.user.email?.endsWith("@accounts.invalid") ?? false;
   const busy = saving || changingGoogleIdentity;
   const trimmedName = fullName.trim();
   const hasPasswordChange =
@@ -182,19 +184,19 @@ export function AccountSettingsDialog({
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <p className="text-[11px] font-bold text-muted-foreground">
-                    Email address
-                  </p>
-                  <div className="mt-2 flex h-11 items-center gap-2 rounded-lg border border-border bg-muted px-3 text-[12px] text-muted-foreground">
-                    <LockKeyhole size={14} />
-                    <span className="truncate">
-                      {session?.user.email?.endsWith("@accounts.invalid")
-                        ? "Roster ID sign-in"
-                        : (session?.user.email ?? "—")}
-                    </span>
+                {!isRosterAccount && (
+                  <div>
+                    <p className="text-[11px] font-bold text-muted-foreground">
+                      Email address
+                    </p>
+                    <div className="mt-2 flex h-11 items-center gap-2 rounded-lg border border-border bg-muted px-3 text-[12px] text-muted-foreground">
+                      <LockKeyhole size={14} />
+                      <span className="truncate">
+                        {session?.user.email ?? "—"}
+                      </span>
+                    </div>
                   </div>
-                </div>
+                )}
                 <div>
                   <p className="text-[11px] font-bold text-muted-foreground">
                     Workspace role

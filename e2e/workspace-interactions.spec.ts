@@ -3,12 +3,17 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 type Role = "admin" | "student" | "faculty";
 type ApiHandler = (route: Route, path: string) => Promise<boolean>;
 
-async function openWorkspace(page: Page, role: Role, handler?: ApiHandler) {
+async function openWorkspace(
+  page: Page,
+  role: Role,
+  handler?: ApiHandler,
+  email?: string
+) {
   const user = {
     id: `ui-${role}`,
     aud: "authenticated",
     role: "authenticated",
-    email: `${role}@example.test`,
+    email: email ?? `${role}@example.test`,
     app_metadata: {},
     user_metadata: {},
     created_at: "2026-01-01T00:00:00Z",
@@ -544,4 +549,135 @@ test("admin: administrator accounts have separate search, status filters and pag
   await expect(
     page.getByText("Administrator 11", { exact: true })
   ).toBeVisible();
+});
+
+test("admin: student and faculty account actions match the account type", async ({
+  page,
+}) => {
+  await openWorkspace(page, "admin", async (route, path) => {
+    if (path !== "/api/students" && path !== "/api/faculty") return false;
+    const student = path.endsWith("/students");
+    const profile = (
+      name: string,
+      roster_managed: boolean,
+      activation_pending: boolean
+    ) => ({
+      full_name: name,
+      archived_at: null,
+      roster_managed,
+      activation_pending,
+    });
+    const data = student
+      ? [
+          {
+            id: "legacy",
+            student_number: "2024-0001",
+            course: "Science",
+            year_level: 1,
+            profile: profile("Legacy Student", false, false),
+          },
+          {
+            id: "pending",
+            student_number: "2024-0002",
+            course: "Science",
+            year_level: 1,
+            profile: profile("New Student", true, true),
+          },
+          {
+            id: "active",
+            student_number: "2024-0003",
+            course: "Science",
+            year_level: 1,
+            profile: profile("Active Student", true, false),
+          },
+        ]
+      : [
+          {
+            id: "legacy-faculty",
+            employee_number: "F-1",
+            department: "Science",
+            position: "Instructor",
+            programs: [],
+            profile: profile("Legacy Faculty", false, false),
+          },
+          {
+            id: "new-faculty",
+            employee_number: "F-2",
+            department: "",
+            position: "",
+            programs: [],
+            profile: profile("New Faculty", true, true),
+          },
+        ];
+    await route.fulfill({
+      json: {
+        data,
+        pagination: {
+          page: 1,
+          pageSize: 25,
+          total: data.length,
+          totalPages: 1,
+        },
+      },
+    });
+    return true;
+  });
+  await page.goto("/admin/students");
+  const legacy = page.getByRole("row").filter({ hasText: "Legacy Student" });
+  await legacy.getByRole("button", { name: "More account actions" }).click();
+  await expect(
+    page.getByRole("menuitem", { name: "Reset password" })
+  ).toBeVisible();
+  await expect(
+    page.getByRole("menuitem", { name: "Change email" })
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(
+    page
+      .getByRole("row")
+      .filter({ hasText: "New Student" })
+      .getByText("First sign-in pending")
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("row")
+      .filter({ hasText: "Active Student" })
+      .getByRole("button", { name: "Issue recovery code" })
+  ).toBeVisible();
+  await page.goto("/admin/faculty");
+  await expect(
+    page
+      .getByRole("row")
+      .filter({ hasText: "New Faculty" })
+      .getByRole("button", { name: "Issue setup code" })
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("row")
+      .filter({ hasText: "Legacy Faculty" })
+      .getByRole("button", { name: /Issue .* code/ })
+  ).toHaveCount(0);
+  await page
+    .getByRole("row")
+    .filter({ hasText: "Legacy Faculty" })
+    .getByRole("button", { name: "More account actions" })
+    .click();
+  await expect(
+    page.getByRole("menuitem", { name: "Change email" })
+  ).toHaveCount(0);
+});
+
+test("account settings show email only for email-based accounts", async ({
+  page,
+}) => {
+  await openWorkspace(page, "student", undefined, "u-example@accounts.invalid");
+  await page.goto("/student/history");
+  await page.getByRole("button", { name: "Open account menu" }).click();
+  await page.getByRole("menuitem", { name: "Account settings" }).click();
+  const settings = page.getByRole("dialog", { name: "Account settings" });
+  await expect(
+    settings.getByText("Email address", { exact: true })
+  ).toHaveCount(0);
+  await expect(settings.getByText("Workspace role")).toBeVisible();
+  await expect(settings.getByText("Google", { exact: true })).toBeVisible();
 });

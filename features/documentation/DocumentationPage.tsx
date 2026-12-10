@@ -359,12 +359,10 @@ function DocumentationContent({
           <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
             <ol className="space-y-5 rounded-xl border border-border bg-card p-5 sm:p-6">
               <Step number="1" title="Sign in with the account you were given">
-                Use the invitation or demonstration credentials supplied by the
-                project team. If you cannot sign in, use{" "}
-                <span className="font-semibold text-foreground">
-                  Forgot your password?
-                </span>{" "}
-                and check the account email.
+                Students use their student ID as the username and initial
+                password, then choose a new password. Faculty can activate with
+                a private setup code. Administrators sign in with their email
+                and password.
               </Step>
               <Step number="2" title="Confirm your portal">
                 Your role determines the workspace you see. Administrators have
@@ -401,8 +399,7 @@ function DocumentationContent({
                 <ul className="mt-3 space-y-2 text-[12px] leading-5 text-muted-foreground">
                   <li>• Use a supported, up-to-date browser.</li>
                   <li>
-                    • Keep your account email accessible for invitations or
-                    resets.
+                    • Ask an administrator for help if you cannot sign in.
                   </li>
                   <li>• Test with demonstration data only.</li>
                 </ul>
@@ -753,15 +750,16 @@ function DocumentationContent({
                   <span className="font-extrabold text-foreground">
                     Invitations:
                   </span>{" "}
-                  An administrator may send or resend an invitation for an
-                  account.
+                  Administrators may invite other administrators by email.
+                  Faculty can receive a private setup code for account access.
                 </li>
                 <li>
                   <span className="font-extrabold text-foreground">
                     Password reset:
                   </span>{" "}
-                  Start from the sign-in page. The reset link is sent only when
-                  the email belongs to a configured account.
+                  Students and faculty can ask an administrator for a recovery
+                  code. Email-based accounts can request a reset link from the
+                  sign-in page.
                 </li>
                 <li>
                   <span className="font-extrabold text-foreground">
@@ -831,7 +829,7 @@ function DocumentationContent({
             {[
               [
                 "I cannot sign in.",
-                "Check that you are using the invitation email and current password for the correct role. If needed, use Forgot your password? and look for the reset email. Do not share your password with a support request.",
+                "Check your student or faculty ID and password. For roster accounts, ask an administrator for a recovery code. Email-based accounts can use Forgot your password? Never share your password with support.",
               ],
               [
                 "The page keeps loading.",

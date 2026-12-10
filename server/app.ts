@@ -428,7 +428,7 @@ async function listFaculty(c: any) {
       .get("supabase")
       .from("faculty")
       .select(
-        `id, employee_number, department, position, programs, profile:profiles!inner(full_name,archived_at${rosterFields ? ",activation_pending,roster_managed" : ""}),name_match:profiles()`,
+        `id, employee_number, department, position, programs, profile:profiles!inner(full_name,archived_at${rosterFields ? ",activation_pending,roster_managed,session_version" : ""}),name_match:profiles()`,
         { count: "exact" }
       )
       .order("department")
@@ -621,7 +621,7 @@ async function listStudents(c: any) {
       .get("supabase")
       .from("students")
       .select(
-        `id, student_number, course, year_level, profile:profiles!inner(full_name,archived_at${rosterFields ? ",activation_pending,roster_managed" : ""}),name_match:profiles()`,
+        `id, student_number, course, year_level, profile:profiles!inner(full_name,archived_at${rosterFields ? ",activation_pending,roster_managed,session_version" : ""}),name_match:profiles()`,
         { count: "exact" }
       );
     if (search) {

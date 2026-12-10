@@ -50,7 +50,9 @@ test("activation confirms the roster record before setting a password and return
     });
   });
   await page.goto("/login");
-  await page.getByRole("link", { name: "Activate with a setup code" }).click();
+  await page
+    .getByRole("link", { name: "Faculty setup or account recovery" })
+    .click();
   await page.getByLabel("Roster ID").fill("S-100");
   await page.getByLabel("Private setup code").fill("test-code");
   await page.getByRole("button", { name: "Check setup code" }).click();
@@ -62,4 +64,43 @@ test("activation confirms the roster record before setting a password and return
     { id: "S-100", code: "test-code" },
     { id: "S-100", code: "test-code", password: "unique-test-password" },
   ]);
+});
+
+test("sign-in feedback keeps the form controls in place", async ({ page }) => {
+  await page.route("**/api/auth/id-login", route =>
+    route.fulfill({
+      status: 403,
+      json: {
+        message:
+          "This account is not configured for the Faculty Evaluation System. Ask an administrator for access.",
+      },
+    })
+  );
+  await page.goto("/login");
+  const identifier = page.getByLabel("Email address or roster ID");
+  const password = page.getByRole("textbox", { name: "Password" });
+  const submit = page.getByRole("button", { name: "Sign in", exact: true });
+  await identifier.fill("2026-1000");
+  await password.fill("incorrect-password");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.waitForTimeout(300);
+  const before = await Promise.all([
+    identifier.boundingBox(),
+    password.boundingBox(),
+    submit.boundingBox(),
+  ]);
+  await submit.click();
+  await expect(page.locator("#sign-in-form").getByRole("alert")).toContainText(
+    "This account is not configured"
+  );
+  const after = await Promise.all([
+    identifier.boundingBox(),
+    password.boundingBox(),
+    submit.boundingBox(),
+  ]);
+  for (let i = 0; i < before.length; i++) {
+    expect(Math.abs(after[i]!.x - before[i]!.x)).toBeLessThan(1);
+    expect(Math.abs(after[i]!.y - before[i]!.y)).toBeLessThan(1);
+    expect(Math.abs(after[i]!.width - before[i]!.width)).toBeLessThan(1);
+  }
 });

@@ -46,6 +46,7 @@ type Student = {
     archived_at: string | null;
     activation_pending?: boolean;
     roster_managed?: boolean;
+    session_version?: number;
   };
 };
 
@@ -158,9 +159,6 @@ export function StudentDirectory() {
             </div>
             <div className="flex flex-wrap gap-2 sm:justify-end">
               <StudentImport />
-              {course && yearLevel && (
-                <RosterCodes course={course} yearLevel={Number(yearLevel)} />
-              )}
               <PersonEditor type="students" />
             </div>
           </div>
@@ -380,7 +378,7 @@ export function StudentDirectory() {
                           {student.profile.archived_at
                             ? "Archived"
                             : student.profile.activation_pending
-                              ? "Awaiting activation"
+                              ? "First sign-in pending"
                               : "Active"}
                         </span>
                       </td>
@@ -396,8 +394,10 @@ export function StudentDirectory() {
                               yearLevel: String(student.year_level),
                             }}
                           />
-                          {!student.profile.archived_at &&
-                            !student.profile.activation_pending && (
+                          {student.profile.roster_managed &&
+                            !student.profile.archived_at &&
+                            (!student.profile.activation_pending ||
+                              (student.profile.session_version ?? 0) > 0) && (
                               <RosterCodes
                                 ids={[student.id]}
                                 recovery={!student.profile.activation_pending}
@@ -408,6 +408,7 @@ export function StudentDirectory() {
                               id={student.id}
                               archived={Boolean(student.profile.archived_at)}
                               compact
+                              allowEmailChange={false}
                             />
                           )}
                           <DeleteAccount

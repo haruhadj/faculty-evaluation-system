@@ -177,25 +177,30 @@ export function LoginPage() {
                 )}
               </div>
 
-              {forgotMode && resetSent && (
-                <p className="mt-6 rounded-lg border border-success/40 bg-success-muted px-4 py-3 text-[12px] leading-5 text-success">
-                  If this email belongs to a configured account, a password
-                  reset link is on its way.
-                </p>
-              )}
-              {(formError || error) && (
-                <p
-                  role="alert"
-                  className="mt-6 rounded-lg border border-destructive/40 bg-destructive-muted px-4 py-3 text-[12px] leading-5 text-destructive"
-                >
-                  {formError || error}
-                </p>
-              )}
+              <div className="mt-4 min-h-20">
+                {forgotMode && resetSent && (
+                  <p
+                    className="rounded-lg border border-success/40 bg-success-muted px-4 py-3 text-[12px] leading-5 text-success"
+                    role="status"
+                  >
+                    If this email belongs to a configured account, a password
+                    reset link is on its way.
+                  </p>
+                )}
+                {(formError || error) && (
+                  <p
+                    role="alert"
+                    className="rounded-lg border border-destructive/40 bg-destructive-muted px-4 py-3 text-[12px] leading-5 text-destructive"
+                  >
+                    {formError || error}
+                  </p>
+                )}
+              </div>
 
               <Button
                 type="submit"
                 disabled={loading || resetSent}
-                className="mt-7 h-12 w-full rounded-lg bg-[#1747cb] text-[14px] font-semibold text-white transition-colors hover:bg-[#1239a3] active:bg-[#102f86] focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-60 sm:mt-8"
+                className="mt-2 h-12 w-full rounded-lg bg-[#1747cb] text-[14px] font-semibold text-white transition-colors hover:bg-[#1239a3] active:bg-[#102f86] focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-60"
               >
                 {loading
                   ? forgotMode
@@ -226,7 +231,7 @@ export function LoginPage() {
                 className="block mt-4 text-center text-sm underline"
                 href="/activate"
               >
-                Activate with a setup code
+                Faculty setup or account recovery
               </a>
               <button
                 type="button"

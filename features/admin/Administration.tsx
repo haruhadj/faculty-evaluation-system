@@ -380,6 +380,7 @@ export function CredentialActions({
   role,
   archived = false,
   compact = false,
+  allowEmailChange = true,
 }: {
   id: string;
   email?: string | null;
@@ -387,6 +388,7 @@ export function CredentialActions({
   role?: string;
   archived?: boolean;
   compact?: boolean;
+  allowEmailChange?: boolean;
 }) {
   const [resetPasswordOpen, setResetPasswordOpen] = useState(false);
   const [changeEmailOpen, setChangeEmailOpen] = useState(false);
@@ -414,10 +416,12 @@ export function CredentialActions({
               <KeyRound className="size-4" />
               Reset password
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setChangeEmailOpen(true)}>
-              <Mail className="size-4" />
-              Change email
-            </DropdownMenuItem>
+            {allowEmailChange && (
+              <DropdownMenuItem onSelect={() => setChangeEmailOpen(true)}>
+                <Mail className="size-4" />
+                Change email
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
         <AdminForm
@@ -433,11 +437,60 @@ export function CredentialActions({
             },
           ]}
           schema={passwordSchema}
-          description="Set a temporary password. The user must choose a new password when they sign in."
+          description="Set a new password for this account."
           dialogOpen={resetPasswordOpen}
           onDialogOpenChange={setResetPasswordOpen}
           renderTrigger={false}
         />
+        {allowEmailChange && (
+          <AdminForm
+            title="Change email"
+            path={`/admin/accounts/${id}/email`}
+            method="PATCH"
+            fields={[
+              {
+                name: "email",
+                label: "New email address",
+                type: "email",
+                autoComplete: "email",
+                value: email ?? "",
+              },
+              {
+                name: "confirmEmail",
+                label: "Enter new email again",
+                type: "email",
+                autoComplete: "off",
+              },
+            ]}
+            schema={emailSchema}
+            description={`Changing ${name ?? "this account"}${role ? ` (${role})` : ""}'s email immediately changes their sign-in and recovery destination. This does not verify mailbox ownership.`}
+            dialogOpen={changeEmailOpen}
+            onDialogOpenChange={setChangeEmailOpen}
+            renderTrigger={false}
+          />
+        )}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <AdminForm
+        title="Reset password"
+        path={`/admin/accounts/${id}/password`}
+        method="PATCH"
+        fields={[
+          {
+            name: "password",
+            label: "New password",
+            type: "password",
+            autoComplete: "new-password",
+          },
+        ]}
+        schema={passwordSchema}
+        description="Set a new password for this account."
+      />
+      {allowEmailChange && (
         <AdminForm
           title="Change email"
           path={`/admin/accounts/${id}/email`}
@@ -459,53 +512,8 @@ export function CredentialActions({
           ]}
           schema={emailSchema}
           description={`Changing ${name ?? "this account"}${role ? ` (${role})` : ""}'s email immediately changes their sign-in and recovery destination. This does not verify mailbox ownership.`}
-          dialogOpen={changeEmailOpen}
-          onDialogOpenChange={setChangeEmailOpen}
-          renderTrigger={false}
         />
-      </>
-    );
-  }
-
-  return (
-    <>
-      <AdminForm
-        title="Reset password"
-        path={`/admin/accounts/${id}/password`}
-        method="PATCH"
-        fields={[
-          {
-            name: "password",
-            label: "New password",
-            type: "password",
-            autoComplete: "new-password",
-          },
-        ]}
-        schema={passwordSchema}
-        description="Set a temporary password. The user must choose a new password when they sign in."
-      />
-      <AdminForm
-        title="Change email"
-        path={`/admin/accounts/${id}/email`}
-        method="PATCH"
-        fields={[
-          {
-            name: "email",
-            label: "New email address",
-            type: "email",
-            autoComplete: "email",
-            value: email ?? "",
-          },
-          {
-            name: "confirmEmail",
-            label: "Enter new email again",
-            type: "email",
-            autoComplete: "off",
-          },
-        ]}
-        schema={emailSchema}
-        description={`Changing ${name ?? "this account"}${role ? ` (${role})` : ""}'s email immediately changes their sign-in and recovery destination. This does not verify mailbox ownership.`}
-      />
+      )}
     </>
   );
 }

@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 
@@ -11,6 +11,8 @@ export default function ActivatePage() {
   } | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   return (
     <main className="mx-auto max-w-md p-6">
       <h1 className="text-2xl font-bold">Activate your account</h1>
@@ -19,6 +21,7 @@ export default function ActivatePage() {
         confirming your details, choose a password to use when signing in.
       </p>
       <form
+        method="post"
         className="mt-6 grid gap-4"
         onSubmit={async e => {
           e.preventDefault();
@@ -86,7 +89,7 @@ export default function ActivatePage() {
           </>
         )}
         {error && <p role="alert">{error}</p>}
-        <Button disabled={busy}>
+        <Button disabled={busy || !ready}>
           {person ? "Confirm and set password" : "Check setup code"}
         </Button>
         <a href="/login">Return to sign in</a>

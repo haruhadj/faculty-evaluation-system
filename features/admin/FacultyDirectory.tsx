@@ -363,7 +363,7 @@ export function FacultyDirectory() {
                                 programs: person.programs,
                               }}
                             />
-                            {!profile.archived_at && (
+                            {profile.roster_managed && !profile.archived_at && (
                               <RosterCodes
                                 ids={[person.id]}
                                 recovery={!profile.activation_pending}
@@ -374,6 +374,7 @@ export function FacultyDirectory() {
                                 id={person.id}
                                 archived={Boolean(profile.archived_at)}
                                 compact
+                                allowEmailChange={false}
                               />
                             )}
                             <DeleteAccount

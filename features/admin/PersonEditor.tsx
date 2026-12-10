@@ -311,11 +311,7 @@ export function PersonEditor({
                     College students may be enrolled in Year 1 through Year 4.
                   </span>
                 )}
-                {field.name === "email" && (
-                  <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                    Secondary: used for sign-in and password recovery.
-                  </span>
-                )}
+
                 {errors[field.name] && (
                   <span
                     id={`person-${id ?? type}-${field.name}-error`}
