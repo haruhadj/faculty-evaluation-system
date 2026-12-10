@@ -171,7 +171,9 @@ export function PersonEditor({
           <DialogDescription>
             {id
               ? "Update this person’s academic record."
-              : "Add the person to the roster. Issue a private setup code when they need access."}
+              : isFaculty
+                ? "Add the faculty member to the roster. Issue a setup code if they need access."
+                : "Add the student to the roster. Their student ID is their initial password."}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="space-y-4">

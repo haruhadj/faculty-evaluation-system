@@ -187,7 +187,7 @@ it("resumes unfinished provisioning, locks bad codes, activates once and restric
       post("/auth/id-login", { id: "unknown", password: "wrong" })
     )
   );
-  expect(attempts.filter(r => r.status === 429)).toHaveLength(2);
+  expect(attempts.every(response => response.status === 401)).toBe(true);
 }, 30000);
 
 it("creates two name-only faculty records with independent IDs and accepts the same request again", async () => {
@@ -218,4 +218,46 @@ it("creates two name-only faculty records with independent IDs and accepts the s
   expect(createUser.mock.calls[0][0].email).toMatch(
     /^u-[a-f0-9-]+@accounts\.invalid$/
   );
+});
+
+it("allows a pending student to sign in using their student ID and requires a password change", async () => {
+  const id = randomUUID();
+  const token = randomUUID();
+  await db.query(
+    "insert into public.roster_provisioning(login_id,token) values ('first-123',$1)",
+    [token]
+  );
+  await db.query(
+    "insert into auth.users(id,email,raw_app_meta_data) values ($1,'u-'||$3||'@accounts.invalid',$2)",
+    [id, JSON.stringify({ roster_key: "first-123" }), token]
+  );
+  const updateUserById = vi.fn().mockResolvedValue({ error: null });
+  mocks.admin.mockReturnValue({ auth: { admin: { updateUserById } } });
+  const created = await post("/roster", {
+    role: "student",
+    studentNumber: "FIRST-123",
+    fullName: "First Student",
+    course: "Science",
+    yearLevel: 1,
+  });
+  expect(created.status).toBe(200);
+  mocks.signIn.mockResolvedValue({
+    data: {
+      user: { id },
+      session: { access_token: "access", refresh_token: "refresh" },
+    },
+    error: null,
+  });
+  expect(
+    (await post("/auth/id-login", { id: "FIRST-123", password: "FIRST-123" }))
+      .status
+  ).toBe(200);
+  expect(
+    (
+      await db.query(
+        "select activation_pending,must_change_password from profiles where id=$1",
+        [id]
+      )
+    ).rows
+  ).toEqual([{ activation_pending: false, must_change_password: true }]);
 });

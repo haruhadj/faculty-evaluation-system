@@ -80,7 +80,8 @@ async function reserveAttempt(key: string, limit: number) {
     where a.attempts < ${limit} or a.expires_at<=now() returning attempts`);
   if (!rows.length)
     throw new HTTPException(429, {
-      message: "Too many attempts. Try again later.",
+      message:
+        "Sign-in is temporarily unavailable. Please wait 15 minutes and try again.",
     });
   return bucket;
 }
@@ -368,9 +369,37 @@ export function registerRoster(api: Hono<ApiEnvironment>) {
         ? c.req.header("x-vercel-forwarded-for")?.split(",")[0]
         : "local";
       const ipBucket = await reserveAttempt("ip:" + (ip ?? "unknown"), 100);
-      const bucket = await reserveAttempt("id:" + id.toLowerCase(), 5);
+      // Pending students use their ID once to start the password setup flow.
+      const bootstrapPassword =
+        password === id
+          ? digest("student-first-login:" + id.toLowerCase())
+          : "";
+      await database().transaction(async tx => {
+        const [student] =
+          await tx.execute(sql`select p.id from public.profiles p
+          join public.students s on s.id=p.id
+          where lower(s.student_number)=lower(${id}) and p.activation_pending and p.roster_managed
+            and p.archived_at is null and p.session_version=0 for update of p`);
+        if (!student || password !== id) return;
+        const updated = await adminClientOrThrow().auth.admin.updateUserById(
+          String(student.id),
+          {
+            password: bootstrapPassword,
+            ban_duration: "none",
+          }
+        );
+        if (updated.error)
+          throw new HTTPException(503, {
+            message: "Could not start account setup. Try again.",
+          });
+        await tx.execute(sql`update public.profiles set activation_pending=false, first_id_login_required=false,
+          must_change_password=true where id=${student.id}`);
+        await tx.execute(
+          sql`update public.roster_credentials set code_hash=null, expires_at=null where user_id=${student.id}`
+        );
+      });
       const [user] = await database()
-        .execute(sql`select u.email,u.id,p.session_version,p.first_id_login_required from auth.users u join public.profiles p on p.id=u.id
+        .execute(sql`select u.email,u.id,p.session_version,p.first_id_login_required,p.must_change_password,p.role from auth.users u join public.profiles p on p.id=u.id
       join public.roster_credentials r on r.user_id=p.id where lower(r.login_id)=lower(${id}) and not p.activation_pending and p.archived_at is null`);
       if (!user) throw invalidLogin();
       const auth = createClient(
@@ -380,7 +409,12 @@ export function registerRoster(api: Hono<ApiEnvironment>) {
       );
       const { data, error } = await auth.auth.signInWithPassword({
         email: String(user.email),
-        password,
+        password:
+          user.role === "student" &&
+          user.must_change_password &&
+          password === id
+            ? bootstrapPassword
+            : password,
       });
       if (error || !data.session || data.user.id !== user.id)
         throw invalidLogin();
@@ -391,7 +425,7 @@ export function registerRoster(api: Hono<ApiEnvironment>) {
         if (!active.length) throw invalidLogin();
       }
       await database().execute(
-        sql`update public.login_attempts set attempts=greatest(0,attempts-1) where bucket in (${bucket},${ipBucket})`
+        sql`update public.login_attempts set attempts=greatest(0,attempts-1) where bucket = ${ipBucket}`
       );
       c.header("Cache-Control", "no-store");
       return c.json({

@@ -61,7 +61,29 @@ api.get("/auth/me", c =>
 api.patch("/auth/password", zValidator("json", passwordSchema), async c => {
   const admin = adminClientOrThrow();
   const id = c.get("user").id;
-  await changePassword(admin, id, c.req.valid("json").password);
+  const password = c.req.valid("json").password;
+  if (
+    c.get("profile").role === "student" &&
+    c.get("profile").must_change_password
+  ) {
+    const { data: student, error } = await admin
+      .from("students")
+      .select("student_number")
+      .eq("id", id)
+      .maybeSingle();
+    if (error)
+      throw new HTTPException(503, {
+        message: "Could not check your student ID. Try again.",
+      });
+    if (
+      student &&
+      password.toLowerCase() === student.student_number.toLowerCase()
+    )
+      throw new HTTPException(400, {
+        message: "Choose a password different from your student ID.",
+      });
+  }
+  await changePassword(admin, id, password);
   return c.json({ success: true, sign_out_required: true });
 });
 api.put("/auth/identity-state", async c => {

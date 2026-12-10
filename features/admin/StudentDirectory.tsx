@@ -396,12 +396,13 @@ export function StudentDirectory() {
                               yearLevel: String(student.year_level),
                             }}
                           />
-                          {!student.profile.archived_at && (
-                            <RosterCodes
-                              ids={[student.id]}
-                              recovery={!student.profile.activation_pending}
-                            />
-                          )}
+                          {!student.profile.archived_at &&
+                            !student.profile.activation_pending && (
+                              <RosterCodes
+                                ids={[student.id]}
+                                recovery={!student.profile.activation_pending}
+                              />
+                            )}
                           {!student.profile.roster_managed && (
                             <CredentialActions
                               id={student.id}

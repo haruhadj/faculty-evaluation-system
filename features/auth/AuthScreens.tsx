@@ -218,8 +218,8 @@ export function LoginPage() {
               )}
               {!forgotMode && (
                 <p className="mt-3 text-center text-[10px] leading-5 text-subtle">
-                  Use Google only if you have already connected it to this
-                  account.
+                  Students signing in for the first time can use their student
+                  ID as their initial password.
                 </p>
               )}
               <a
@@ -304,7 +304,7 @@ export function ResetPasswordPage() {
             <form onSubmit={submit}>
               <p className="mt-3 text-[13px] leading-6 text-muted-foreground">
                 {mustChangePassword
-                  ? "Your administrator provided a temporary password. Choose a personal password before continuing."
+                  ? "Choose a personal password before continuing."
                   : "Set a new password for your faculty evaluation account."}
               </p>
               <label

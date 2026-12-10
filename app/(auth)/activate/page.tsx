@@ -14,6 +14,10 @@ export default function ActivatePage() {
   return (
     <main className="mx-auto max-w-md p-6">
       <h1 className="text-2xl font-bold">Activate your account</h1>
+      <p className="mt-2 text-sm text-muted-foreground">
+        Enter the roster ID and setup code from your administrator. After
+        confirming your details, choose a password to use when signing in.
+      </p>
       <form
         className="mt-6 grid gap-4"
         onSubmit={async e => {

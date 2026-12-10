@@ -57,6 +57,10 @@ describe("live password-change gate", () => {
     const selected = {
       eq: () => selected,
       single: async () => ({ data: { session_version: 0 }, error: null }),
+      maybeSingle: async () => ({
+        data: { student_number: "S-100" },
+        error: null,
+      }),
     };
     const reserved = {
       eq: () => reserved,
