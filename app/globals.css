@@ -151,6 +151,9 @@
     text-rendering: optimizeLegibility;
     scrollbar-color: var(--subtle) var(--background);
   }
+  html:has(.login-page) {
+    scrollbar-gutter: stable;
+  }
   body {
     @apply m-0 bg-background text-foreground antialiased;
     min-width: 320px;
