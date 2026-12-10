@@ -75,40 +75,42 @@ export function LoginPage() {
         </div>
 
         <div className="grid min-h-screen w-full grid-flow-dense pt-[76px] lg:grid-cols-[1.1fr_0.9fr] lg:pt-0">
-          <section className="login-hero relative order-2 flex min-h-0 flex-col justify-start overflow-hidden px-5 py-14 sm:px-8 sm:py-16 lg:order-none lg:min-h-screen lg:justify-center lg:px-12 lg:py-16">
-            <div
-              className="absolute inset-x-5 top-0 h-px bg-white/15 sm:inset-x-8 lg:top-24 lg:inset-x-12"
-              aria-hidden="true"
-            />
-            <div className="relative z-10 max-w-[760px]">
-              <h1 className="font-display max-w-2xl text-[clamp(2.7rem,4.25vw,4.5rem)] font-bold leading-[1.01] tracking-[-0.035em] text-brand-foreground">
-                Feedback that moves{" "}
-                <span className="text-accent">teaching forward.</span>
-              </h1>
-              <p className="login-copy mt-6 max-w-xl text-[14px] leading-7 text-brand-foreground/75 sm:text-[16px]">
-                A secure evaluation workspace for students to share thoughtful
-                feedback, faculty to understand patterns, and administrators to
-                improve the process.
-              </p>
-            </div>
-            <div className="relative z-10 mt-10 grid max-w-3xl grid-flow-dense divide-y divide-brand-foreground/15 border-y border-brand-foreground/15 text-brand-foreground/70 sm:mt-14 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-              {[
-                ["Students", "Share thoughtful feedback."],
-                ["Faculty", "Read patterns with context."],
-                ["Administrators", "Keep every cycle on track."],
-              ].map(([title, detail]) => (
-                <div
-                  key={title}
-                  className="group min-h-24 px-0 py-4 first:pt-4 sm:px-5 sm:py-2 sm:first:pl-0"
-                >
-                  <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-accent">
-                    {title}
-                  </p>
-                  <p className="mt-2 max-w-[15rem] text-[11px] leading-5 text-brand-foreground/60 transition duration-700 group-hover:text-brand-foreground">
-                    {detail}
-                  </p>
-                </div>
-              ))}
+          <section className="order-2 lg:order-none">
+            <div className="login-hero relative flex min-h-0 flex-col justify-start overflow-hidden px-5 py-14 sm:px-8 sm:py-16 lg:sticky lg:top-0 lg:min-h-screen lg:justify-center lg:px-12 lg:py-16">
+              <div
+                className="absolute inset-x-5 top-0 h-px bg-white/15 sm:inset-x-8 lg:top-24 lg:inset-x-12"
+                aria-hidden="true"
+              />
+              <div className="relative z-10 max-w-[760px]">
+                <h1 className="font-display max-w-2xl text-[clamp(2.7rem,4.25vw,4.5rem)] font-bold leading-[1.01] tracking-[-0.035em] text-brand-foreground">
+                  Feedback that moves{" "}
+                  <span className="text-accent">teaching forward.</span>
+                </h1>
+                <p className="login-copy mt-6 max-w-xl text-[14px] leading-7 text-brand-foreground/75 sm:text-[16px]">
+                  A secure evaluation workspace for students to share thoughtful
+                  feedback, faculty to understand patterns, and administrators to
+                  improve the process.
+                </p>
+              </div>
+              <div className="relative z-10 mt-10 grid max-w-3xl grid-flow-dense divide-y divide-brand-foreground/15 border-y border-brand-foreground/15 text-brand-foreground/70 sm:mt-14 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                {[
+                  ["Students", "Share thoughtful feedback."],
+                  ["Faculty", "Read patterns with context."],
+                  ["Administrators", "Keep every cycle on track."],
+                ].map(([title, detail]) => (
+                  <div
+                    key={title}
+                    className="group min-h-24 px-0 py-4 first:pt-4 sm:px-5 sm:py-2 sm:first:pl-0"
+                  >
+                    <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-accent">
+                      {title}
+                    </p>
+                    <p className="mt-2 max-w-[15rem] text-[11px] leading-5 text-brand-foreground/60 transition duration-700 group-hover:text-brand-foreground">
+                      {detail}
+                    </p>
+                  </div>
+                ))}
+              </div>
             </div>
           </section>
 
@@ -177,30 +179,32 @@ export function LoginPage() {
                 )}
               </div>
 
-              <div className="mt-4 min-h-20">
-                {forgotMode && resetSent && (
-                  <p
-                    className="rounded-lg border border-success/40 bg-success-muted px-4 py-3 text-[12px] leading-5 text-success"
-                    role="status"
-                  >
-                    If this email belongs to a configured account, a password
-                    reset link is on its way.
-                  </p>
-                )}
-                {(formError || error) && (
-                  <p
-                    role="alert"
-                    className="rounded-lg border border-destructive/40 bg-destructive-muted px-4 py-3 text-[12px] leading-5 text-destructive"
-                  >
-                    {formError || error}
-                  </p>
-                )}
-              </div>
+              {((forgotMode && resetSent) || formError || error) && (
+                <div className="mt-4 space-y-4">
+                  {forgotMode && resetSent && (
+                    <p
+                      className="rounded-lg border border-success/40 bg-success-muted px-4 py-3 text-[12px] leading-5 text-success"
+                      role="status"
+                    >
+                      If this email belongs to a configured account, a password
+                      reset link is on its way.
+                    </p>
+                  )}
+                  {(formError || error) && (
+                    <p
+                      role="alert"
+                      className="rounded-lg border border-destructive/40 bg-destructive-muted px-4 py-3 text-[12px] leading-5 text-destructive"
+                    >
+                      {formError || error}
+                    </p>
+                  )}
+                </div>
+              )}
 
               <Button
                 type="submit"
                 disabled={loading || resetSent}
-                className="mt-2 h-12 w-full rounded-lg bg-[#1747cb] text-[14px] font-semibold text-white transition-colors hover:bg-[#1239a3] active:bg-[#102f86] focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-60"
+                className="mt-6 h-12 w-full rounded-lg bg-[#1747cb] text-[14px] font-semibold text-white transition-colors hover:bg-[#1239a3] active:bg-[#102f86] focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-60"
               >
                 {loading
                   ? forgotMode
