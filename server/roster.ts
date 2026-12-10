@@ -60,6 +60,23 @@ function digest(value: string) {
     });
   return createHmac("sha256", key).update(value).digest("hex");
 }
+
+export function generateRecoveryCode() {
+  return randomBytes(16)
+    .toString("hex")
+    .toUpperCase()
+    .match(/.{4}/g)!
+    .join("-");
+}
+
+function normalizeRecoveryCode(code: string) {
+  return code.replace(/[\s-]/g, "").toUpperCase();
+}
+
+export function hashRecoveryCode(userId: string, code: string) {
+  const normalizedCode = normalizeRecoveryCode(code);
+  return digest(`${userId}:student-recovery:${normalizedCode}`);
+}
 const identifier = z.string().trim().min(1).max(40);
 const invalidCode = () =>
   new HTTPException(400, { message: "Invalid or expired setup code" });
@@ -94,6 +111,101 @@ export function registerRoster(api: Hono<ApiEnvironment>) {
       requestId: z.uuid(),
     }),
   ]);
+
+  api.post(
+    "/auth/recover",
+    zValidator(
+      "json",
+      z.object({
+        id: identifier,
+        code: z
+          .string()
+          .trim()
+          .min(1)
+          .max(80)
+          .regex(/^[a-f\d\s-]+$/i),
+        password: z.string().min(8).max(128),
+      })
+    ),
+    async c => {
+      const { id, code, password } = c.req.valid("json");
+      const normalizedId = id.toLowerCase();
+      const ip = process.env.VERCEL
+        ? c.req.header("x-vercel-forwarded-for")?.split(",")[0]
+        : "local";
+      const ipBucket = await reserveAttempt(
+        `recovery-ip:${ip ?? "unknown"}`,
+        100
+      );
+      const idBucket = await reserveAttempt(`recovery-id:${normalizedId}`, 5);
+      const recovered = await database().transaction(async tx => {
+        const [person] = await tx.execute(sql`select p.id,p.session_version,
+          r.recovery_code_hash,u.raw_app_meta_data
+          from public.roster_credentials r
+          join public.profiles p on p.id=r.user_id
+          join auth.users u on u.id=p.id
+          where lower(r.login_id)=${normalizedId}
+            and p.role in ('student','faculty') and p.roster_managed and not p.activation_pending
+            and p.archived_at is null and not p.must_change_password
+            and r.recovery_code_hash is not null
+          for update of p,r`);
+        if (!person) return null;
+
+        const expected = Buffer.from(String(person.recovery_code_hash), "hex");
+        const provided = Buffer.from(
+          hashRecoveryCode(String(person.id), code),
+          "hex"
+        );
+        if (
+          expected.length !== provided.length ||
+          !timingSafeEqual(expected, provided) ||
+          password.toLowerCase() === normalizedId ||
+          password.replace(/[\s-]/g, "").toUpperCase() ===
+            normalizeRecoveryCode(code)
+        )
+          return null;
+
+        const nextVersion = Number(person.session_version) + 1;
+        const replacementCode = generateRecoveryCode();
+        const updated = await adminClientOrThrow().auth.admin.updateUserById(
+          String(person.id),
+          {
+            password,
+            app_metadata: {
+              ...(person.raw_app_meta_data as Record<string, unknown>),
+              session_version: nextVersion,
+            },
+          }
+        );
+        if (updated.error)
+          throw new HTTPException(503, {
+            message: "Password recovery failed. Try again.",
+          });
+
+        await tx.execute(
+          sql`delete from auth.sessions where user_id=${person.id}`
+        );
+        await tx.execute(sql`update public.profiles set session_version=${nextVersion}
+          where id=${person.id} and session_version=${person.session_version}`);
+        await tx.execute(sql`update public.roster_credentials
+          set recovery_code_hash=${hashRecoveryCode(String(person.id), replacementCode)}
+          where user_id=${person.id}`);
+        await tx.execute(sql`insert into public.admin_activity(actor_id,target_id,entity,action)
+          values (${person.id},${person.id},'auth.users','PASSWORD_RESET')`);
+        return replacementCode;
+      });
+
+      if (!recovered)
+        throw new HTTPException(400, {
+          message: "Roster ID or backup code is invalid.",
+        });
+
+      await database().execute(sql`update public.login_attempts
+        set attempts=greatest(0,attempts-1) where bucket in (${ipBucket},${idBucket})`);
+      c.header("Cache-Control", "no-store");
+      return c.json({ success: true, recovery_code: recovered });
+    }
+  );
   api.post(
     "/roster/preview",
     requireRole("admin"),
@@ -291,7 +403,7 @@ export function registerRoster(api: Hono<ApiEnvironment>) {
       const { id, code, password } = c.req.valid("json");
       const result = await database().transaction(async tx => {
         const [person] =
-          await tx.execute(sql`select p.id,p.full_name,p.session_version,s.course,s.year_level,r.code_hash from public.roster_credentials r
+          await tx.execute(sql`select p.id,p.full_name,p.role,p.roster_managed,p.session_version,s.course,s.year_level,r.code_hash from public.roster_credentials r
         join public.profiles p on p.id=r.user_id left join public.students s on s.id=p.id
         where lower(r.login_id)=lower(${id}) and p.activation_pending and p.archived_at is null and r.expires_at>now() and r.attempts<5 and r.code_hash is not null for update of p,r`);
         if (!person) return null;
@@ -310,6 +422,7 @@ export function registerRoster(api: Hono<ApiEnvironment>) {
             );
           return null;
         }
+        let recoveryCode: string | undefined;
         if (password) {
           if (password === id || password === code)
             throw new HTTPException(400, {
@@ -317,6 +430,8 @@ export function registerRoster(api: Hono<ApiEnvironment>) {
                 "Choose a password different from your ID and setup code",
             });
           const version = Number(person.session_version) + 1;
+          if (person.role === "faculty" && person.roster_managed)
+            recoveryCode = generateRecoveryCode();
           const updated = await adminClientOrThrow().auth.admin.updateUserById(
             String(person.id),
             {
@@ -336,7 +451,10 @@ export function registerRoster(api: Hono<ApiEnvironment>) {
             sql`update public.profiles set activation_pending=false,first_id_login_required=true,must_change_password=false,session_version=${version} where id=${person.id}`
           );
           await tx.execute(
-            sql`update public.roster_credentials set code_hash=null,expires_at=null where user_id=${person.id}`
+            sql`update public.roster_credentials set code_hash=null,expires_at=null,
+              recovery_code_hash=case when ${recoveryCode ?? null}::text is null then recovery_code_hash
+                else ${recoveryCode ? hashRecoveryCode(String(person.id), recoveryCode) : null} end
+              where user_id=${person.id}`
           );
           await audit(
             tx,
@@ -349,6 +467,7 @@ export function registerRoster(api: Hono<ApiEnvironment>) {
           name: person.full_name,
           course: person.course,
           year: person.year_level,
+          ...(recoveryCode ? { recovery_code: recoveryCode } : {}),
         };
       });
       if (!result) throw invalidCode();

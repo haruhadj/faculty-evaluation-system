@@ -66,6 +66,34 @@ test("activation confirms the roster record before setting a password and return
   ]);
 });
 
+test("faculty save a backup code after account activation", async ({
+  page,
+}) => {
+  const backupCode = "1234-5678-90AB-CDEF-1234-5678-90AB-CDEF";
+  await page.route("**/api/auth/activate", async route => {
+    const input = route.request().postDataJSON();
+    await route.fulfill({
+      json: {
+        name: "Faculty Member",
+        course: null,
+        year: null,
+        ...(input.password ? { recovery_code: backupCode } : {}),
+      },
+    });
+  });
+  await page.goto("/activate");
+  await page.getByLabel("Roster ID").fill("FAC-123");
+  await page.getByLabel("Private setup code").fill("setup-code");
+  await page.getByRole("button", { name: "Check setup code" }).click();
+  await page.getByLabel("Choose a password").fill("faculty-password");
+  await page.getByRole("button", { name: "Confirm and set password" }).click();
+  await expect(page.getByText(backupCode)).toBeVisible();
+  await page
+    .getByRole("button", { name: "I saved my code — continue to sign in" })
+    .click();
+  await expect(page).toHaveURL(/\/login$/);
+});
+
 test("sign-in feedback keeps the form controls in place", async ({ page }) => {
   await page.route("**/api/auth/id-login", route =>
     route.fulfill({
@@ -103,4 +131,49 @@ test("sign-in feedback keeps the form controls in place", async ({ page }) => {
     expect(Math.abs(after[i]!.y - before[i]!.y)).toBeLessThan(1);
     expect(Math.abs(after[i]!.width - before[i]!.width)).toBeLessThan(1);
   }
+});
+
+test("lets students reset a password with a backup code and save its replacement", async ({
+  page,
+}) => {
+  const replacementCode = "3A2B-4C5D-6E7F-8091-A2B3-C4D5-E6F7-8091";
+  let recoveryRequest: Record<string, string> | undefined;
+  await page.route("**/api/auth/recover", async route => {
+    recoveryRequest = route.request().postDataJSON();
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ success: true, recovery_code: replacementCode }),
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Forgot your password?" }).click();
+  await page.getByRole("button", { name: "Use a backup code" }).click();
+  await page.getByLabel("Student or faculty ID").fill("2026-2323");
+  await page
+    .getByLabel("Backup recovery code")
+    .fill("1234-5678-90AB-CDEF-1234-5678-90AB-CDEF");
+  await page
+    .getByLabel("New password", { exact: true })
+    .fill("private-student-password");
+  await page
+    .getByLabel("Confirm new password", { exact: true })
+    .fill("private-student-password");
+  await page.getByRole("button", { name: "Reset password" }).click();
+
+  await expect(
+    page.getByRole("heading", { name: "Save your backup code" })
+  ).toBeVisible();
+  await expect(page.getByText(replacementCode)).toBeVisible();
+  expect(recoveryRequest).toEqual({
+    id: "2026-2323",
+    code: "1234-5678-90AB-CDEF-1234-5678-90AB-CDEF",
+    password: "private-student-password",
+  });
+  await page
+    .getByRole("button", { name: "I saved my code — continue to sign in" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: /sign in to your workspace/i })
+  ).toBeVisible();
 });

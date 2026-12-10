@@ -9,19 +9,40 @@ import { Logo } from "@/features/app-shell/WorkspaceShell";
 import { useAuth } from "@/hooks/useAuth";
 
 export function LoginPage() {
-  const { signIn, signInWithGoogle, sendPasswordReset, loading, error } =
-    useAuth();
+  const {
+    signIn,
+    signInWithGoogle,
+    sendPasswordReset,
+    recoverRosterPassword,
+    loading,
+    error,
+  } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [forgotMode, setForgotMode] = useState(false);
+  const [backupRecoveryMode, setBackupRecoveryMode] = useState(false);
+  const [recoveryId, setRecoveryId] = useState("");
+  const [backupCode, setBackupCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [passwordConfirmation, setPasswordConfirmation] = useState("");
   const [resetSent, setResetSent] = useState(false);
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormError(null);
     try {
-      if (forgotMode) {
+      if (backupRecoveryMode) {
+        if (newPassword.length < 8) {
+          setFormError("Use a password with at least 8 characters.");
+          return;
+        }
+        if (newPassword !== passwordConfirmation) {
+          setFormError("Passwords do not match.");
+          return;
+        }
+        await recoverRosterPassword(recoveryId, backupCode, newPassword);
+      } else if (forgotMode) {
         await sendPasswordReset(email);
         setResetSent(true);
       } else {
@@ -31,7 +52,7 @@ export function LoginPage() {
       setFormError(
         cause instanceof Error
           ? cause.message
-          : forgotMode
+          : backupRecoveryMode || forgotMode
             ? "Password reset could not be requested"
             : "Sign in failed"
       );
@@ -40,12 +61,26 @@ export function LoginPage() {
 
   const showForgotPassword = () => {
     setForgotMode(true);
+    setBackupRecoveryMode(false);
     setResetSent(false);
+    setFormError(null);
+  };
+
+  const showBackupRecovery = () => {
+    setForgotMode(true);
+    setBackupRecoveryMode(true);
+    setResetSent(false);
+    setFormError(null);
+  };
+
+  const showEmailRecovery = () => {
+    setBackupRecoveryMode(false);
     setFormError(null);
   };
 
   const showSignIn = () => {
     setForgotMode(false);
+    setBackupRecoveryMode(false);
     setResetSent(false);
     setFormError(null);
   };
@@ -88,8 +123,8 @@ export function LoginPage() {
                 </h1>
                 <p className="login-copy mt-6 max-w-xl text-[14px] leading-7 text-brand-foreground/75 sm:text-[16px]">
                   A secure evaluation workspace for students to share thoughtful
-                  feedback, faculty to understand patterns, and administrators to
-                  improve the process.
+                  feedback, faculty to understand patterns, and administrators
+                  to improve the process.
                 </p>
               </div>
               <div className="relative z-10 mt-10 grid max-w-3xl grid-flow-dense divide-y divide-brand-foreground/15 border-y border-brand-foreground/15 text-brand-foreground/70 sm:mt-14 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
@@ -130,7 +165,9 @@ export function LoginPage() {
               </h2>
               <p className="mt-4 max-w-sm text-[13px] leading-6 text-muted-foreground sm:mt-5">
                 {forgotMode
-                  ? "For roster IDs, ask the admin for a recovery code. For email accounts, enter your address."
+                  ? backupRecoveryMode
+                    ? "Enter your roster ID, the backup code you saved during setup, and a new password. If you lost the code, sign in with linked Google or contact an administrator."
+                    : "Email accounts can request a reset link. Student and faculty accounts can reset with their saved backup code."
                   : "One secure space for student evaluations, faculty insights, and administrative review."}
               </p>
 
@@ -138,27 +175,101 @@ export function LoginPage() {
                 <div>
                   <label
                     className="block text-[11px] font-extrabold text-foreground"
-                    htmlFor="email"
+                    htmlFor={backupRecoveryMode ? "recovery-id" : "email"}
                   >
-                    {forgotMode
-                      ? "Email address"
-                      : "Email address or roster ID"}
+                    {backupRecoveryMode
+                      ? "Student or faculty ID"
+                      : forgotMode
+                        ? "Email address"
+                        : "Email address or roster ID"}
                   </label>
                   <input
-                    id="email"
-                    type={forgotMode ? "email" : "text"}
-                    autoComplete={forgotMode ? "email" : "username"}
+                    id={backupRecoveryMode ? "recovery-id" : "email"}
+                    type={forgotMode && !backupRecoveryMode ? "email" : "text"}
+                    autoComplete={
+                      backupRecoveryMode
+                        ? "username"
+                        : forgotMode
+                          ? "email"
+                          : "username"
+                    }
                     required
-                    value={email}
-                    onChange={event => setEmail(event.target.value)}
+                    value={backupRecoveryMode ? recoveryId : email}
+                    onChange={event =>
+                      backupRecoveryMode
+                        ? setRecoveryId(event.target.value)
+                        : setEmail(event.target.value)
+                    }
                     className="mt-2 h-12 w-full rounded-lg border border-input bg-background px-3 text-[14px] text-foreground outline-none placeholder:text-subtle focus:border-brand focus:ring-2 focus:ring-info-muted"
                     placeholder={
-                      forgotMode
-                        ? "Email address"
-                        : "Student ID, faculty ID, or email"
+                      backupRecoveryMode
+                        ? "Student or faculty ID"
+                        : forgotMode
+                          ? "Email address"
+                          : "Student ID, faculty ID, or email"
                     }
                   />
                 </div>
+                {backupRecoveryMode && (
+                  <>
+                    <div>
+                      <label
+                        className="block text-[11px] font-extrabold text-foreground"
+                        htmlFor="backup-code"
+                      >
+                        Backup recovery code
+                      </label>
+                      <input
+                        id="backup-code"
+                        type="text"
+                        autoComplete="one-time-code"
+                        autoCapitalize="characters"
+                        spellCheck={false}
+                        required
+                        value={backupCode}
+                        onChange={event => setBackupCode(event.target.value)}
+                        className="mt-2 h-12 w-full rounded-lg border border-input bg-background px-3 font-mono text-[14px] uppercase tracking-wider text-foreground outline-none focus:border-brand focus:ring-2 focus:ring-info-muted"
+                        placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        className="block text-[11px] font-extrabold text-foreground"
+                        htmlFor="recovery-new-password"
+                      >
+                        New password
+                      </label>
+                      <PasswordInput
+                        id="recovery-new-password"
+                        autoComplete="new-password"
+                        minLength={8}
+                        required
+                        value={newPassword}
+                        onChange={event => setNewPassword(event.target.value)}
+                        className="mt-2 h-12 w-full rounded-lg border border-input bg-background px-3 text-[14px] text-foreground outline-none focus:border-brand focus:ring-2 focus:ring-info-muted"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        className="block text-[11px] font-extrabold text-foreground"
+                        htmlFor="recovery-confirm-password"
+                      >
+                        Confirm new password
+                      </label>
+                      <PasswordInput
+                        id="recovery-confirm-password"
+                        autoComplete="new-password"
+                        minLength={8}
+                        required
+                        value={passwordConfirmation}
+                        onChange={event =>
+                          setPasswordConfirmation(event.target.value)
+                        }
+                        className="mt-2 h-12 w-full rounded-lg border border-input bg-background px-3 text-[14px] text-foreground outline-none focus:border-brand focus:ring-2 focus:ring-info-muted"
+                      />
+                    </div>
+                  </>
+                )}
                 {!forgotMode && (
                   <div>
                     <label
@@ -179,27 +290,25 @@ export function LoginPage() {
                 )}
               </div>
 
-              {((forgotMode && resetSent) || formError || error) && (
-                <div className="mt-4 space-y-4">
-                  {forgotMode && resetSent && (
-                    <p
-                      className="rounded-lg border border-success/40 bg-success-muted px-4 py-3 text-[12px] leading-5 text-success"
-                      role="status"
-                    >
-                      If this email belongs to a configured account, a password
-                      reset link is on its way.
-                    </p>
-                  )}
-                  {(formError || error) && (
-                    <p
-                      role="alert"
-                      className="rounded-lg border border-destructive/40 bg-destructive-muted px-4 py-3 text-[12px] leading-5 text-destructive"
-                    >
-                      {formError || error}
-                    </p>
-                  )}
-                </div>
-              )}
+              <div className="mt-4 min-h-20 space-y-4">
+                {forgotMode && resetSent && (
+                  <p
+                    className="rounded-lg border border-success/40 bg-success-muted px-4 py-3 text-[12px] leading-5 text-success"
+                    role="status"
+                  >
+                    If this email belongs to a configured account, a password
+                    reset link is on its way.
+                  </p>
+                )}
+                {(formError || error) && (
+                  <p
+                    role="alert"
+                    className="rounded-lg border border-destructive/40 bg-destructive-muted px-4 py-3 text-[12px] leading-5 text-destructive"
+                  >
+                    {formError || error}
+                  </p>
+                )}
+              </div>
 
               <Button
                 type="submit"
@@ -207,13 +316,30 @@ export function LoginPage() {
                 className="mt-6 h-12 w-full rounded-lg bg-[#1747cb] text-[14px] font-semibold text-white transition-colors hover:bg-[#1239a3] active:bg-[#102f86] focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-60"
               >
                 {loading
-                  ? forgotMode
-                    ? "Sending reset link…"
-                    : "Signing in…"
-                  : forgotMode
-                    ? "Send reset link"
-                    : "Sign in"}
+                  ? backupRecoveryMode
+                    ? "Resetting password…"
+                    : forgotMode
+                      ? "Sending reset link…"
+                      : "Signing in…"
+                  : backupRecoveryMode
+                    ? "Reset password"
+                    : forgotMode
+                      ? "Send reset link"
+                      : "Sign in"}
               </Button>
+              {forgotMode && !resetSent && (
+                <button
+                  type="button"
+                  onClick={
+                    backupRecoveryMode ? showEmailRecovery : showBackupRecovery
+                  }
+                  className="mt-4 w-full text-center text-[12px] font-bold text-info underline decoration-info/35 underline-offset-4 hover:text-brand"
+                >
+                  {backupRecoveryMode
+                    ? "Use email reset instead"
+                    : "Use a backup code"}
+                </button>
+              )}
               {!forgotMode && (
                 <Button
                   type="button"
@@ -256,6 +382,73 @@ export function LoginPage() {
   );
 }
 
+export function BackupRecoveryCodePage({
+  code,
+  loading = false,
+  onContinue,
+}: {
+  code: string;
+  loading?: boolean;
+  onContinue: () => void;
+}) {
+  const [copyStatus, setCopyStatus] = useState("Copy code");
+  const [copyError, setCopyError] = useState<string | null>(null);
+
+  const copyCode = async () => {
+    setCopyError(null);
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopyStatus("Copied");
+    } catch {
+      setCopyError(
+        "Copy was unavailable. Select the code and copy it manually."
+      );
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-primary p-4 text-primary-foreground sm:p-8">
+      <div className="mx-auto flex min-h-[calc(100vh-32px)] max-w-xl flex-col justify-center bg-background p-6 text-foreground shadow-[0_24px_80px_rgba(0,0,0,0.2)] sm:min-h-[calc(100vh-64px)] sm:p-10">
+        <div className="flex items-center justify-between gap-4">
+          <Logo href="/login" />
+          <ThemeToggle />
+        </div>
+        <section className="mt-10 border-t-4 border-accent bg-card p-6 shadow-[0_18px_40px_rgba(32,61,64,0.08)] sm:p-8">
+          <h1 className="font-display text-[29px]">Save your backup code</h1>
+          <p className="mt-3 text-[13px] leading-6 text-muted-foreground">
+            Keep this code somewhere private. It can reset your password once.
+            When you use it, you will be given a replacement code.
+          </p>
+          <code className="mt-6 block break-all rounded-lg border border-border bg-background px-4 py-4 text-center font-mono text-[15px] font-bold tracking-wider">
+            {code}
+          </code>
+          {copyError && (
+            <p className="mt-3 text-[12px] text-destructive" role="alert">
+              {copyError}
+            </p>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void copyCode()}
+            className="mt-4 h-11 w-full"
+          >
+            {copyStatus}
+          </Button>
+          <Button
+            type="button"
+            onClick={onContinue}
+            disabled={loading}
+            className="mt-3 h-11 w-full"
+          >
+            I saved my code — continue to sign in
+          </Button>
+        </section>
+      </div>
+    </div>
+  );
+}
+
 export function ResetPasswordPage() {
   const { updatePassword, loading, error, mustChangePassword } = useAuth();
   const [password, setPassword] = useState("");
@@ -275,8 +468,8 @@ export function ResetPasswordPage() {
       return;
     }
     try {
-      const signInRequired = await updatePassword(password);
-      if (signInRequired) setUpdated(true);
+      const result = await updatePassword(password);
+      if (result.signInRequired && !result.recoveryCode) setUpdated(true);
     } catch (cause) {
       setFormError(
         cause instanceof Error ? cause.message : "Password update failed"

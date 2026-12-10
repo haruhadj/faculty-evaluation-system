@@ -3,8 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   authenticate: vi.fn(),
   createAdminClient: vi.fn(),
+  getDb: vi.fn(),
 }));
 vi.mock("./supabase", () => mocks);
+vi.mock("./db", async importOriginal => ({
+  ...(await importOriginal<typeof import("./db")>()),
+  getDb: mocks.getDb,
+}));
 import { api } from "./app";
 
 const userId = "00000000-0000-4000-8000-000000000001";
@@ -23,6 +28,7 @@ function request(path: string, method = "GET", body?: unknown) {
 describe("live password-change gate", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    mocks.getDb.mockReturnValue({ execute: vi.fn().mockResolvedValue([]) });
     mocks.authenticate.mockResolvedValue({
       user: { id: userId, email: "student@example.test" },
       profile: {

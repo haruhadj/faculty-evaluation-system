@@ -16,7 +16,11 @@ import { EvaluationMonitor } from "@/features/admin/EvaluationMonitor";
 import { PerformanceReports } from "@/features/admin/PerformanceReports";
 import { FacultyPerformanceReport } from "@/features/admin/FacultyPerformanceReport";
 import { FacultyDashboard } from "@/features/faculty/FacultyDashboard";
-import { LoginPage, ResetPasswordPage } from "@/features/auth/AuthScreens";
+import {
+  BackupRecoveryCodePage,
+  LoginPage,
+  ResetPasswordPage,
+} from "@/features/auth/AuthScreens";
 import {
   EvaluationConnected,
   StudentDashboardConnected,
@@ -86,6 +90,8 @@ function WorkspaceRouteContent({
     initializing,
     loading,
     recoveryMode,
+    backupRecoveryCode,
+    dismissBackupRecoveryCode,
     mustChangePassword,
     error,
     refreshProfile,
@@ -104,7 +110,7 @@ function WorkspaceRouteContent({
   }
 
   useEffect(() => {
-    if (initializing || recoveryMode) return;
+    if (initializing || recoveryMode || backupRecoveryCode) return;
 
     if (!session) {
       if (!isAuthenticationPage) {
@@ -127,12 +133,21 @@ function WorkspaceRouteContent({
     isAuthenticationPage,
     page,
     profile,
+    backupRecoveryCode,
     recoveryMode,
     requiredRole,
     router,
     session,
   ]);
 
+  if (backupRecoveryCode)
+    return (
+      <BackupRecoveryCodePage
+        code={backupRecoveryCode}
+        loading={loading}
+        onContinue={dismissBackupRecoveryCode}
+      />
+    );
   if (recoveryMode || mustChangePassword) return <ResetPasswordPage />;
   if (session && !profile) {
     if (initializing || loading) return <WorkspaceFrameLoading />;

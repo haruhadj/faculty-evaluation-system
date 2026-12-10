@@ -13,7 +13,12 @@ export type ApiVariables = {
 export type ApiEnvironment = { Variables: ApiVariables };
 export type ApiContext = Context<ApiEnvironment>;
 
-const publicPaths = new Set(["/health", "/auth/id-login", "/auth/activate"]);
+const publicPaths = new Set([
+  "/health",
+  "/auth/id-login",
+  "/auth/activate",
+  "/auth/recover",
+]);
 
 export function registerAuthentication(api: Hono<ApiEnvironment>) {
   api.use("*", async (context, next) => {

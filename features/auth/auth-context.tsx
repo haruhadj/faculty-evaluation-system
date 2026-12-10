@@ -28,6 +28,7 @@ export type AuthContextValue = {
   loading: boolean;
   error: string | null;
   recoveryMode: boolean;
+  backupRecoveryCode: string | null;
   mustChangePassword: boolean;
   googleIdentity: GoogleIdentity | null;
   signIn: (email: string, password: string) => Promise<void>;
@@ -35,7 +36,16 @@ export type AuthContextValue = {
   linkGoogleIdentity: () => Promise<void>;
   unlinkGoogleIdentity: () => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
-  updatePassword: (password: string) => Promise<boolean>;
+  recoverRosterPassword: (
+    id: string,
+    code: string,
+    password: string
+  ) => Promise<void>;
+  updatePassword: (password: string) => Promise<{
+    signInRequired: boolean;
+    recoveryCode?: string;
+  }>;
+  dismissBackupRecoveryCode: () => void;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 };
@@ -96,6 +106,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [recoveryMode, setRecoveryMode] = useState(false);
+  const [backupRecoveryCode, setBackupRecoveryCode] = useState<string | null>(
+    null
+  );
   const [mustChangePassword, setMustChangePassword] = useState(false);
   const [googleIdentity, setGoogleIdentity] = useState<GoogleIdentity | null>(
     null
@@ -328,6 +341,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const recoverRosterPassword = useCallback(
+    async (id: string, code: string, password: string) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const result = await api<{ recovery_code: string }>("/auth/recover", {
+          method: "POST",
+          body: JSON.stringify({ id, code, password }),
+        });
+        setBackupRecoveryCode(result.recovery_code);
+      } catch (cause) {
+        setError(getErrorMessage(cause, "Password recovery failed"));
+        throw cause;
+      } finally {
+        setLoading(false);
+      }
+    },
+    []
+  );
+
   const refreshProfile = useCallback(async () => {
     if (!session) return;
 
@@ -347,14 +380,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setError(null);
 
       try {
-        const result = await api<{ sign_out_required: boolean }>(
-          "/auth/password",
-          {
-            method: "PATCH",
-            body: JSON.stringify({ password }),
-          }
-        );
+        const result = await api<{
+          sign_out_required: boolean;
+          recovery_code?: string;
+        }>("/auth/password", {
+          method: "PATCH",
+          body: JSON.stringify({ password }),
+        });
         if (result.sign_out_required) {
+          if (result.recovery_code) {
+            setBackupRecoveryCode(result.recovery_code);
+          }
           const signedOut = await supabase.auth.signOut({ scope: "global" });
           if (
             signedOut.error &&
@@ -366,12 +402,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
           await loadProfile(null);
           setRecoveryMode(false);
-          return true;
+          return {
+            signInRequired: true,
+            ...(result.recovery_code
+              ? { recoveryCode: result.recovery_code }
+              : {}),
+          };
         }
 
         await refreshProfile();
         setRecoveryMode(false);
-        return false;
+        return { signInRequired: false };
       } catch (cause) {
         setError(getErrorMessage(cause, "Password could not be changed"));
         throw cause;
@@ -388,6 +429,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setRecoveryMode(false);
   }, [loadProfile]);
 
+  const dismissBackupRecoveryCode = useCallback(() => {
+    setBackupRecoveryCode(null);
+  }, []);
+
   const value = useMemo(
     () => ({
       session,
@@ -396,6 +441,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       error,
       recoveryMode,
+      backupRecoveryCode,
       mustChangePassword,
       googleIdentity,
       signIn,
@@ -403,7 +449,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       linkGoogleIdentity,
       unlinkGoogleIdentity,
       sendPasswordReset,
+      recoverRosterPassword,
       updatePassword,
+      dismissBackupRecoveryCode,
       signOut,
       refreshProfile,
     }),
@@ -414,6 +462,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       error,
       recoveryMode,
+      backupRecoveryCode,
       mustChangePassword,
       googleIdentity,
       signIn,
@@ -421,7 +470,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       linkGoogleIdentity,
       unlinkGoogleIdentity,
       sendPasswordReset,
+      recoverRosterPassword,
       updatePassword,
+      dismissBackupRecoveryCode,
       signOut,
       refreshProfile,
     ]

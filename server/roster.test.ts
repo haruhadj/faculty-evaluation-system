@@ -7,7 +7,11 @@ import type { SQL } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeAll, afterAll, expect, it, vi } from "vitest";
 import type { ApiEnvironment } from "./http";
-import { registerRoster } from "./roster";
+import {
+  generateRecoveryCode,
+  hashRecoveryCode,
+  registerRoster,
+} from "./roster";
 
 const mocks = vi.hoisted(() => ({
   getDb: vi.fn(),
@@ -260,4 +264,148 @@ it("allows a pending student to sign in using their student ID and requires a pa
       )
     ).rows
   ).toEqual([{ activation_pending: false, must_change_password: true }]);
+});
+
+it("allows one-time student password recovery and rotates the backup code", async () => {
+  const id = randomUUID();
+  const loginId = "REC-" + randomUUID().slice(0, 8);
+  const firstCode = generateRecoveryCode();
+  await db.query("insert into auth.users(id) values ($1)", [id]);
+  await db.query(
+    "insert into public.profiles(id,full_name,role,roster_managed) values ($1,'Recovery Student','student',true)",
+    [id]
+  );
+  await db.query(
+    "insert into public.students(id,student_number,course,year_level) values ($1,$2,'Science',1)",
+    [id, loginId]
+  );
+  await db.query(
+    "update public.roster_credentials set recovery_code_hash=$2 where user_id=$1",
+    [id, hashRecoveryCode(id, firstCode)]
+  );
+  await db.query("insert into auth.sessions(id,user_id) values ($1,$2)", [
+    randomUUID(),
+    id,
+  ]);
+
+  const updateUserById = vi.fn().mockResolvedValue({ error: null });
+  mocks.admin.mockReturnValue({ auth: { admin: { updateUserById } } });
+  const firstRecovery = await post("/auth/recover", {
+    id: loginId,
+    code: firstCode,
+    password: "new-student-password-1",
+  });
+  expect(firstRecovery.status).toBe(200);
+  const firstResult = await firstRecovery.json();
+  expect(firstResult.recovery_code).toMatch(/^(?:[A-F0-9]{4}-){7}[A-F0-9]{4}$/);
+  expect(
+    (
+      await db.query(
+        "select recovery_code_hash from public.roster_credentials where user_id=$1",
+        [id]
+      )
+    ).rows
+  ).toEqual([
+    {
+      recovery_code_hash: hashRecoveryCode(id, firstResult.recovery_code),
+    },
+  ]);
+  expect(
+    (await db.query("select id from auth.sessions where user_id=$1", [id])).rows
+  ).toHaveLength(0);
+  expect(
+    (
+      await db.query(
+        "select session_version from public.profiles where id=$1",
+        [id]
+      )
+    ).rows
+  ).toEqual([{ session_version: 1 }]);
+  expect(updateUserById).toHaveBeenCalledWith(id, {
+    password: "new-student-password-1",
+    app_metadata: { session_version: 1 },
+  });
+
+  expect(
+    (
+      await post("/auth/recover", {
+        id: loginId,
+        code: firstCode,
+        password: "new-student-password-2",
+      })
+    ).status
+  ).toBe(400);
+
+  const secondRecovery = await post("/auth/recover", {
+    id: loginId,
+    code: firstResult.recovery_code,
+    password: "new-student-password-2",
+  });
+  expect(secondRecovery.status).toBe(200);
+  expect(updateUserById).toHaveBeenCalledTimes(2);
+});
+
+it("issues a faculty backup code at activation and rotates it during recovery", async () => {
+  const id = randomUUID();
+  const loginId = "FAC-" + randomUUID().slice(0, 8);
+  await db.query("insert into auth.users(id) values ($1)", [id]);
+  await db.query(
+    "insert into public.profiles(id,full_name,role,roster_managed,activation_pending) values ($1,'Faculty Member','faculty',true,true)",
+    [id]
+  );
+  await db.query(
+    "insert into public.faculty(id,employee_number,department,position,programs) values ($1,$2,'','',array[]::text[])",
+    [id, loginId]
+  );
+  const updateUserById = vi.fn().mockResolvedValue({ error: null });
+  mocks.admin.mockReturnValue({ auth: { admin: { updateUserById } } });
+  const issued = await post("/roster/codes", { ids: [id], recovery: false });
+  expect(issued.status).toBe(200);
+  const setupCode = (await issued.json()).slips[0].code;
+  const preview = await post("/auth/activate", {
+    id: loginId,
+    code: setupCode,
+  });
+  expect((await preview.json()).recovery_code).toBeUndefined();
+  const activated = await post("/auth/activate", {
+    id: loginId,
+    code: setupCode,
+    password: "faculty-password-1",
+  });
+  expect(activated.status).toBe(200);
+  const backupCode = (await activated.json()).recovery_code;
+  expect(backupCode).toMatch(/^(?:[A-F0-9]{4}-){7}[A-F0-9]{4}$/);
+  await db.query("insert into auth.sessions(id,user_id) values ($1,$2)", [
+    randomUUID(),
+    id,
+  ]);
+  const recovered = await post("/auth/recover", {
+    id: loginId,
+    code: backupCode,
+    password: "faculty-password-2",
+  });
+  expect(recovered.status).toBe(200);
+  const replacement = (await recovered.json()).recovery_code;
+  expect(replacement).not.toBe(backupCode);
+  expect(
+    (await db.query("select id from auth.sessions where user_id=$1", [id])).rows
+  ).toHaveLength(0);
+  expect(
+    (
+      await post("/auth/recover", {
+        id: loginId,
+        code: backupCode,
+        password: "faculty-password-3",
+      })
+    ).status
+  ).toBe(400);
+  expect(
+    (
+      await post("/auth/recover", {
+        id: loginId,
+        code: replacement,
+        password: "faculty-password-3",
+      })
+    ).status
+  ).toBe(200);
 });

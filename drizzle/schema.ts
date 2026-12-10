@@ -52,6 +52,7 @@ export const rosterCredentials = pgTable(
     loginId: text("login_id").notNull(),
     codeHash: text("code_hash"),
     expiresAt: timestamp("expires_at", { withTimezone: true }),
+    recoveryCodeHash: text("recovery_code_hash"),
     attempts: integer("attempts").notNull().default(0),
   },
   table => [uniqueIndex("roster_login_unique").on(sql`lower(${table.loginId})`)]

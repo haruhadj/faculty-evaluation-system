@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
+import { BackupRecoveryCodePage } from "@/features/auth/AuthScreens";
 
 export default function ActivatePage() {
   const [person, setPerson] = useState<{
@@ -10,9 +11,17 @@ export default function ActivatePage() {
     year: number | null;
   } | null>(null);
   const [error, setError] = useState("");
+  const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
+  if (recoveryCode)
+    return (
+      <BackupRecoveryCodePage
+        code={recoveryCode}
+        onContinue={() => window.location.assign("/login")}
+      />
+    );
   return (
     <main className="mx-auto max-w-md p-6">
       <h1 className="text-2xl font-bold">Activate your account</h1>
@@ -30,11 +39,15 @@ export default function ActivatePage() {
           setError("");
           setBusy(true);
           try {
-            const result = await api<NonNullable<typeof person>>(
-              "/auth/activate",
-              { method: "POST", body: JSON.stringify(Object.fromEntries(data)) }
-            );
-            if (person) window.location.assign("/login");
+            const result = await api<
+              NonNullable<typeof person> & { recovery_code?: string }
+            >("/auth/activate", {
+              method: "POST",
+              body: JSON.stringify(Object.fromEntries(data)),
+            });
+            if (person && result.recovery_code)
+              setRecoveryCode(result.recovery_code);
+            else if (person) window.location.assign("/login");
             else setPerson(result);
           } catch (cause) {
             setError(

@@ -61,7 +61,7 @@ const sections: DocumentationSection[] = [
     group: "Start here",
     description: "The shortest path from sign-in to a completed task.",
     keywords:
-      "sign in login password reset theme account settings navigation quick start",
+      "sign in login password reset backup code student recovery theme account settings navigation quick start",
     icon: ArrowRight,
   },
   {
@@ -118,7 +118,7 @@ const sections: DocumentationSection[] = [
     description:
       "Account access, confidentiality, prototype data, and accessibility.",
     keywords:
-      "account password reset settings sign out privacy confidential aggregate prototype security accessibility",
+      "account password reset backup code student recovery settings sign out privacy confidential aggregate prototype security accessibility",
     icon: ShieldCheck,
   },
   {
@@ -360,9 +360,9 @@ function DocumentationContent({
             <ol className="space-y-5 rounded-xl border border-border bg-card p-5 sm:p-6">
               <Step number="1" title="Sign in with the account you were given">
                 Students use their student ID as the username and initial
-                password, then choose a new password. Faculty can activate with
-                a private setup code. Administrators sign in with their email
-                and password.
+                password, choose a new password, and save the backup code shown
+                during setup. Faculty can activate with a private setup code.
+                Administrators sign in with their email and password.
               </Step>
               <Step number="2" title="Confirm your portal">
                 Your role determines the workspace you see. Administrators have
@@ -757,8 +757,13 @@ function DocumentationContent({
                   <span className="font-extrabold text-foreground">
                     Password reset:
                   </span>{" "}
-                  Students and faculty can ask an administrator for a recovery
-                  code. Email-based accounts can request a reset link from the
+                  Students and faculty can use their private backup code from
+                  the sign-in page to reset a forgotten password. Each use
+                  provides a replacement code. If they lose the code, they can
+                  sign in with linked Google or ask an administrator for a
+                  recovery code. Anyone with an active roster account but no
+                  backup code can change their password in Account actions to
+                  receive one. Email accounts can request a reset link from the
                   sign-in page.
                 </li>
                 <li>
@@ -829,7 +834,7 @@ function DocumentationContent({
             {[
               [
                 "I cannot sign in.",
-                "Check your student or faculty ID and password. For roster accounts, ask an administrator for a recovery code. Email-based accounts can use Forgot your password? Never share your password with support.",
+                "Check your student or faculty ID and password. Use your backup code from Forgot your password?; each reset gives you a replacement. If you have lost it, sign in with linked Google or ask an administrator for a recovery code. Email-based accounts can request a reset link. Never share your password with support.",
               ],
               [
                 "The page keeps loading.",

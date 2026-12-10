@@ -39,7 +39,11 @@ import {
 } from "./http";
 import { isLegacySchemaError } from "./schema-compat";
 
-import { registerRoster } from "./roster";
+import {
+  generateRecoveryCode,
+  hashRecoveryCode,
+  registerRoster,
+} from "./roster";
 
 export const api = new Hono<ApiEnvironment>();
 
@@ -62,10 +66,12 @@ api.patch("/auth/password", zValidator("json", passwordSchema), async c => {
   const admin = adminClientOrThrow();
   const id = c.get("user").id;
   const password = c.req.valid("json").password;
-  if (
-    c.get("profile").role === "student" &&
-    c.get("profile").must_change_password
-  ) {
+  let recoveryCode: string | undefined;
+  let recoveryCodeHash: string | undefined;
+  const profile = c.get("profile");
+  const needsPasswordSetup =
+    profile.role === "student" && profile.must_change_password;
+  if (needsPasswordSetup) {
     const { data: student, error } = await admin
       .from("students")
       .select("student_number")
@@ -83,8 +89,33 @@ api.patch("/auth/password", zValidator("json", passwordSchema), async c => {
         message: "Choose a password different from your student ID.",
       });
   }
-  await changePassword(admin, id, password);
-  return c.json({ success: true, sign_out_required: true });
+
+  if (profile.role === "student" || profile.role === "faculty") {
+    const db = getDb();
+    if (!db)
+      throw new HTTPException(503, {
+        message: "Recovery code storage is unavailable. Try again.",
+      });
+    const [rosterAccount] =
+      await db.execute(sql`select r.user_id,r.recovery_code_hash
+        from public.roster_credentials r
+        join public.profiles p on p.id=r.user_id
+        where p.id=${id} and p.roster_managed and p.role in ('student','faculty')`);
+    if (
+      rosterAccount &&
+      (needsPasswordSetup || !rosterAccount.recovery_code_hash)
+    ) {
+      recoveryCode = generateRecoveryCode();
+      recoveryCodeHash = hashRecoveryCode(id, recoveryCode);
+    }
+  }
+  await changePassword(admin, id, password, recoveryCodeHash);
+  c.header("Cache-Control", "no-store");
+  return c.json({
+    success: true,
+    sign_out_required: true,
+    ...(recoveryCode ? { recovery_code: recoveryCode } : {}),
+  });
 });
 api.put("/auth/identity-state", async c => {
   const googleIdentity = getGoogleIdentity(c.get("user"));

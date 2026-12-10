@@ -16,11 +16,10 @@ function client({ conflict = false, authFailure = false } = {}) {
         : { data: { id: "user" }, error: null },
   };
   const update = vi.fn(() => updated);
-  const updateUserById = vi
-    .fn()
-    .mockResolvedValue({
-      error: authFailure ? { message: "Service unavailable" } : null,
-    });
+  const recoveryUpdate = vi.fn(() => updated);
+  const updateUserById = vi.fn().mockResolvedValue({
+    error: authFailure ? { message: "Service unavailable" } : null,
+  });
   const admin = {
     auth: {
       admin: {
@@ -33,9 +32,17 @@ function client({ conflict = false, authFailure = false } = {}) {
         updateUserById,
       },
     },
-    from: () => ({ select: () => selected, update }),
+    from: (table: string) => ({
+      select: () => selected,
+      update: table === "roster_credentials" ? recoveryUpdate : update,
+    }),
   };
-  return { admin: admin as unknown as SupabaseClient, update, updateUserById };
+  return {
+    admin: admin as unknown as SupabaseClient,
+    update,
+    updateUserById,
+    recoveryUpdate,
+  };
 }
 
 describe("password changes", () => {
@@ -49,6 +56,20 @@ describe("password changes", () => {
     expect(updateUserById).toHaveBeenCalledWith("user", {
       password: "New-private-password!",
       app_metadata: { provider: "email", session_version: 4 },
+    });
+    expect(update).toHaveBeenNthCalledWith(2, { must_change_password: false });
+  });
+  it("stores the new backup-code hash before completing first-time setup", async () => {
+    const { admin, update, recoveryUpdate } = client();
+    await changePassword(
+      admin,
+      "user",
+      "New-private-password!",
+      "hashed-backup-code"
+    );
+
+    expect(recoveryUpdate).toHaveBeenCalledWith({
+      recovery_code_hash: "hashed-backup-code",
     });
     expect(update).toHaveBeenNthCalledWith(2, { must_change_password: false });
   });

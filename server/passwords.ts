@@ -4,7 +4,8 @@ import { HTTPException } from "hono/http-exception";
 export async function changePassword(
   admin: SupabaseClient,
   id: string,
-  password: string
+  password: string,
+  recoveryCodeHash?: string
 ) {
   const [account, profile] = await Promise.all([
     admin.auth.admin.getUserById(id),
@@ -44,6 +45,20 @@ export async function changePassword(
       message:
         "The password could not be changed. The account remains restricted; ask an administrator to retry the reset.",
     });
+  }
+
+  if (recoveryCodeHash) {
+    const recoveryCode = await admin
+      .from("roster_credentials")
+      .update({ recovery_code_hash: recoveryCodeHash })
+      .eq("user_id", id)
+      .select("user_id")
+      .single();
+    if (recoveryCode.error || !recoveryCode.data)
+      throw new HTTPException(503, {
+        message:
+          "Your recovery code could not be saved. The account remains restricted; ask an administrator to retry the reset.",
+      });
   }
 
   const cleared = await admin
