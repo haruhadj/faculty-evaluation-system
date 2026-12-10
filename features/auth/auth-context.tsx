@@ -220,15 +220,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setError(null);
       setRecoveryMode(false);
 
-      const { data, error: signInError } =
-        await supabase.auth.signInWithPassword({ email, password });
-      if (signInError) {
+      try {
+        const identifier = email.trim();
+        let result;
+        if (identifier.includes("@")) {
+          result = await supabase.auth.signInWithPassword({
+            email: identifier,
+            password,
+          });
+        } else {
+          const response = await fetch("/api/auth/id-login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: identifier, password }),
+          });
+          const body = await response.json();
+          if (!response.ok) throw new Error(body.message ?? "Sign-in failed");
+          result = await supabase.auth.setSession(body);
+        }
+        if (result.error) throw result.error;
+        await loadProfile(result.data.session);
+      } catch (cause) {
         setLoading(false);
-        setError(signInError.message);
-        throw signInError;
+        setError(cause instanceof Error ? cause.message : "Sign-in failed");
+        throw cause;
       }
-
-      await loadProfile(data.session);
     },
     [loadProfile]
   );
@@ -290,6 +306,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [session, syncGoogleIdentity]);
 
   const sendPasswordReset = useCallback(async (email: string) => {
+    if (email.trim().toLowerCase().endsWith("@accounts.invalid")) return;
     setLoading(true);
     setError(null);
 

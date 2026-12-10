@@ -15,6 +15,7 @@ import {
   CredentialActions,
   DeleteAccount,
 } from "@/features/admin/Administration";
+import { RosterCodes } from "./RosterCodes";
 import { PersonEditor } from "@/features/admin/PersonEditor";
 import { StudentImport } from "@/features/admin/StudentImport";
 import { api } from "@/lib/api";
@@ -43,6 +44,8 @@ type Student = {
   profile: {
     full_name: string;
     archived_at: string | null;
+    activation_pending?: boolean;
+    roster_managed?: boolean;
   };
 };
 
@@ -155,6 +158,9 @@ export function StudentDirectory() {
             </div>
             <div className="flex flex-wrap gap-2 sm:justify-end">
               <StudentImport />
+              {course && yearLevel && (
+                <RosterCodes course={course} yearLevel={Number(yearLevel)} />
+              )}
               <PersonEditor type="students" />
             </div>
           </div>
@@ -371,7 +377,11 @@ export function StudentDirectory() {
                         <span
                           className={`inline-flex rounded-full px-2.5 py-1 text-[9px] font-extrabold ${student.profile.archived_at ? "bg-muted text-subtle" : "bg-success-muted text-success"}`}
                         >
-                          {student.profile.archived_at ? "Archived" : "Active"}
+                          {student.profile.archived_at
+                            ? "Archived"
+                            : student.profile.activation_pending
+                              ? "Awaiting activation"
+                              : "Active"}
                         </span>
                       </td>
                       <td className="px-5 py-4">
@@ -386,11 +396,19 @@ export function StudentDirectory() {
                               yearLevel: String(student.year_level),
                             }}
                           />
-                          <CredentialActions
-                            id={student.id}
-                            archived={Boolean(student.profile.archived_at)}
-                            compact
-                          />
+                          {!student.profile.archived_at && (
+                            <RosterCodes
+                              ids={[student.id]}
+                              recovery={!student.profile.activation_pending}
+                            />
+                          )}
+                          {!student.profile.roster_managed && (
+                            <CredentialActions
+                              id={student.id}
+                              archived={Boolean(student.profile.archived_at)}
+                              compact
+                            />
+                          )}
                           <DeleteAccount
                             id={student.id}
                             name={student.profile.full_name}

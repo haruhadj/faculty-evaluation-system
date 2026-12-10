@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Papa from "papaparse";
 import { useQueryClient } from "@tanstack/react-query";
-import { createStudentSchema } from "@shared/schemas";
+import { rosterStudentSchema } from "@shared/schemas";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import {
@@ -47,32 +47,57 @@ export function StudentImport() {
         setError("Import at most 100 students at a time.");
         return;
       }
-      const emails = new Set<string>(),
-        numbers = new Set<string>();
-      setRows(
-        parsed.data.map(input => {
-          const result = createStudentSchema.safeParse(input);
-          const email = input.email?.trim().toLowerCase(),
-            number = input.studentNumber?.trim();
-          const duplicate = emails.has(email) || numbers.has(number);
-          emails.add(email);
-          numbers.add(number);
-          return {
-            input,
-            error: !result.success
-              ? result.error.issues
-                  .map(i => `${String(i.path[0])}: ${i.message}`)
-                  .join("; ")
-              : duplicate
-                ? "Duplicate email or student number in this file"
-                : "",
-            valid: result.success && !duplicate,
-            sent: false,
-          };
-        })
+      const numbers = new Set<string>();
+      const preview = parsed.data.map(input => {
+        const result = rosterStudentSchema.safeParse(input);
+        const number = input.studentNumber?.trim().toLowerCase();
+        const duplicate = numbers.has(number);
+        numbers.add(number);
+        return {
+          input,
+          error: !result.success
+            ? result.error.issues
+                .map(i => `${String(i.path[0])}: ${i.message}`)
+                .join("; ")
+            : duplicate
+              ? "Duplicate student number in this file"
+              : "",
+          valid: result.success && !duplicate,
+          sent: false,
+        };
+      });
+      const valid = preview.filter(row => row.valid);
+      if (valid.length) {
+        const results = await api<
+          { id: string; status: "existing" | "new" | "conflict" }[]
+        >("/roster/preview", {
+          method: "POST",
+          body: JSON.stringify(
+            valid.map(row => rosterStudentSchema.parse(row.input))
+          ),
+        });
+        const statuses = new Map(
+          results.map(result => [result.id, result.status])
+        );
+        for (const row of valid) {
+          const status = statuses.get(row.input.studentNumber.trim());
+          if (status === "existing") {
+            row.valid = false;
+            row.error = "Already on roster";
+          }
+          if (status === "conflict") {
+            row.valid = false;
+            row.error = "ID already belongs to a different roster entry";
+          }
+        }
+      }
+      setRows(preview);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "The CSV could not be previewed."
       );
-    } catch {
-      setError("The CSV could not be read. Choose the file again.");
     } finally {
       setReading(false);
     }
@@ -83,9 +108,12 @@ export function StudentImport() {
     for (let i = 0; i < next.length; i++) {
       if (next[i].sent || !next[i].valid) continue;
       try {
-        await api("/students", {
+        await api("/roster", {
           method: "POST",
-          body: JSON.stringify(createStudentSchema.parse(next[i].input)),
+          body: JSON.stringify({
+            ...rosterStudentSchema.parse(next[i].input),
+            role: "student",
+          }),
         });
         next[i] = { ...next[i], sent: true, error: "" };
       } catch (cause) {
@@ -119,16 +147,14 @@ export function StudentImport() {
         <DialogHeader>
           <DialogTitle>Import students</DialogTitle>
           <DialogDescription>
-            Review up to 100 students. Confirming sends email invitations for
-            valid rows. To create a copyable temporary password, use Add student
-            instead. Year level must be a whole number from 1 to 4. Successfully
-            imported rows will not be retried.
+            Review up to 100 students. Existing matching entries are kept. Year
+            level must be from 1 to 4.
           </DialogDescription>
         </DialogHeader>
         <a
           className="text-sm underline"
           download="students-template.csv"
-          href={`data:text/csv;charset=utf-8,${encodeURIComponent("fullName,email,studentNumber,course,yearLevel\n")}`}
+          href={`data:text/csv;charset=utf-8,${encodeURIComponent("fullName,studentNumber,course,yearLevel\n")}`}
         >
           Download CSV template
         </a>
@@ -159,7 +185,7 @@ export function StudentImport() {
             ? "Reading CSV…"
             : busy
               ? "Importing…"
-              : "Confirm import / retry and send invitations"}
+              : "Confirm import / retry"}
         </Button>
       </DialogContent>
     </Dialog>

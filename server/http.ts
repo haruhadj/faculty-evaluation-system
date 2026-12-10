@@ -13,12 +13,13 @@ export type ApiVariables = {
 export type ApiEnvironment = { Variables: ApiVariables };
 export type ApiContext = Context<ApiEnvironment>;
 
-const publicPaths = new Set(["/health"]);
+const publicPaths = new Set(["/health", "/auth/id-login", "/auth/activate"]);
 
 export function registerAuthentication(api: Hono<ApiEnvironment>) {
   api.use("*", async (context, next) => {
     context.header("Cache-Control", "private, no-store");
-    if (publicPaths.has(context.req.path)) {
+    const requestPath = context.req.path.replace(/^\/api(?=\/)/, "");
+    if (publicPaths.has(requestPath)) {
       await next();
       return;
     }
@@ -38,7 +39,6 @@ export function registerAuthentication(api: Hono<ApiEnvironment>) {
       throwAuthenticationError(error);
     }
 
-    const requestPath = context.req.path.replace(/^\/api(?=\/)/, "");
     if (
       context.get("profile").must_change_password &&
       !["/auth/me", "/auth/password"].includes(requestPath)

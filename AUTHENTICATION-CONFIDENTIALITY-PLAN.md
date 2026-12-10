@@ -1,5 +1,15 @@
 # Authentication, Confidentiality, and Real-User Testing Hardening (v4)
 
+## Roster activation rollout
+
+Apply migration 0024 and configure the server-only `ROSTER_ACTIVATION_SECRET` before deploying the roster UI. Resolve any case-insensitive student/faculty ID collisions reported by the unique index before retrying the migration. The migration preserves existing account UUIDs and credentials.
+
+Admins add approved students individually or by CSV with full name, student ID, course and year. Faculty creation requires a name and generates a faculty ID when needed. In the student directory select course and year to issue class setup codes. Give each code privately to its owner. The recipient opens `/activate`, confirms the record, sets a password and signs in with their ID. Google linking is available after sign-in. For recovery, verify the person and issue an individual recovery code.
+
+Keep public signup disabled and enable manual identity linking in Supabase. Before production, verify provisioning, password sign-in, Google linking and session revocation against test-faculty. If rollout is paused, stop issuing codes and preserve roster data and activation checks until all pending accounts are reconciled.
+
+
+
 > Current release evidence: [2026-10-07 production readiness](docs/production-readiness.md). The history below describes earlier work and deployments; it does not establish that the latest source is deployed.
 
 ## Revision history

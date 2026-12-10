@@ -4,6 +4,7 @@ import {
   type User,
 } from "@supabase/supabase-js";
 import type { Role } from "@shared/schemas";
+import { isLegacySchemaError } from "./schema-compat";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
@@ -14,6 +15,8 @@ export type AuthProfile = {
   role: Role;
   archived_at?: string | null;
   must_change_password?: boolean;
+  first_id_login_required?: boolean;
+  activation_pending?: boolean;
   session_version?: number;
 };
 
@@ -63,28 +66,42 @@ export async function authenticate(
   const { data: auth, error: authError } =
     await supabase.auth.getUser(accessToken);
   if (authError || !auth.user) throw new Error("UNAUTHENTICATED");
-  let { data: profile, error: profileError } = await supabase
+  let profileQuery = await supabase
     .from("profiles")
     .select(
-      "id, full_name, role, archived_at, must_change_password, session_version"
+      "id, full_name, role, archived_at, must_change_password, session_version, activation_pending, first_id_login_required"
     )
     .eq("id", auth.user.id)
     .single();
-  if (profileError || !profile) {
+  if (profileQuery.error || !profileQuery.data) {
     const admin = createAdminClient();
     if (admin) {
-      const result = await admin
+      profileQuery = await admin
+        .from("profiles")
+        .select(
+          "id, full_name, role, archived_at, must_change_password, session_version, activation_pending, first_id_login_required"
+        )
+        .eq("id", auth.user.id)
+        .single();
+    }
+  }
+  if (profileQuery.error && isLegacySchemaError(profileQuery.error)) {
+    const admin = createAdminClient();
+    if (admin) {
+      profileQuery = await admin
         .from("profiles")
         .select(
           "id, full_name, role, archived_at, must_change_password, session_version"
         )
         .eq("id", auth.user.id)
         .single();
-      profile = result.data;
-      profileError = result.error;
     }
   }
+  const profile = profileQuery.data;
+  const profileError = profileQuery.error;
   if (profileError || !profile) throw new Error("PROFILE_NOT_FOUND");
+  if (profile.activation_pending || profile.first_id_login_required)
+    throw new Error("PROFILE_NOT_FOUND");
   if (profile.archived_at) throw new Error("PROFILE_ARCHIVED");
   const sessionVersion = sessionVersionFromAccessToken(accessToken);
   if (

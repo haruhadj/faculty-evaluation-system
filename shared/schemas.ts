@@ -27,7 +27,12 @@ export const emailSchema = z
 
 export const createFacultySchema = z.object({
   fullName: z.string().trim().min(2).max(120),
-  employeeNumber: z.string().trim().min(1).max(40),
+  employeeNumber: z
+    .string()
+    .trim()
+    .min(1)
+    .max(40)
+    .regex(/^[^@]+$/, "Use an ID without @"),
   department: z.string().trim().min(1).max(120),
   position: z.string().trim().min(1).max(120),
   programs: z.array(z.enum(FACULTY_PROGRAMS)).default([]),
@@ -52,12 +57,29 @@ const collegeYearLevelSchema = z.coerce
 
 export const createStudentSchema = z.object({
   fullName: z.string().trim().min(2).max(120),
-  studentNumber: z.string().trim().min(1).max(40),
+  studentNumber: z
+    .string()
+    .trim()
+    .min(1)
+    .max(40)
+    .regex(/^[^@]+$/, "Use an ID without @"),
   course: z.string().trim().min(1).max(120),
   yearLevel: collegeYearLevelSchema,
   email: z.email(),
   password: passwordSchema.shape.password.optional(),
 });
+
+export const rosterStudentSchema = createStudentSchema.omit({
+  email: true,
+  password: true,
+});
+export const rosterFacultySchema = createFacultySchema
+  .omit({ email: true, password: true })
+  .partial({
+    employeeNumber: true,
+    department: true,
+    position: true,
+  });
 
 export const updateStudentSchema = createStudentSchema
   .omit({ email: true, password: true })

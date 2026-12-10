@@ -18,8 +18,10 @@ export default function PrivacyPage() {
           children: (
             <ul className="list-disc space-y-2 pl-5">
               <li>
-                Account and profile information, including name, email address,
-                and College role.
+                Names, roles, and student or faculty IDs identify roster
+                accounts. Students use their ID to sign in. Linking Google is
+                optional and shares the connected account’s email with the
+                system.
               </li>
               <li>
                 Faculty assignments, evaluation responses, optional comments,

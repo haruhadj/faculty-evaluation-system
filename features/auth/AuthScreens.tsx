@@ -128,7 +128,7 @@ export function LoginPage() {
               </h2>
               <p className="mt-4 max-w-sm text-[13px] leading-6 text-muted-foreground sm:mt-5">
                 {forgotMode
-                  ? "Enter your account email and we’ll send a secure reset link."
+                  ? "For roster IDs, ask the admin for a recovery code. For email accounts, enter your address."
                   : "One secure space for student evaluations, faculty insights, and administrative review."}
               </p>
 
@@ -138,17 +138,23 @@ export function LoginPage() {
                     className="block text-[11px] font-extrabold text-foreground"
                     htmlFor="email"
                   >
-                    Email address
+                    {forgotMode
+                      ? "Email address"
+                      : "Email address or roster ID"}
                   </label>
                   <input
                     id="email"
-                    type="email"
-                    autoComplete="email"
+                    type={forgotMode ? "email" : "text"}
+                    autoComplete={forgotMode ? "email" : "username"}
                     required
                     value={email}
                     onChange={event => setEmail(event.target.value)}
                     className="mt-2 h-12 w-full rounded-lg border border-input bg-background px-3 text-[14px] text-foreground outline-none placeholder:text-subtle focus:border-brand focus:ring-2 focus:ring-info-muted"
-                    placeholder="name@faculty-evaluation.edu.ph"
+                    placeholder={
+                      forgotMode
+                        ? "Email address"
+                        : "Student ID, faculty ID, or email"
+                    }
                   />
                 </div>
                 {!forgotMode && (
@@ -216,6 +222,12 @@ export function LoginPage() {
                   account.
                 </p>
               )}
+              <a
+                className="block mt-4 text-center text-sm underline"
+                href="/activate"
+              >
+                Activate with a setup code
+              </a>
               <button
                 type="button"
                 onClick={forgotMode ? showSignIn : showForgotPassword}

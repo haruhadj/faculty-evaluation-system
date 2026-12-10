@@ -149,6 +149,13 @@ administration.patch(
     const admin = adminClientOrThrow();
 
     const accounts = await listAuthUsers(admin);
+    if (
+      email.endsWith("@accounts.invalid") ||
+      accounts.find(account => account.id === id)?.app_metadata?.roster_key
+    )
+      throw new HTTPException(400, {
+        message: "Roster accounts use ID sign-in",
+      });
     const duplicate = accounts.find(
       account => account.id !== id && account.email?.toLowerCase() === email
     );
@@ -247,14 +254,22 @@ administration.get("/activity", async c => {
 });
 
 async function requireActiveAccount(c: AdministrationContext, id: string) {
-  const profile = checked<{ id: string; archived_at: string | null } | null>(
+  const profile = checked<{
+    id: string;
+    roster_managed?: boolean;
+    archived_at: string | null;
+  } | null>(
     await c
       .get("supabase")
       .from("profiles")
-      .select("id,archived_at")
+      .select("id,archived_at,roster_managed")
       .eq("id", id)
       .maybeSingle()
   );
+  if (profile?.roster_managed)
+    throw new HTTPException(409, {
+      message: "Use a private roster recovery code",
+    });
   if (!profile || profile.archived_at)
     throw new HTTPException(400, {
       message: "An active configured account is required",
@@ -302,7 +317,9 @@ async function listAccounts(c: AdministrationContext) {
     return {
       ...profile,
       access_state: accessState,
-      email: user?.email ?? null,
+      email: user?.email?.endsWith("@accounts.invalid")
+        ? null
+        : (user?.email ?? null),
       google_linked_email: getGoogleLinkedEmail(user),
       last_sign_in_at: user?.last_sign_in_at ?? null,
       password_change_required: passwordChangeRequired,

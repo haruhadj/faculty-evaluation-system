@@ -189,7 +189,9 @@ export function AccountSettingsDialog({
                   <div className="mt-2 flex h-11 items-center gap-2 rounded-lg border border-border bg-muted px-3 text-[12px] text-muted-foreground">
                     <LockKeyhole size={14} />
                     <span className="truncate">
-                      {session?.user.email ?? "—"}
+                      {session?.user.email?.endsWith("@accounts.invalid")
+                        ? "Roster ID sign-in"
+                        : (session?.user.email ?? "—")}
                     </span>
                   </div>
                 </div>

@@ -26,12 +26,46 @@ export const profiles = pgTable("profiles", {
   fullName: text("full_name").notNull(),
   role: profileRole("role").notNull(),
   mustChangePassword: boolean("must_change_password").default(false).notNull(),
+  rosterManaged: boolean("roster_managed").default(false).notNull(),
+  firstIdLoginRequired: boolean("first_id_login_required")
+    .default(false)
+    .notNull(),
+  activationPending: boolean("activation_pending").default(false).notNull(),
   sessionVersion: integer("session_version").default(0).notNull(),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
     .notNull(),
 });
+
+export const rosterProvisioning = pgTable("roster_provisioning", {
+  loginId: text("login_id").primaryKey(),
+  token: uuid("token").defaultRandom().unique().notNull(),
+}).enableRLS();
+
+export const rosterCredentials = pgTable(
+  "roster_credentials",
+  {
+    userId: uuid("user_id")
+      .primaryKey()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    loginId: text("login_id").notNull(),
+    codeHash: text("code_hash"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    attempts: integer("attempts").notNull().default(0),
+  },
+  table => [uniqueIndex("roster_login_unique").on(sql`lower(${table.loginId})`)]
+).enableRLS();
+
+export const loginAttempts = pgTable(
+  "login_attempts",
+  {
+    bucket: text("bucket").primaryKey(),
+    attempts: integer("attempts").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  table => [index("login_attempts_expiry").on(table.expiresAt)]
+).enableRLS();
 
 export const students = pgTable(
   "students",
@@ -53,8 +87,8 @@ export const faculty = pgTable(
       .primaryKey()
       .references(() => profiles.id, { onDelete: "cascade" }),
     employeeNumber: text("employee_number").notNull(),
-    department: text("department").notNull(),
-    position: text("position").notNull(),
+    department: text("department").default("").notNull(),
+    position: text("position").default("").notNull(),
     programs: text("programs")
       .array()
       .default(sql`'{}'::text[]`)

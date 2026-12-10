@@ -14,6 +14,7 @@ import {
   CredentialActions,
   DeleteAccount,
 } from "@/features/admin/Administration";
+import { RosterCodes } from "./RosterCodes";
 import { PersonEditor } from "@/features/admin/PersonEditor";
 import { FACULTY_PROGRAMS } from "@shared/const";
 import { api } from "@/lib/api";
@@ -37,6 +38,8 @@ const allFilterValue = "__all_filter__";
 type FacultyProfile = {
   full_name: string;
   archived_at: string | null;
+  activation_pending?: boolean;
+  roster_managed?: boolean;
 };
 
 type Faculty = {
@@ -340,7 +343,11 @@ export function FacultyDirectory() {
                           <span
                             className={`inline-flex rounded-full px-2.5 py-1 text-[9px] font-extrabold ${profile.archived_at ? "bg-muted text-subtle" : "bg-success-muted text-success"}`}
                           >
-                            {profile.archived_at ? "Archived" : "Active"}
+                            {profile.archived_at
+                              ? "Archived"
+                              : profile.activation_pending
+                                ? "Awaiting activation"
+                                : "Active"}
                           </span>
                         </td>
                         <td className="px-5 py-4">
@@ -356,11 +363,19 @@ export function FacultyDirectory() {
                                 programs: person.programs,
                               }}
                             />
-                            <CredentialActions
-                              id={person.id}
-                              archived={Boolean(profile.archived_at)}
-                              compact
-                            />
+                            {!profile.archived_at && (
+                              <RosterCodes
+                                ids={[person.id]}
+                                recovery={!profile.activation_pending}
+                              />
+                            )}
+                            {!profile.roster_managed && (
+                              <CredentialActions
+                                id={person.id}
+                                archived={Boolean(profile.archived_at)}
+                                compact
+                              />
+                            )}
                             <DeleteAccount
                               id={person.id}
                               name={profile.full_name}

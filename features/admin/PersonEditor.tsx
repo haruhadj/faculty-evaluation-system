@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, KeyRound, RefreshCw } from "lucide-react";
 import {
-  createFacultySchema,
-  createStudentSchema,
+  rosterFacultySchema,
+  rosterStudentSchema,
   updateFacultySchema,
   updateStudentSchema,
 } from "@shared/schemas";
@@ -13,7 +12,6 @@ import {
   FACULTY_PROGRAMS,
 } from "@shared/const";
 import { api } from "@/lib/api";
-import { generateTemporaryPassword } from "@/lib/password-generator";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -38,11 +36,6 @@ type PersonEditorProps = {
   initialValues?: Record<string, string | string[]>;
 };
 
-type CreatedCredentials = {
-  email: string;
-  password: string;
-};
-
 export function PersonEditor({
   type,
   id,
@@ -52,11 +45,7 @@ export function PersonEditor({
   const [values, setValues] =
     useState<Record<string, string | string[]>>(initialValues);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [generatedPassword, setGeneratedPassword] = useState("");
-  const [createdCredentials, setCreatedCredentials] =
-    useState<CreatedCredentials | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [copyError, setCopyError] = useState("");
+  const [requestId, setRequestId] = useState("");
   const queryClient = useQueryClient();
   const isFaculty = type === "faculty";
   const noun = isFaculty ? "faculty member" : "student";
@@ -85,29 +74,23 @@ export function PersonEditor({
           { name: "course", label: "Course" },
           { name: "yearLevel", label: "Year level" },
         ]),
-    ...(id
-      ? []
-      : [{ name: "email", label: "Email address", inputType: "email" }]),
   ];
   const mutation = useMutation({
     mutationFn: (input: Record<string, unknown>) =>
-      api(`/${type}${id ? `/${id}` : ""}`, {
+      api(id ? `/${type}/${id}` : "/roster", {
         method: id ? "PATCH" : "POST",
-        body: JSON.stringify(input),
+        body: JSON.stringify(
+          id
+            ? input
+            : { ...input, role: isFaculty ? "faculty" : "student", requestId }
+        ),
       }),
-    onSuccess: async (_data, submittedInput) => {
+    onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["admin", type] }),
         queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
       ]);
-      if (id) {
-        setOpen(false);
-      } else {
-        setCreatedCredentials({
-          email: String(submittedInput.email),
-          password: String(submittedInput.password),
-        });
-      }
+      setOpen(false);
     },
   });
 
@@ -116,27 +99,10 @@ export function PersonEditor({
     if (next) {
       setValues(initialValues);
       setErrors({});
-      setGeneratedPassword(id ? "" : generateTemporaryPassword());
-      setCreatedCredentials(null);
-      setCopied(false);
-      setCopyError("");
+      setRequestId(crypto.randomUUID());
       mutation.reset();
     }
     setOpen(next);
-  }
-
-  async function copyPassword(password: string) {
-    setCopyError("");
-    try {
-      if (!navigator.clipboard) throw new Error("Clipboard unavailable");
-      await navigator.clipboard.writeText(password);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      setCopyError(
-        "Clipboard access is unavailable. Select the password and copy it manually."
-      );
-    }
   }
 
   function submit(event: React.FormEvent) {
@@ -145,10 +111,10 @@ export function PersonEditor({
     const schema = isFaculty
       ? id
         ? updateFacultySchema
-        : createFacultySchema
+        : rosterFacultySchema
       : id
         ? updateStudentSchema
-        : createStudentSchema;
+        : rosterStudentSchema;
     const formValues = Object.fromEntries(
       fields.map(field => [
         field.name,
@@ -159,7 +125,9 @@ export function PersonEditor({
           : (values[field.name] ?? ""),
       ])
     );
-    if (!id) formValues.password = generatedPassword;
+    if (isFaculty)
+      for (const key of ["department", "position", "employeeNumber"])
+        if (formValues[key] === "") delete formValues[key];
     const parsed = schema.safeParse(formValues);
     if (!parsed.success) {
       setErrors(
@@ -202,302 +170,184 @@ export function PersonEditor({
           </DialogTitle>
           <DialogDescription>
             {id
-              ? "Update this person's academic record."
-              : createdCredentials
-                ? "The account is ready. Copy these credentials and share them through an approved secure channel."
-                : "A password will be generated for this account. Email remains available for sign-in and password recovery."}
+              ? "Update this person’s academic record."
+              : "Add the person to the roster. Issue a private setup code when they need access."}
           </DialogDescription>
         </DialogHeader>
-        {createdCredentials ? (
-          <section className="space-y-4 rounded-lg border border-border bg-muted/40 p-4">
-            <div className="flex items-start gap-3">
-              <KeyRound className="mt-0.5 size-5 shrink-0 text-primary" />
-              <div>
-                <h3 className="text-sm font-semibold">Account credentials</h3>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  The password will not be shown again after this dialog closes.
-                </p>
-              </div>
-            </div>
-            <div className="space-y-3 text-sm">
-              <div>
-                <span className="font-medium">Email</span>
-                <p className="mt-1 break-all rounded-md border border-input bg-background px-3 py-2">
-                  {createdCredentials.email}
-                </p>
-              </div>
-              <div>
-                <span className="font-medium">Password</span>
-                <div className="mt-1 flex flex-col gap-2 sm:flex-row">
-                  <input
-                    readOnly
-                    value={createdCredentials.password}
-                    aria-label="Temporary password"
-                    onFocus={event => event.currentTarget.select()}
-                    className="min-w-0 flex-1 rounded-md border border-input bg-background px-3 py-2 font-mono text-sm"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() =>
-                      void copyPassword(createdCredentials.password)
+        <form onSubmit={submit} noValidate className="space-y-4">
+          <fieldset disabled={mutation.isPending} className="space-y-4">
+            {fields.map(field => (
+              <div key={field.name} className="block text-sm font-medium">
+                {field.label}
+                {field.name === "course" ? (
+                  <Select
+                    value={getTextValue(field.name)}
+                    onValueChange={value =>
+                      setValues(previous => ({
+                        ...previous,
+                        [field.name]: value,
+                      }))
                     }
                   >
-                    {copied ? (
-                      <Check className="size-4" />
-                    ) : (
-                      <Copy className="size-4" />
-                    )}
-                    {copied ? "Copied" : "Copy password"}
-                  </Button>
-                </div>
-                {copyError && (
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {copyError}
-                  </p>
-                )}
-              </div>
-            </div>
-          </section>
-        ) : (
-          <form onSubmit={submit} noValidate className="space-y-4">
-            {!id && (
-              <section className="space-y-3 rounded-lg border border-border bg-muted/40 p-4">
-                <div className="flex items-start gap-3">
-                  <KeyRound className="mt-0.5 size-5 shrink-0 text-primary" />
-                  <div>
-                    <h3 className="text-sm font-semibold">
-                      Temporary password
-                    </h3>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Copy this password before creating the account, then share
-                      it securely with the user.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <input
-                    readOnly
-                    value={generatedPassword}
-                    aria-label="Generated temporary password"
-                    onFocus={event => event.currentTarget.select()}
-                    className="min-w-0 flex-1 rounded-md border border-input bg-background px-3 py-2 font-mono text-sm"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => void copyPassword(generatedPassword)}
-                  >
-                    {copied ? (
-                      <Check className="size-4" />
-                    ) : (
-                      <Copy className="size-4" />
-                    )}
-                    {copied ? "Copied" : "Copy password"}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Generate a new temporary password"
-                    title="Generate a new password"
-                    onClick={() => {
-                      setGeneratedPassword(generateTemporaryPassword());
-                      setCopied(false);
-                      setCopyError("");
-                    }}
-                  >
-                    <RefreshCw className="size-4" />
-                  </Button>
-                </div>
-                {copyError && (
-                  <p className="text-xs text-muted-foreground">{copyError}</p>
-                )}
-              </section>
-            )}
-            <fieldset disabled={mutation.isPending} className="space-y-4">
-              {fields.map(field => (
-                <div key={field.name} className="block text-sm font-medium">
-                  {field.label}
-                  {field.name === "course" ? (
-                    <Select
-                      value={getTextValue(field.name)}
-                      onValueChange={value =>
-                        setValues(previous => ({
-                          ...previous,
-                          [field.name]: value,
-                        }))
-                      }
-                    >
-                      <SelectTrigger
-                        aria-label={field.label}
-                        aria-invalid={Boolean(errors[field.name])}
-                        aria-describedby={
-                          errors[field.name]
-                            ? `person-${id ?? type}-${field.name}-error`
-                            : undefined
-                        }
-                        className="mt-1 h-10 w-full border-input bg-background text-sm"
-                      >
-                        <SelectValue placeholder="Select a college program" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {courseOptions.map(option => (
-                          <SelectItem key={option} value={option}>
-                            {option}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  ) : field.name === "yearLevel" ? (
-                    <Select
-                      value={getTextValue(field.name)}
-                      onValueChange={value =>
-                        setValues(previous => ({
-                          ...previous,
-                          [field.name]: value,
-                        }))
-                      }
-                    >
-                      <SelectTrigger
-                        aria-label={field.label}
-                        aria-invalid={Boolean(errors[field.name])}
-                        aria-describedby={
-                          errors[field.name]
-                            ? `person-${id ?? type}-${field.name}-error`
-                            : undefined
-                        }
-                        className="mt-1 h-10 w-full border-input bg-background text-sm"
-                      >
-                        <SelectValue placeholder="Select year level" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {COLLEGE_YEAR_LEVELS.map(level => (
-                          <SelectItem key={level} value={String(level)}>
-                            Year {level}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  ) : field.name === "programs" ? (
-                    <div className="mt-2 space-y-2">
-                      <p className="text-xs font-normal text-muted-foreground">
-                        Choose every program this faculty member teaches.
-                      </p>
-                      <div className="grid grid-cols-2 gap-2">
-                        {FACULTY_PROGRAMS.map(program => {
-                          const selectedPrograms = Array.isArray(
-                            values.programs
-                          )
-                            ? values.programs
-                            : [];
-                          return (
-                            <label
-                              key={program}
-                              className="flex min-h-10 cursor-pointer items-center gap-2 rounded-md border border-input px-3 text-sm font-medium focus-within:ring-2 focus-within:ring-ring"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={selectedPrograms.includes(program)}
-                                onChange={event => {
-                                  const checked = event.target.checked;
-                                  setValues(previous => {
-                                    const currentPrograms = Array.isArray(
-                                      previous.programs
-                                    )
-                                      ? previous.programs
-                                      : [];
-                                    return {
-                                      ...previous,
-                                      programs: checked
-                                        ? [...currentPrograms, program]
-                                        : currentPrograms.filter(
-                                            item => item !== program
-                                          ),
-                                    };
-                                  });
-                                }}
-                                className="size-4 accent-primary"
-                              />
-                              {program}
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ) : (
-                    <input
-                      name={field.name}
-                      type={"inputType" in field ? field.inputType : "text"}
-                      value={getTextValue(field.name)}
+                    <SelectTrigger
                       aria-label={field.label}
-                      onChange={event =>
-                        setValues(previous => ({
-                          ...previous,
-                          [field.name]: event.target.value,
-                        }))
-                      }
                       aria-invalid={Boolean(errors[field.name])}
                       aria-describedby={
                         errors[field.name]
                           ? `person-${id ?? type}-${field.name}-error`
                           : undefined
                       }
-                      className="mt-1 block h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-                    />
-                  )}
-                  {field.name === "yearLevel" && (
-                    <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                      College students may be enrolled in Year 1 through Year 4.
-                    </span>
-                  )}
-                  {field.name === "email" && (
-                    <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                      Secondary: used for sign-in and password recovery.
-                    </span>
-                  )}
-                  {errors[field.name] && (
-                    <span
-                      id={`person-${id ?? type}-${field.name}-error`}
-                      className="mt-1 block text-xs text-destructive"
+                      className="mt-1 h-10 w-full border-input bg-background text-sm"
                     >
-                      {errors[field.name]}
-                    </span>
-                  )}
-                </div>
-              ))}
-            </fieldset>
-            {mutation.error && (
-              <p role="alert" className="text-sm text-destructive">
-                {mutation.error.message}
-              </p>
-            )}
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={mutation.isPending}
-                onClick={() => changeOpen(false)}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={mutation.isPending}>
-                {mutation.isPending
-                  ? "Saving…"
-                  : id
-                    ? "Save changes"
-                    : "Create account"}
-              </Button>
-            </DialogFooter>
-          </form>
-        )}
-        {createdCredentials && (
+                      <SelectValue placeholder="Select a college program" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {courseOptions.map(option => (
+                        <SelectItem key={option} value={option}>
+                          {option}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : field.name === "yearLevel" ? (
+                  <Select
+                    value={getTextValue(field.name)}
+                    onValueChange={value =>
+                      setValues(previous => ({
+                        ...previous,
+                        [field.name]: value,
+                      }))
+                    }
+                  >
+                    <SelectTrigger
+                      aria-label={field.label}
+                      aria-invalid={Boolean(errors[field.name])}
+                      aria-describedby={
+                        errors[field.name]
+                          ? `person-${id ?? type}-${field.name}-error`
+                          : undefined
+                      }
+                      className="mt-1 h-10 w-full border-input bg-background text-sm"
+                    >
+                      <SelectValue placeholder="Select year level" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {COLLEGE_YEAR_LEVELS.map(level => (
+                        <SelectItem key={level} value={String(level)}>
+                          Year {level}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : field.name === "programs" ? (
+                  <div className="mt-2 space-y-2">
+                    <p className="text-xs font-normal text-muted-foreground">
+                      Choose every program this faculty member teaches.
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {FACULTY_PROGRAMS.map(program => {
+                        const selectedPrograms = Array.isArray(values.programs)
+                          ? values.programs
+                          : [];
+                        return (
+                          <label
+                            key={program}
+                            className="flex min-h-10 cursor-pointer items-center gap-2 rounded-md border border-input px-3 text-sm font-medium focus-within:ring-2 focus-within:ring-ring"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={selectedPrograms.includes(program)}
+                              onChange={event => {
+                                const checked = event.target.checked;
+                                setValues(previous => {
+                                  const currentPrograms = Array.isArray(
+                                    previous.programs
+                                  )
+                                    ? previous.programs
+                                    : [];
+                                  return {
+                                    ...previous,
+                                    programs: checked
+                                      ? [...currentPrograms, program]
+                                      : currentPrograms.filter(
+                                          item => item !== program
+                                        ),
+                                  };
+                                });
+                              }}
+                              className="size-4 accent-primary"
+                            />
+                            {program}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                  <input
+                    name={field.name}
+                    type="text"
+                    value={getTextValue(field.name)}
+                    aria-label={field.label}
+                    onChange={event =>
+                      setValues(previous => ({
+                        ...previous,
+                        [field.name]: event.target.value,
+                      }))
+                    }
+                    aria-invalid={Boolean(errors[field.name])}
+                    aria-describedby={
+                      errors[field.name]
+                        ? `person-${id ?? type}-${field.name}-error`
+                        : undefined
+                    }
+                    className="mt-1 block h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  />
+                )}
+                {field.name === "yearLevel" && (
+                  <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                    College students may be enrolled in Year 1 through Year 4.
+                  </span>
+                )}
+                {field.name === "email" && (
+                  <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                    Secondary: used for sign-in and password recovery.
+                  </span>
+                )}
+                {errors[field.name] && (
+                  <span
+                    id={`person-${id ?? type}-${field.name}-error`}
+                    className="mt-1 block text-xs text-destructive"
+                  >
+                    {errors[field.name]}
+                  </span>
+                )}
+              </div>
+            ))}
+          </fieldset>
+          {mutation.error && (
+            <p role="alert" className="text-sm text-destructive">
+              {mutation.error.message}
+            </p>
+          )}
           <DialogFooter>
-            <Button type="button" onClick={() => changeOpen(false)}>
-              Done
+            <Button
+              type="button"
+              variant="outline"
+              disabled={mutation.isPending}
+              onClick={() => changeOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={mutation.isPending}>
+              {mutation.isPending
+                ? "Saving…"
+                : id
+                  ? "Save changes"
+                  : "Create account"}
             </Button>
           </DialogFooter>
-        )}
+        </form>
       </DialogContent>
     </Dialog>
   );

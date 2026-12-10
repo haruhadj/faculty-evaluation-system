@@ -161,6 +161,23 @@ afterAll(async () => {
 });
 
 describe("migrated database security", () => {
+  it("keeps pending students out of assignments and keeps roster credentials private", async () => {
+    await db.query(
+      "update public.profiles set activation_pending=true where id=$1",
+      [studentIds[0]]
+    );
+    await asUser(studentIds[0]);
+    expect(
+      (await db.query("select public.current_profile_role() as role")).rows
+    ).toEqual([{ role: null }]);
+    expect(
+      (await db.query("select student_id from public.faculty_assignments")).rows
+    ).toHaveLength(0);
+    await expect(
+      db.query("select code_hash from public.roster_credentials")
+    ).rejects.toThrow(/permission denied/);
+  });
+
   it("locks the active period before assuming the student's restricted role", async () => {
     const dialect = new PgDialect();
     const transaction = {

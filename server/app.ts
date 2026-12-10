@@ -39,6 +39,8 @@ import {
 } from "./http";
 import { isLegacySchemaError } from "./schema-compat";
 
+import { registerRoster } from "./roster";
+
 export const api = new Hono<ApiEnvironment>();
 
 api.get("/health", c =>
@@ -46,6 +48,7 @@ api.get("/health", c =>
 );
 
 registerAuthentication(api);
+registerRoster(api);
 
 api.get("/auth/me", c =>
   c.json({
@@ -132,6 +135,10 @@ api.post(
     if (account.error || !account.data.user?.email)
       throw new HTTPException(400, {
         message: "Account email could not be found",
+      });
+    if (account.data.user.email.endsWith("@accounts.invalid"))
+      throw new HTTPException(400, {
+        message: "Issue a setup code for this account",
       });
     if (account.data.user.last_sign_in_at)
       throw new HTTPException(409, {
@@ -394,38 +401,40 @@ function getGoogleIdentity(user: {
 
 async function listFaculty(c: any) {
   const { search, department, status, page, pageSize } = c.req.valid("query");
-  let query = c
-    .get("supabase")
-    .from("faculty")
-    .select(
-      "id, employee_number, department, position, programs, profile:profiles!inner(full_name,archived_at),name_match:profiles()",
-      { count: "exact" }
-    )
-    .order("department")
-    .order("employee_number");
-  if (department) query = query.eq("department", department);
-  if (status === "active") query = query.is("profile.archived_at", null);
-  if (status === "archived")
-    query = query.not("profile.archived_at", "is", null);
-  if (search) {
-    const pattern = `%${search}%`;
-    query = query
-      .ilike("name_match.full_name", pattern)
-      .or(
-        `employee_number.ilike.${JSON.stringify(pattern)},department.ilike.${JSON.stringify(pattern)},name_match.not.is.null`
-      );
-  }
-  const from = (page - 1) * pageSize;
-  const result = await query.range(from, from + pageSize - 1);
+  const buildQuery = (rosterFields: boolean) => {
+    let query = c
+      .get("supabase")
+      .from("faculty")
+      .select(
+        `id, employee_number, department, position, programs, profile:profiles!inner(full_name,archived_at${rosterFields ? ",activation_pending,roster_managed" : ""}),name_match:profiles()`,
+        { count: "exact" }
+      )
+      .order("department")
+      .order("employee_number");
+    if (department) query = query.eq("department", department);
+    if (status === "active") query = query.is("profile.archived_at", null);
+    if (status === "archived")
+      query = query.not("profile.archived_at", "is", null);
+    if (search) {
+      const pattern = `%${search}%`;
+      query = query
+        .ilike("name_match.full_name", pattern)
+        .or(
+          `employee_number.ilike.${JSON.stringify(pattern)},department.ilike.${JSON.stringify(pattern)},name_match.not.is.null`
+        );
+    }
+    return query.range((page - 1) * pageSize, page * pageSize - 1);
+  };
+  let result = await buildQuery(true);
+  if (isLegacySchemaError(result.error)) result = await buildQuery(false);
   const data = unwrap(result) ?? [];
-  const total = result.count ?? 0;
   return c.json({
     data,
     pagination: {
       page,
       pageSize,
-      total,
-      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      total: result.count ?? 0,
+      totalPages: Math.max(1, Math.ceil((result.count ?? 0) / pageSize)),
     },
   });
 }
@@ -585,34 +594,36 @@ async function deletePerson(c: any) {
 async function listStudents(c: any) {
   const { search, course, yearLevel, status, page, pageSize } =
     c.req.valid("query");
-  let query = c
-    .get("supabase")
-    .from("students")
-    .select(
-      "id, student_number, course, year_level, profile:profiles!inner(full_name,archived_at),name_match:profiles()",
-      { count: "exact" }
-    );
-  if (search) {
-    const pattern = `%${search}%`;
-    query = query
-      .ilike("name_match.full_name", pattern)
-      .or(
-        `student_number.ilike.${JSON.stringify(pattern)},course.ilike.${JSON.stringify(pattern)},name_match.not.is.null`
+  const buildQuery = (rosterFields: boolean) => {
+    let query = c
+      .get("supabase")
+      .from("students")
+      .select(
+        `id, student_number, course, year_level, profile:profiles!inner(full_name,archived_at${rosterFields ? ",activation_pending,roster_managed" : ""}),name_match:profiles()`,
+        { count: "exact" }
       );
-  }
-  if (course) query = query.eq("course", course);
-  if (yearLevel) query = query.eq("year_level", yearLevel);
-  if (status === "active") query = query.is("profile.archived_at", null);
-  if (status === "archived")
-    query = query.not("profile.archived_at", "is", null);
-
-  const from = (page - 1) * pageSize;
-  const { data, error, count } = await query
-    .order("student_number")
-    .range(from, from + pageSize - 1);
-  const total = count ?? 0;
+    if (search) {
+      const pattern = `%${search}%`;
+      query = query
+        .ilike("name_match.full_name", pattern)
+        .or(
+          `student_number.ilike.${JSON.stringify(pattern)},course.ilike.${JSON.stringify(pattern)},name_match.not.is.null`
+        );
+    }
+    if (course) query = query.eq("course", course);
+    if (yearLevel) query = query.eq("year_level", yearLevel);
+    if (status === "active") query = query.is("profile.archived_at", null);
+    if (status === "archived")
+      query = query.not("profile.archived_at", "is", null);
+    return query
+      .order("student_number")
+      .range((page - 1) * pageSize, page * pageSize - 1);
+  };
+  let result = await buildQuery(true);
+  if (isLegacySchemaError(result.error)) result = await buildQuery(false);
+  const total = result.count ?? 0;
   return c.json({
-    data: unwrap({ data, error }),
+    data: unwrap(result),
     pagination: {
       page,
       pageSize,

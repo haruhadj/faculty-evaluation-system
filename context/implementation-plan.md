@@ -1,5 +1,15 @@
 # Faculty Evaluation System — implementation plan
 
+## Roster activation rollout
+
+Apply migration 0024 and configure the server-only `ROSTER_ACTIVATION_SECRET` before deploying the roster UI. Resolve any case-insensitive student/faculty ID collisions reported by the unique index before retrying the migration. The migration preserves existing account UUIDs and credentials.
+
+Admins add approved students individually or by CSV with full name, student ID, course and year. Faculty creation requires a name and generates a faculty ID when needed. In the student directory select course and year to issue class setup codes. Give each code privately to its owner. The recipient opens `/activate`, confirms the record, sets a password and signs in with their ID. Google linking is available after sign-in. For recovery, verify the person and issue an individual recovery code.
+
+Keep public signup disabled and enable manual identity linking in Supabase. Before production, verify provisioning, password sign-in, Google linking and session revocation against test-faculty. If rollout is paused, stop issuing codes and preserve roster data and activation checks until all pending accounts are reconciled.
+
+
+
 Overall status: **Implementation delivered; acceptance verification in progress. Not DONE.**
 
 The existing test accounts use non-deliverable `.local` addresses. A real recipient and user-completed password setup are required to verify the invitation/recovery flow. An email-address request is pending. Do not mistake implemented controls or passing automated checks for this final acceptance evidence.
